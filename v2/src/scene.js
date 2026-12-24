@@ -8,6 +8,7 @@ import { Ground } from './gore.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
+import { Sky } from './sky.js';
 import { LIVERIES, dyeKnights } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
@@ -66,6 +67,8 @@ export class DuelScene extends Phaser.Scene {
     dyeKnights(this);
 
     this.add.image(0, 0, 'backdrop').setOrigin(0);
+    this.sky = new Sky(this);
+    this.add.image(0, 0, 'hills').setOrigin(0);
     this.village = new Village(this, W, GROUND);
     this.crowd = new Crowd(this, GROUND);
     this.village.addRail(this, GROUND);
@@ -375,7 +378,9 @@ export class DuelScene extends Phaser.Scene {
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
     const at = (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2;
     this.village.draw(ticks, at);
-    this.light.draw(ticks);
+    this.sky.draw();
+    this.light.draw(ticks, this.sky.moon);
+    this.knights.forEach((k, i) => k.edge(0.6 * (1 - this.sky.moon) * (1 - this.light.at(this.duel.fighters[i].x, GROUND - 16))));
     this.crowd.draw(ticks, at, !!this.duel.bind);
     this.drawBind(lead, ticks);
     this.drawThrown();

@@ -7,7 +7,9 @@
 // brightness does. Light falls in steps with a dithered edge, like the sky.
 
 const TOP = 72;               // nothing above this is touched: the moon lights the sky
-const DUSK = [0.65, 0.61, 0.78]; // what is left of red, green and blue where no lamp reaches
+const DUSK = [0.65, 0.61, 0.78];   // what is left of red, green and blue where no lamp reaches, under a clear moon
+const HIDDEN = [0.31, 0.30, 0.47]; // and with the moon behind a cloud
+const SKY = [0.70, 0.70, 0.78];    // the sky and rooftops then
 const WARM = [255, 150, 70];
 const HOT = [255, 226, 176];   // struck sparks burn whiter than a torch
 const THROW = 78;             // how far a spark's light carries, in pixels
@@ -32,6 +34,7 @@ export class Light {
       image.data.fill(255);
       return { tex, c, image };
     };
+    this.above = scene.add.rectangle(0, 0, w, TOP, 0xffffff).setOrigin(0).setBlendMode('MULTIPLY'); // the same dusk for the open sky
     this.dusk = layer('dusk', 'MULTIPLY');
     this.warm = layer('warm', 'ADD');
 
@@ -70,7 +73,8 @@ export class Light {
     if (this.flashes.add(x, y, power)) this.clock = EVERY; // show it at once, even while the blow hangs in the air
   }
 
-  draw(ticks) {
+  /** `moon`: how much moonlight there is, 0 to 1. Lamps do not care. */
+  draw(ticks, moon = 1) {
     this.clock += ticks;
     const flashing = this.flashes.live.length > 0;
     this.flashes.step(ticks);
@@ -86,22 +90,36 @@ export class Light {
       const { cast, bloom } = this.reach[n];
       for (let i = 0; i < sum.length; i++) { sum[i] += cast[i] * level; haze[i] += bloom[i] * level; }
     });
+    // The moon sets how dark it is away from the lamps, near the rooftops and near the ground.
+    const high = SKY.map((v) => 1 - (1 - v) * (1 - moon));
+    const low = DUSK.map((v, k) => HIDDEN[k] + (v - HIDDEN[k]) * moon);
+    const [r, g, b] = high.map((v) => Math.round(v * 255));
+    this.above.setFillStyle((r << 16) | (g << 8) | b);
+    const bright = 1 + 0.3 * (1 - moon); // eyes grown used to the dark
+    const draw = 0.75 * (1 - moon);      // the pools of light draw in: full at the middle, gone sooner at the rim
     const dusk = this.dusk.image.data;
     const warm = this.warm.image.data;
     for (let i = 0; i < sum.length; i++) {
       const x = i % w;
       const y = (i / w) | 0;
       const dither = BAYER[(y & 3) * 4 + (x & 3)];
-      const lit = Math.max(0, Math.min(1, Math.round(sum[i] * STEPS + dither) / STEPS));
-      const dark = (1 - lit) * depth[y];
-      const glow = Math.max(0, Math.round(haze[i] * STEPS * 3 + dither) / (STEPS * 3));
+      const near = Math.min(1, sum[i]);
+      const lit = Math.max(0, Math.min(1, Math.round((near * near * draw + near * (1 - draw)) * STEPS + dither) / STEPS));
+      const dark = 1 - lit;
+      const glow = Math.max(0, Math.round(haze[i] * bright * STEPS * 3 + dither) / (STEPS * 3));
       const white = hot[i] > 0 ? Math.max(0, Math.round(hot[i] * STEPS * 2 + dither) / (STEPS * 2)) : 0;
       for (let k = 0; k < 3; k++) {
-        dusk[i * 4 + k] = 255 * (1 - dark * (1 - DUSK[k]));
+        dusk[i * 4 + k] = 255 * (1 - dark * (1 - high[k] - (low[k] - high[k]) * depth[y]));
         warm[i * 4 + k] = Math.min(255, WARM[k] * glow + HOT[k] * white);
       }
     }
     for (const { tex, c, image } of [this.dusk, this.warm]) { c.putImageData(image, 0, 0); tex.refresh(); }
+  }
+
+  /** How lit a spot is, 0 to 1. */
+  at(x, y) {
+    const i = Math.round(y - TOP) * this.w + Math.max(0, Math.min(this.w - 1, Math.round(x)));
+    return Math.min(1, this.sum[i]);
   }
 
   lay({ x, y, level }) {

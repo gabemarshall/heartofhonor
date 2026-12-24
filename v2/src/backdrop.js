@@ -1,8 +1,11 @@
 // Dusk sky, moon, and a far-off castle, painted in chunky pixels.
 
+import { MOON } from './sky.js';
+
 export function paintBackdrop(scene, w, groundY) {
-  const tex = scene.textures.createCanvas('backdrop', w, groundY + 4);
-  const c = tex.getContext();
+  const tex = scene.textures.createCanvas('backdrop', w, groundY + 4); // sky and moon
+  const land = scene.textures.createCanvas('hills', w, groundY + 4);   // in front of the clouds
+  let c = tex.getContext();
   const box = (color, x, y, bw, bh) => { c.fillStyle = color; c.fillRect(x, y, bw, bh); };
 
   const bands = ['#0d0b1e', '#14102a', '#1e1536', '#2b1b42', '#3a214c', '#4c2852', '#5c2f55', '#6a3656'];
@@ -22,10 +25,11 @@ export function paintBackdrop(scene, w, groundY) {
       box(color, cx - half, cy + y, half * 2 + 1, 1);
     }
   };
-  disc('#e8c9a0', 62, 62, 13);
-  disc('#d4ab86', 58, 58, 3);
-  disc('#d4ab86', 67, 66, 2);
+  disc('#e8c9a0', MOON.x, MOON.y, MOON.r);
+  disc('#d4ab86', MOON.x - 4, MOON.y - 4, 3);
+  disc('#d4ab86', MOON.x + 5, MOON.y + 4, 2);
 
+  c = land.getContext();
   const ridge = (color, base, amp, k, phase) => {
     for (let x = 0; x < w; x++) {
       const y = Math.round(base + Math.sin(x * k + phase) * amp + Math.sin(x * k * 2.7 + phase) * amp * 0.4);
@@ -44,4 +48,5 @@ export function paintBackdrop(scene, w, groundY) {
   for (let x = 232; x < 276; x += 3) box(wall, x, 90, 2, 2);
   ridge('#44283f', 124, 4, 0.035, 4);
   tex.refresh();
+  land.refresh();
 }

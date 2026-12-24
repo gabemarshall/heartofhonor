@@ -2,6 +2,7 @@
 // scripts/draw_knights.py. Each of those frames says where its spear sits.
 // A healthy knight's walk and death are the original 2013 frames.
 
+import Phaser from 'phaser';
 import { TUNE, aimAngle, dodgeSafe } from './combat.js';
 import { outfit } from './livery.js';
 
@@ -39,6 +40,10 @@ export class Knight {
     this.groundY = groundY;
 
     this.shadow = scene.add.rectangle(0, groundY, 18, 2, 0x000000, 0.35);
+    // A cold edge of light, so a dark knight can still be read on a dark night. From the moon's side: two copies, a pixel out.
+    this.rims = [[-1, 0], [0, -1]].map(([dx, dy]) => ({
+      dx, dy, sprite: scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1).setTint(0xb4bcd6).setTintMode(Phaser.TintModes.FILL).setVisible(false),
+    }));
     this.body = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1);
     this.wear(side);
     this.stains = ['mid', 'low'].map((kind) => ({
@@ -165,6 +170,15 @@ export class Knight {
     // The smaller glint marks the moment a wind-up commits to its height.
     const lock = f.state === 'windup' || f.state === 'leap' ? f.t - (f.len - TUNE.windupLock) : -1;
     this.glint.setVisible(!begun && lock >= 0 && lock < 5).setPosition(tip.x, tip.y);
+  }
+
+  /** `amount`: 0 beside a lamp or under the moon, up to 1 in the pitch dark. Call after draw. */
+  edge(amount) {
+    const { x, y, flipX, alpha, texture, frame } = this.body;
+    for (const { dx, dy, sprite } of this.rims) {
+      sprite.setVisible(amount > 0.02);
+      if (sprite.visible) sprite.setTexture(texture.key, frame.name).setFlipX(flipX).setPosition(x + dx, y + dy).setAlpha(amount * alpha);
+    }
   }
 
   drawAlive(f, x, ticks, lead) {

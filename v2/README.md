@@ -80,6 +80,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   each with their own temper.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
 - `src/light.js`: dusk, and the torches and windows that push it back. It only paints; it never touches the fight.
+- `src/sky.js`: clouds, and how much moon they leave. It runs off the time of day, so everyone online sees the same sky.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
