@@ -80,6 +80,9 @@ export const TUNE = {
   hurt: 24,            // reeling (and untouchable) after a wound
   shock: 15,           // heart rate jump when wounded
   bleedRest: 105,      // mid wound: heart rate never settles below this
+  // An open wound tires you: the rate you can settle to creeps up for as long as the round lasts, faster with more of them.
+  seep: 1 / 64,        // per wound per tick: about one beat a second
+  seepMost: [0, 122, 140], // ...as far as this, by number of wounds. Past `recovered`, breath once lost never comes back.
   legsToCripple: 2,    // leg wounds that leave you winded for the rest of the round...
   legsToKill: 3,       // ...and that finish you
   limp: 0.625,         // low wound: walking speed
@@ -169,6 +172,7 @@ export const TUNE = {
   winsNeeded: 5,
   winsNeededWounds: 3,
   readyTicks: 75,
+  inHead: 33, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
   overTicks: 190,
 };
 
@@ -208,10 +212,16 @@ export function landsAfter(vx, vy) {
 export const crippled = (f) => f.legs >= TUNE.legsToCripple;
 
 /** The heart never settles below this. A cripple's stays too fast to ever catch their breath. */
-function restingRate(f) {
+export function restingRate(f) {
   if (crippled(f)) return TUNE.winded;
-  return f.body ? TUNE.bleedRest : TUNE.bpmRest;
+  const base = f.body ? TUNE.bleedRest : TUNE.bpmRest;
+  return Math.max(base, Math.min(TUNE.seepMost[Math.min(2, f.body + f.legs)], base + f.bled));
 }
+
+/** Ways to go when a blow to the body kills: 'classic' is the 2013 one, and `run` leaves the spear in them. Drawn by knight.js. */
+const WAYS = ['classic', 'run', 'fold', 'flung', 'kneel', 'sit'];
+/** To the head it is 'head' (off comes the helmet), or the spear stays: 'spike' from in front, 'pole' from above. */
+export const STAYS = ['run', 'spike', 'pole'];
 
 /** Ticks of a dodge during which nothing can hit. */
 export const dodgeSafe = (f) => (f.legs ? TUNE.limpDodgeSafe : TUNE.dodgeSafe);
@@ -239,6 +249,8 @@ function freshState(side) {
     winded: false,
     body: 0,            // body wounds, in wounds mode
     legs: 0,            // leg wounds
+    bled: 0,            // how far open wounds have pushed up the resting heart rate
+    fate: null,         // once dead: { way (see WAYS), height, how }
     wound: null,        // the latest: 'mid' or 'low'
     advancing: false,   // walking forward this tick
     taps: 0,            // pushes not yet applied in a bind
@@ -274,6 +286,7 @@ export class Duel {
     this.peltN = 0;
     this.peltCd = 0;
     this.winner = null;     // 0, 1 or 'both' once a round is decided
+    this.lastWay = null;    // how the last knight to fall went, so that the next goes differently
     this.events = [];
   }
 
@@ -441,6 +454,7 @@ export class Duel {
     if (f.leap > 0) f.leap--;
 
     const still = f.state === 'guard' && move === 0;
+    if (this.phase === 'fight' && f.state !== 'dead') f.bled += (f.body + f.legs) * TUNE.seep;
     f.bpm = Math.max(restingRate(f), f.bpm - (still ? TUNE.calmStill : TUNE.calmBusy));
     if (f.winded && f.bpm <= TUNE.recovered) {
       f.winded = false;
@@ -654,13 +668,7 @@ export class Duel {
     const { fighters } = this;
     const least = Math.min(fighters[0].favor, fighters[1].favor);
     if (!every && least > TUNE.pelted) return;
-    // Luck here must come out the same on every machine and for either side, so it is stirred from the state of the fight.
-    const stir = (n) => {
-      let h = Math.imul(this.t + this.round * 8191, 0x9e3779b1) ^ Math.imul((fighters[0].favor + fighters[1].favor) * 131 + this.peltN * 17 + n + 1, 0x85ebca6b);
-      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-      h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-      return ((h ^ (h >>> 15)) >>> 0) % 100;
-    };
+    const stir = (n) => this.stir(n);
     // The one they like least gets it. If a stalemate leaves nothing to choose, both do; but once they are only
     // fed up it is one at a time, so that the other can make something of it. In a riot nobody is choosing much.
     const worse = every ? this.unluckier(stir(3)) : null;
@@ -675,6 +683,15 @@ export class Duel {
       if (f.favor <= TUNE.pelted) f.favor += TUNE.favorPelted;
     }
     this.peltCd = every ?? TUNE.peltRest;
+  }
+
+  /** Luck, 0 to 99. It must come out the same on every machine and for either side, so it is stirred from the state of the fight. */
+  stir(n) {
+    const [a, b] = this.fighters;
+    let h = Math.imul(this.t + this.round * 8191, 0x9e3779b1) ^ Math.imul((a.favor + b.favor) * 131 + this.peltN * 17 + n + 1, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    return ((h ^ (h >>> 15)) >>> 0) % 100;
   }
 
   /** Whoever they would sooner throw at: out of favour first, then whoever has come forward least, then a coin. */
@@ -932,8 +949,12 @@ export class Duel {
   }
 
   endRound(dead, height, how = 'thrust') {
+    const last = this.lastWay;
     for (const f of dead) {
-      this.emit('hit', { who: f.side, x: f.x, height: height ?? this.fighters[1 - f.side].guard, how });
+      const at = height ?? this.fighters[1 - f.side].guard;
+      this.emit('hit', { who: f.side, x: f.x, height: at, how });
+      f.fate = { way: this.wayToGo(f, at, how, last), height: at, how };
+      if (at < 2) this.lastWay = f.fate.way;
       this.enter(f, 'dead', 0);
     }
     this.winner = this.fighters.every((f) => f.state === 'dead') ? 'both' : 1 - dead[0].side;
@@ -941,6 +962,17 @@ export class Duel {
     this.freeze = 12;
     this.setPhase('over');
     this.emit('over', { who: this.winner, how });
+  }
+
+  /** Only for show, but settled here so that both players online see the same thing. */
+  wayToGo(f, height, how, last) {
+    if (height === 2) {
+      if (this.stir(7) >= (how === 'thrust' ? TUNE.inHead : TUNE.thrownInHead)) return 'head';
+      return how === 'thrust' || how === 'thrown' ? 'spike' : 'pole';
+    }
+    if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
+    const ways = WAYS.filter((w) => w !== last && (w !== 'kneel' || f.armed));
+    return ways[this.stir(6) % ways.length];
   }
 
   nextRound() {

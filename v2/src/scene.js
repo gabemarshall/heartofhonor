@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Duel, TUNE, aimAngle, arm, crippled, throwVelocity } from './combat.js';
+import { Duel, STAYS, TUNE, aimAngle, arm, crippled, throwVelocity } from './combat.js';
 import { Controls } from './input.js';
 import { Knight } from './knight.js';
 import { Sfx } from './sfx.js';
@@ -417,9 +417,7 @@ export class DuelScene extends Phaser.Scene {
   /** Everything that follows from the duel's state. `ticks`: how many just passed. */
   drawFight(ticks) {
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
-    // Until the blow is confirmed (online it may be a guess), go by the height it came in at.
-    this.duel.fighters.forEach((f, i) => { if (f.state === 'dead') this.knights[i].headshot ??= this.duel.fighters[1 - i].guard === 2; });
-    this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
+    this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead, this.duel.fighters[1 - i]));
     const [red, blue] = this.duel.fighters;
     const cut = this.view.follow(red.x, blue.x, ticks, this.mode === 'title' || this.shown !== this.duel);
     this.shown = this.duel;
@@ -436,7 +434,7 @@ export class DuelScene extends Phaser.Scene {
     this.drawPelts();
     this.trail(ticks);
     this.bleed(ticks);
-    this.drawHeadshots(ticks);
+    this.drawFallen(ticks);
     this.drawSpeech(ticks, cut);
     this.ground.flush();
     this.drawHud(ticks);
@@ -456,19 +454,25 @@ export class DuelScene extends Phaser.Scene {
     }
   }
 
-  /** What follows a blow to the head: a fountain, a clattering helmet, and a body hitting the grass. */
-  drawHeadshots(ticks) {
+  /** What follows a killing blow: a clattering helmet and a fountain if it was to the head, and a body hitting the grass. */
+  drawFallen(ticks) {
     if (!ticks) return;
     this.knights.forEach((k, i) => {
       const f = this.duel.fighters[i];
-      if (f.state !== 'dead' || !k.headshot || !k.landed) return;
-      const { body, helmet, spurting } = k.landed;
+      if (f.state !== 'dead' || !k.landed) return;
+      const { body, knees, at, helmet, spurting, seeping } = k.landed;
+      const x = k.shadow.x;
+      if (seeping && Math.random() < 0.12 * ticks) this.ground.drop(x, 6);
+      if (knees) {
+        this.sfx.clank(0.09);
+        this.dust.explode(5, x, GROUND - 1);
+      }
       if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - 23);
       if (helmet) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
       if (!body) return;
       this.sfx.thud();
-      this.dust.explode(12, f.x - f.dir * 12, GROUND - 1);
-      this.ground.splash(f.x - f.dir * 20, 30, 12);
+      this.dust.explode(12, x, GROUND - 1);
+      this.ground.splash(helmet === undefined ? x : f.x + f.dir * at, helmet === undefined ? 14 : 30, 12);
       this.cameras.main.shake(70, 0.004);
     });
   }
@@ -525,8 +529,10 @@ export class DuelScene extends Phaser.Scene {
   drawThrown() {
     this.loose.forEach((img, side) => {
       const s = this.duel.spears.find((sp) => sp.side === side);
-      img.setVisible(!!s);
-      if (!s) return;
+      const inThem = s?.state === 'lodged' && this.duel.fighters.find((f) => f.state === 'dead' && STAYS.includes(f.fate.way) && (f.side === side) === (f.fate.how === 'own'));
+      if (inThem) this.knights[inThem.side].entered ??= s.a; // they carry it down with them
+      img.setVisible(!!s && !inThem);
+      if (!s || inThem) return;
       img.setPosition(s.x, GROUND - s.y).setAngle(s.a * s.dir);
       if (s.y > GROUND + 4) { // over the top of the screen: point at it
         this.meter.fillStyle(this.colors[side]).fillTriangle(s.x - 4, 6, s.x + 4, 6, s.x, 1);
@@ -715,7 +721,6 @@ export class DuelScene extends Phaser.Scene {
         this.say(cry(e), { side: e.who });
         break;
       case 'hit':
-        this.knights[e.who].headshot = e.height === 2;
         this.blood.explode(34, e.x, spotY);
         if (e.height === 2) {
           this.sfx.helm();

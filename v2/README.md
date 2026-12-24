@@ -30,6 +30,15 @@ In Wounds a high thrust kills but is slow and easy to see coming, and a mid
 thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low thrust is quick and goes for the legs: once
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. Any hit after a parry kills.
 
+A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
+wound alone stops short of robbing you of your breath for good; two do not.
+
+There are several ways to go. A blow to the body gives one of six, never the same twice running: the original from 2013, run
+through with the spear left standing in you, onto your face, off your feet, on one knee holding your own spear, or sat down. A
+blow to the head takes the helmet off, but one time in three the spear stays there instead, and more often if it was thrown.
+`wayToGo` in `src/combat.js` picks, so that both players online see the same; the drawings are the `die_` moves in
+`scripts/draw_knights.py`.
+
 **The sprint:** double-tap a direction for a short run. Your spear height is fixed and you cannot block while you
 run, and in plate armour it costs more breath than a thrust: three from fresh leave you nearly winded.
 

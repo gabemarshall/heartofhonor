@@ -3,11 +3,23 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { ARENA, TUNE, aimAngle, dodgeSafe } from './combat.js';
+import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe } from './combat.js';
 import { outfit } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
 const HEADSHOT_LANDS = 47;            // ticks until the body hits the ground
+const LET_GO = 8;                     // ticks before the killer gives up on pulling a spear out
+// The frames at which knees (or a spear's butt) and body meet the ground, how far in front of where they stood, how far they are
+// knocked back, and the frame by which a thrown spear has swung from the angle it struck at to the one it is drawn at.
+const FALLS = {
+  run: { knees: [], body: [8], at: -16, slide: 5, settle: 5 },
+  fold: { knees: [3], body: [8], at: 12, slide: 0 },
+  flung: { knees: [], body: [4, 6], at: -16, slide: 16 },
+  kneel: { knees: [4], body: [], at: 2, slide: 0 },
+  sit: { knees: [], body: [2], at: -2, slide: 0 },
+  spike: { knees: [5], body: [], at: 0, slide: 3, settle: 3 },
+  pole: { knees: [], body: [9], at: -16, slide: 0, settle: 1 },
+};
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
@@ -44,6 +56,8 @@ export class Knight {
     this.rims = [[-1, 0], [0, -1]].map(([dx, dy]) => ({
       dx, dy, sprite: scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1).setTint(0xb4bcd6).setTintMode(Phaser.TintModes.FILL).setVisible(false),
     }));
+    // Their killer's spear, when it stays in them. It goes behind, so that it seems to pass through.
+    this.skewer = scene.add.image(0, 0, 'spear').setFlipX(side === 0).setOrigin(side === 1 ? 16.5 / 57 : 40.5 / 57, 0.5).setVisible(false);
     this.body = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1);
     this.wear(side);
     this.stains = ['mid', 'low'].map((kind) => ({
@@ -65,7 +79,8 @@ export class Knight {
   reset() {
     this.tilt = 0;
     this.drop = 0;
-    this.headshot = null; // true or false once we know what killed them
+    this.landed = null;   // what has just hit the ground, for the scene to make something of
+    this.entered = null;  // the angle at which a thrown spear struck
     this.clock = 0;
     this.movedAt = -99;
     this.lastWalked = undefined;
@@ -146,8 +161,14 @@ export class Knight {
     }
   }
 
+  /** This knight's spear is in the other one, and staying there. */
+  lent(foe) {
+    return foe?.state === 'dead' && foe.fate.how === 'thrust' && STAYS.includes(foe.fate.way) && foe.t >= LET_GO;
+  }
+
   /** `lead` is how far ahead this knight is in a bind, from -1 to 1. */
-  draw(f, ticks, lead = 0) {
+  draw(f, ticks, lead = 0, foe = null) {
+    if (this.lent(foe) && f.armed) f = { ...f, armed: false, state: f.state === 'dead' ? 'dead' : f.state === 'strike' ? 'strike' : 'guard' };
     this.clock += ticks;
     if (this.lastWalked !== undefined && Math.abs(f.walked - this.lastWalked) > 0.01 && f.state === 'guard') this.movedAt = this.clock;
     this.lastWalked = f.walked;
@@ -161,9 +182,12 @@ export class Knight {
 
     this.stains.forEach((s) => { if (s.kind === 'mid' ? f.body : f.legs) s.age += ticks; });
     this.spear.setVisible(f.armed);
-    if (f.state !== 'dead') this.headshot = null;
     this.helmet.setVisible(false);
-    if (f.state === 'dead' && this.headshot) this.drawHeadshot(x, ticks);
+    this.skewer.setVisible(false);
+    this.landed = null;
+    if (f.state !== 'dead') this.entered = null;
+    if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks);
+    else if (f.state === 'dead' && f.fate.way !== 'classic') this.drawFall(f, x, ticks);
     else if (f.state === 'dead') this.drawDead(x, ticks);
     else this.drawAlive(f, x, ticks, lead);
 
@@ -223,16 +247,58 @@ export class Knight {
     this.stains.forEach((s) => s.sprite.setVisible(false));
     this.shadow.setPosition(x - (i > 6 ? this.dir * 14 : 0), this.groundY);
 
-    // The spear slips from their hands.
-    const fall = Math.min(1, t / 22);
-    this.spear.setPosition(x + this.dir * 5 * fall, this.groundY - GRIP + (GRIP - 2) * fall * fall).setRotation(this.tilt * (1 - fall) * DEG * this.dir);
+    this.dropSpear(x, 5);
 
     const h = helmetAt(t);
     const { start, ticks: turns } = moves.helmet;
     this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
       .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - h.y));
     const passed = (at) => before < at && t >= at;
-    this.landed = { body: passed(HEADSHOT_LANDS), helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8 };
+    this.landed = { body: passed(HEADSHOT_LANDS), at: -20, helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8 };
+  }
+
+  /** The other ways to go. */
+  drawFall(f, x, ticks) {
+    const { way, height } = f.fate;
+    const { knees, body, at, slide, settle } = FALLS[way];
+    const { start, ticks: lengths } = this.data.moves[`die_${way}`];
+    const before = this.drop;
+    this.drop += ticks;
+    const t = this.drop;
+    const [, i] = this.at(`die_${way}`, t);
+    const frame = start + height * lengths.length + i;
+    const lands = (n) => sum(lengths.slice(0, n));
+    // Knocked back, but not through the wall.
+    const room = Math.max(0, this.dir === 1 ? x - ARENA.left - 22 : ARENA.right - 22 - x);
+    const gone = Math.min(1, t / 26);
+    x -= Math.round(this.dir * Math.min(slide, room) * (1 - (1 - gone) ** 2));
+    this.body.setTexture(this.outfit.moves, frame).setPosition(x, this.groundY);
+    this.stains.forEach((s) => s.sprite.setVisible(false));
+    const down = body.length > 0 && t >= lands(body[0]);
+    this.shadow.setPosition(x + (down ? this.dir * at : 0), this.groundY);
+
+    const [sx, sy, sa] = this.data.spears[frame];
+    if (way === 'kneel') {
+      this.tilt += (sa - this.tilt) * (1 - 0.7 ** ticks);
+      this.spear.setPosition(x + sx * this.dir, this.groundY + sy).setRotation(this.tilt * DEG * this.dir);
+    } else this.dropSpear(x, 5);
+    if (STAYS.includes(way)) {
+      // Until the killer lets go it is still theirs to draw. Then it stands there, shivering.
+      this.skewer.setVisible(f.fate.how !== 'thrust' || f.t >= LET_GO);
+      const since = t - lands(body[0] ?? knees[0]);
+      const shiver = since > 0 ? (way === 'run' ? 7 : 1.5) * Math.exp(-since / 22) * Math.sin(since * 0.55) : 0;
+      const swing = this.entered === null ? 0 : (this.entered - this.data.spears[frame - i][2]) * Math.max(0, 1 - t / lands(settle));
+      const up = (sa + shiver + swing) * DEG;
+      this.skewer.setPosition(x + this.dir * (sx + 32 * Math.cos(up)), this.groundY + sy - 32 * Math.sin(up)).setRotation(-this.dir * up);
+    }
+    const passed = (n) => before < lands(n) && t >= lands(n);
+    this.landed = { body: body.some(passed), knees: knees.some(passed), at, seeping: t < 150 };
+  }
+
+  /** It slips from their hands. */
+  dropSpear(x, along) {
+    const fall = Math.min(1, this.drop / 22);
+    this.spear.setPosition(x + this.dir * along * fall, this.groundY - GRIP + (GRIP - 2) * fall * fall).setRotation(this.tilt * (1 - fall) * DEG * this.dir);
   }
 
   drawDead(x, ticks) {

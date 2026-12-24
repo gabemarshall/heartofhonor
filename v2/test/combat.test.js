@@ -125,7 +125,7 @@ test('wounds: a leg wound slows walking and dodging; a body wound keeps the hear
   d.fighters[0].body = 1;
   d.fighters[0].bpm = 150;
   run(d, 600);
-  assert.equal(d.fighters[0].bpm, TUNE.bleedRest);
+  assert.ok(d.fighters[0].bpm >= TUNE.bleedRest && d.fighters[0].bpm < TUNE.recovered);
 });
 
 test('wounds heal between rounds, and first to three wins', () => {
@@ -1019,4 +1019,56 @@ test('dodging too early is still safe, unless you are nose to nose', () => {
 test('the dodge gives up less ground than backing off', () => {
   const moved = (input) => { const d = duel(200); run(d, 22, { 0: [input, {}] }); return 60 - d.fighters[0].x; };
   assert.ok(moved({ dodge: true }) < 0.65 * moved(BACK));
+});
+
+test('an open wound slowly tires you, two of them faster, but one alone never robs you of breath for good', () => {
+  const settle = (wounds, seconds) => {
+    const d = new Duel({ wounds: true });
+    d.setPhase('fight');
+    Object.assign(d.fighters[0], wounds);
+    for (let i = 0; i < seconds * 60; i++) { d.fighters[0].state === 'splat' || d.act(d.fighters[0], {}, false); }
+    return d.fighters[0].bpm;
+  };
+  const [mid, low, none] = [{ body: 1, wound: 'mid' }, { legs: 1, wound: 'low' }, {}];
+  assert.equal(settle(none, 300), TUNE.bpmRest);
+  assert.ok(settle(mid, 1) < TUNE.bleedRest + 2, 'it is slow');
+  assert.ok(settle(low, 30) > TUNE.bpmRest + 20);
+  assert.ok(settle(mid, 10) > settle(mid, 2) + 5);
+  const both = { body: 1, legs: 1, wound: 'low' };
+  assert.ok(settle(both, 15) > settle(mid, 15) + 10);
+  for (const one of [mid, low]) {
+    assert.ok(settle(one, 300) < TUNE.recovered, 'one wound: always a way back');
+  }
+  assert.ok(settle(both, 300) > TUNE.recovered && settle(both, 300) < TUNE.winded, 'tired for good, but not by that alone winded');
+});
+
+test('knights killed through the body go in many ways, never the same twice running, and alike for both sides', () => {
+  const kill = (d, loser, height) => {
+    d.setPhase('fight');
+    d.fighters[1 - loser].guard = height;
+    d.endRound([d.fighters[loser]]);
+    const { fate } = d.fighters[loser];
+    d.nextRound();
+    return fate.way;
+  };
+  const seen = {};
+  for (const wounds of [true, false]) {
+    const [d, m] = [new Duel({ wounds }), new Duel({ wounds })];
+    let last;
+    for (let i = 0; i < 300; i++) {
+      d.t = m.t = i * 37 % 900;
+      const way = kill(d, 0, i % 2);
+      assert.equal(kill(m, 1, i % 2), way);
+      assert.notEqual(way, last);
+      last = way;
+      seen[way] = (seen[way] ?? 0) + 1;
+    }
+    const heads = {};
+    for (let i = 0; i < 300; i++) { d.t = i * 7; const way = kill(d, 0, 2); heads[way] = (heads[way] ?? 0) + 1; }
+    assert.ok(heads.head > 160 && heads.spike > 70 && !heads.pole, `about one in three keeps the spear: ${JSON.stringify(heads)}`);
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['classic', 'flung', 'fold', 'kneel', 'run', 'sit']);
+  for (const n of Object.values(seen)) assert.ok(n > 50, JSON.stringify(seen));
+  const d = new Duel();
+  for (let i = 0; i < 40; i++) { d.fighters[0].armed = false; assert.notEqual(kill(d, 0, 1), 'kneel', 'nothing to lean on'); }
 });

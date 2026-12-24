@@ -36,6 +36,16 @@ STAIN = {
             [(16, 27), (15, 27), (16, 28), (16, 29), (17, 26), (17, 27)]],
 }
 
+
+
+def soak(x0, row0):
+    """The cells of the tunic in the order that blood reaches them: down, mostly."""
+    cells = [(14 + i, row) for part in (TORSO, SKIRT) for row, text in part.items() for i, ch in enumerate(text) if ch in "gh"]
+    return sorted(cells, key=lambda c: (abs(c[0] - x0) * 1.5 + (c[1] - row0) * (1 if c[1] >= row0 else -3), c))
+
+
+SOAK = [soak(15.4, 21), soak(15.6, 16), soak(15.6, 13)]   # by the height of the blow
+
 REST = dict(
     hip=0, sink=0, up=0,           # hips forward, crouch, whole body off the ground
     lean=0, chest=0,               # shoulders forward of the hips; 1 = breathed out
@@ -48,7 +58,10 @@ REST = dict(
     rh=0, fh=9,                    # where each hand grips, along the shaft from its balance point
     rfree=None, ffree=None,        # or a free hand, at a point relative to the shoulders
     bare=0,                        # helmet knocked off; the number is how far the blood has run
-    fall=0,                        # degrees toppled over backwards, about the heel
+    wet=0,                         # how far the blood of a killing blow has run
+    stuck=None,                    # their killer's spear is in them: how far its shaft points above level
+    fall=0,                        # degrees toppled over backwards, about the heel; less than 0 is onto their face
+    slide=0, air=0,                # once toppled: moved forward, and off the ground
 )
 
 
@@ -119,6 +132,9 @@ def render(pose, height, stain=None):
     for n, xy in enumerate(GUSH[: p["bare"]]):
         stained[xy] = "t" if n % 4 == 3 else "s"
 
+    for n, xy in enumerate(SOAK[height][: p["wet"]]):
+        stained[xy] = "t" if n % 5 == 4 else "s"
+
     def lean_at(row):
         return hip + round(lean * (20 - row) / 7)
 
@@ -169,6 +185,12 @@ def render(pose, height, stain=None):
     free = lambda s, v: (s[0] + v[0], s[1] + v[1])
     arm(cv, fs, free(fs, p["ffree"]) if p["ffree"] else grip(p["fh"]), 4, 6)
     arm(cv, rs, free(rs, p["rfree"]) if p["rfree"] else grip(p["rh"]), 4, 6)
+
+    if p["stuck"] is not None:
+        if height == 2:
+            return cv, dict(x=hx, y=10 + hyy - 32, a=p["stuck"])
+        row = 19 if height == 0 else 16
+        return cv, dict(x=lean_at(row), y=row + sink - 32, a=p["stuck"])
 
     if up:
         cv = {(x, y - up): c for (x, y), c in cv.items()}
@@ -359,6 +381,132 @@ def headshot(h):
     ]
 
 
+# Killed by a blow to the body. (The first way to go is the original 2013 one, which is not drawn here.)
+LYING = dict(back=(13, 31), front=(17, 31))
+HOLDING = dict(rfree=(5, 5), ffree=(-1, 6))              # both hands to the wound
+
+
+def die_run(h):
+    """Run through, and left with the spear: they take hold of it, look at it, and go over backwards."""
+    low = [3, 0, 0][h]
+    grab = dict(rfree=(7, 3 + low), ffree=(4, 3 + low))
+    return [
+        (6, P(wet=2, stuck=-2, lean=3, hip=-3, sink=1, back=(8, 31), front=(19, 30), kf=1, head=(1, 1), plume=-4, skirt=3, rfree=(8, -1), ffree=(7, 0))),
+        (16, P(wet=5, stuck=-5, lean=1, hip=-1, sink=1, back=(9, 31), front=(19, 31), kf=1, head=(1, 1), plume=1, **grab)),
+        (12, P(wet=9, stuck=-3, lean=0, hip=-1, sink=1, back=(9, 31), front=(19, 31), kf=1, head=(0, 0), rfree=(8, 2 + low), ffree=(5, 2 + low))),
+        (14, P(wet=14, stuck=-7, lean=1, hip=0, sink=2, back=(10, 31), front=(19, 31), kf=2, kb=1, head=(1, 1), rfree=(-1, 8), ffree=(4, 3 + low))),
+        (9, P(wet=18, stuck=-2, lean=-2, hip=-1, sink=2, back=(11, 31), front=(18, 31), kf=2, head=(-1, 0), plume=-1, rfree=(-2, 7), ffree=(4, 4))),
+        (5, P(wet=20, stuck=0, lean=-2, hip=0, sink=1, head=(-1, 0), rfree=(-3, 6), ffree=(4, 3), fall=16, **LYING)),
+        (4, P(wet=20, stuck=0, head=(-1, 0), rfree=(-4, 3), ffree=(5, -2), fall=42, **LYING)),
+        (3, P(wet=20, stuck=0, head=(-1, 0), rfree=(-4, -1), ffree=(4, -5), fall=68, **LYING)),
+        (3, P(wet=22, stuck=-2, rfree=(-2, -2), ffree=(6, -3), fall=90, **LYING)),
+        (30, P(wet=26, stuck=-6, rfree=(-1, 7), ffree=(4, 6), fall=90, **LYING)),
+        (99, P(wet=32, stuck=-6, rfree=(0, 8), ffree=(3, 7), fall=90, **LYING)),
+    ]
+
+
+def die_fold(h):
+    """Folds up around it, down onto the knees, and then onto their face."""
+    kneel = dict(back=(8, 31), front=(12, 31), kf=3, kb=1)
+    flat = dict(fall=-90, slide=-8, plume=1, **LYING)
+    return [
+        (5, P(wet=3, lean=4, hip=-4, sink=1, back=(8, 31), front=(18, 30), kf=1, head=(2, 1), plume=3, skirt=3, **HOLDING)),
+        (18, P(wet=7, lean=4, hip=-2, sink=3, back=(8, 31), front=(18, 31), kf=2, head=(2, 2), plume=1, **HOLDING)),
+        (7, P(wet=11, lean=3, hip=-1, sink=5, back=(8, 31), front=(16, 31), kf=4, kb=2, head=(1, 1), plume=-3, **HOLDING)),
+        (22, P(wet=16, lean=2, hip=-1, sink=7, head=(1, 1), plume=0, **kneel, **HOLDING)),
+        (14, P(wet=20, lean=4, hip=-1, sink=7, head=(2, 2), plume=1, rfree=(1, 8), ffree=(0, 7), **kneel)),
+        (5, P(wet=22, lean=6, hip=0, sink=7, head=(3, 3), plume=2, rfree=(2, 8), ffree=(1, 8), **kneel)),
+        (4, P(wet=24, rfree=(3, 7), ffree=(3, 6), **{**flat, "fall": -56})),
+        (3, P(wet=24, rfree=(3, 4), ffree=(4, 3), **{**flat, "fall": -78})),
+        (99, P(wet=26, rfree=(0, -8), ffree=(-2, 7), **flat)),
+    ]
+
+
+def die_flung(h):
+    """Taken clean off their feet. One arm goes up, as if there were something to add."""
+    up = dict(rfree=(-2, 7))
+    return [
+        (3, P(wet=2, lean=-1, hip=-3, back=(10, 31), front=(20, 29), kf=1, head=(1, 0), plume=-4, skirt=3, rfree=(8, 0), ffree=(8, -1))),
+        (4, P(wet=3, lean=2, hip=-3, back=(13, 30), front=(20, 28), head=(1, 1), rfree=(8, 0), ffree=(8, 1), fall=24, air=4)),
+        (5, P(wet=5, lean=2, hip=-3, back=(14, 30), front=(21, 28), head=(1, 1), rfree=(7, -2), ffree=(7, 1), fall=48, air=7)),
+        (4, P(wet=6, lean=1, hip=-2, back=(14, 31), front=(20, 29), rfree=(5, -5), ffree=(6, -4), fall=72, air=4)),
+        (3, P(wet=7, back=(13, 31), front=(18, 30), rfree=(1, -7), ffree=(5, -6), fall=92)),
+        (5, P(wet=8, back=(14, 30), front=(21, 28), rfree=(3, -5), ffree=(7, 0), head=(1, 0), fall=88, air=2)),
+        (26, P(wet=12, rfree=(-2, 7), ffree=(3, 7), fall=90, **LYING)),
+        (6, P(wet=14, ffree=(6, 4), head=(1, 0), fall=90, **up, **LYING)),
+        (26, P(wet=18, ffree=(9, -1), head=(1, 0), fall=90, **up, **LYING)),
+        (4, P(wet=20, ffree=(8, -4), fall=90, **up, **LYING)),
+        (99, P(wet=24, ffree=(1, -8), fall=90, **up, **LYING)),
+    ]
+
+
+def die_kneel(h):
+    """Plants their own spear, goes down it hand over hand, and dies on one knee with it still in their grip."""
+    post = dict(flat=0, a=-90, px=0, py=0, shift=9)
+    knee = dict(back=(8, 31), front=(20, 31), kf=1, kb=2, sink=7)
+    return [
+        (5, P(wet=3, a=-20, lean=2, hip=-3, sink=1, back=(8, 31), front=(19, 30), kf=1, head=(1, 1), plume=-4, skirt=3, fh=7)),
+        (14, P(wet=6, fh=-1, rfree=(5, 5), lean=2, hip=-2, sink=1, back=(8, 31), front=(19, 31), kf=1, head=(1, 1), plume=1, **post)),
+        (14, P(wet=9, fh=-3, rfree=(5, 5), lean=3, hip=-2, sink=3, back=(8, 31), front=(19, 31), kf=2, head=(2, 2), **post)),
+        (7, P(wet=13, fh=-4, rfree=(5, 5), lean=3, hip=-1, sink=5, back=(8, 31), front=(19, 31), kf=2, kb=1, head=(1, 1), plume=-2, **post)),
+        (24, P(wet=18, fh=-5, rfree=(4, 5), lean=2, hip=0, head=(1, 0), plume=0, **knee, **post)),
+        (20, P(wet=22, fh=-5, rfree=(0, 8), lean=2, hip=0, head=(0, -1), plume=1, **knee, **post)),
+        (8, P(wet=26, fh=-6, rfree=(0, 8), lean=3, hip=0, head=(1, 1), **knee, **post)),
+        (99, P(wet=30, fh=-6, rfree=(0, 8), lean=3, hip=0, head=(2, 3), plume=-1, **knee, **post)),
+    ]
+
+
+def die_sit(h):
+    """The legs simply go. They sit there, look at it, look up at whoever did it, and nod off."""
+    seat = dict(sink=8, back=(24, 31), front=(27, 31), kb=0, kf=0)
+    return [
+        (5, P(wet=2, lean=2, hip=-2, sink=2, back=(9, 31), front=(18, 30), kf=3, kb=1, head=(1, 1), plume=2, skirt=2, rfree=(5, 5), ffree=(5, 2))),
+        (6, P(wet=4, lean=1, hip=-3, sink=5, back=(13, 31), front=(20, 31), kf=4, kb=3, plume=-3, rfree=(-4, -2), ffree=(6, -4))),
+        (3, P(wet=5, lean=-1, hip=-2, plume=-5, rfree=(-5, -4), ffree=(6, -6), **seat)),
+        (16, P(wet=8, lean=-1, hip=-2, plume=1, rfree=(-4, 8), ffree=(4, 6), **seat)),
+        (24, P(wet=12, lean=1, hip=-2, head=(1, 2), rfree=(5, 5), ffree=(3, 7), **seat)),
+        (26, P(wet=17, lean=0, hip=-2, head=(0, -1), plume=-1, rfree=(5, 5), ffree=(8, -1), **seat)),
+        (10, P(wet=20, lean=0, hip=-2, head=(0, 0), rfree=(2, 8), ffree=(5, 6), **seat)),
+        (10, P(wet=24, lean=2, hip=-2, head=(1, 1), rfree=(1, 8), ffree=(3, 8), **seat)),
+        (99, P(wet=30, lean=3, hip=-2, head=(2, 3), plume=1, rfree=(0, 8), ffree=(2, 8), **seat)),
+    ]
+
+
+# To the head, and the spear stays there. (The angles only suit a blow to the head.)
+def die_spike(h):
+    """Right through the helmet. They feel for what is wrong, and end up propped on the shaft, dead on their feet."""
+    hang = dict(rfree=(0, 8), ffree=(2, 8))
+    return [
+        (5, P(wet=1, stuck=-11, lean=-3, head=(-2, 0), rfree=(-6, 1), ffree=(6, -1), back=(10, 31), front=(20, 29), kf=1, plume=-4, skirt=2)),
+        (18, P(wet=2, stuck=-7, back=(11, 31), front=(19, 31), rfree=(-1, 8), ffree=(1, 8))),
+        (16, P(wet=4, stuck=-7, back=(11, 31), front=(19, 31), rfree=(-1, 8), ffree=(7, -3))),
+        (12, P(wet=6, stuck=-12, lean=1, sink=1, back=(11, 31), front=(19, 31), kf=1, head=(0, 1), rfree=(-1, 8), ffree=(3, 7))),
+        (6, P(wet=8, stuck=-17, lean=2, hip=1, sink=2, back=(10, 31), front=(19, 31), kf=2, kb=1, head=(1, 0), plume=2, **hang)),
+        (4, P(wet=10, stuck=-22, lean=3, hip=1, sink=3, back=(9, 31), front=(18, 31), kf=2, kb=1, head=(1, 0), plume=2, **hang)),
+        (6, P(wet=11, stuck=-20, lean=3, hip=0, sink=3, back=(9, 31), front=(17, 31), kf=3, kb=2, head=(1, 0), plume=-1, rfree=(2, 8), ffree=(4, 7))),
+        (24, P(wet=15, stuck=-21, lean=4, hip=0, sink=4, back=(9, 31), front=(17, 31), kf=3, kb=2, head=(1, 0), **hang)),
+        (99, P(wet=20, stuck=-21, lean=4, hip=0, sink=4, back=(8, 31), front=(16, 31), kf=3, kb=2, head=(1, 0), rfree=(-1, 8), ffree=(1, 8))),
+    ]
+
+
+def die_pole(h):
+    """Down through the top of the helmet from the sky. They balance it for a while."""
+    feet = dict(back=(11, 31), front=(19, 31))
+    return [
+        (5, P(wet=1, stuck=90, sink=4, head=(0, 1), kf=3, kb=2, rfree=(-6, 0), ffree=(6, 0), plume=-3, skirt=2, **feet)),
+        (16, P(wet=2, stuck=90, rfree=(-1, 8), ffree=(1, 8), **feet)),
+        (8, P(wet=3, stuck=82, lean=1, rfree=(-7, 2), ffree=(6, -4), kf=1, plume=1, **feet)),
+        (9, P(wet=4, stuck=99, lean=-1, rfree=(-6, -4), ffree=(7, 2), back=(11, 31), front=(19, 29), kf=1, plume=-1)),
+        (8, P(wet=5, stuck=84, lean=1, rfree=(-7, 2), ffree=(6, -3), kf=1, plume=1, **feet)),
+        (18, P(wet=7, stuck=90, rfree=(-1, 8), ffree=(4, -8), **feet)),
+        (7, P(wet=9, stuck=92, head=(-1, 0), rfree=(-3, 6), ffree=(4, 3), fall=12, **LYING)),
+        (4, P(wet=9, stuck=90, head=(-1, 0), rfree=(-4, 3), ffree=(5, -2), fall=38, **LYING)),
+        (3, P(wet=9, stuck=90, rfree=(-4, -1), ffree=(4, -5), fall=66, **LYING)),
+        (4, P(wet=10, stuck=90, rfree=(-2, -2), ffree=(6, -3), fall=90, **LYING)),
+        (99, P(wet=14, stuck=90, rfree=(0, 8), ffree=(3, 7), fall=90, **LYING)),
+    ]
+
+
 def helmet(h):
     """The helmet on its own, a quarter turn per frame, centred on (16, 20)."""
     return [(4, P(turn=k)) for k in range(4)]
@@ -540,14 +688,16 @@ def victory(h):
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
-             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet)
+             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
+             die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole)
 
 
-BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet")   # no spear in hand
+BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole")   # no spear in hand
 
 
 def topple(cv, deg, heel=(12, 31)):
-    """Turns the drawn knight backwards about the heel, and rests the body on the ground (a limp arm may lie under it)."""
+    """Turns the drawn knight backwards about the heel, and rests the body on the ground (a limp arm may lie under it).
+    Also returns how far down it had to be moved to do that."""
     s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
     out = {}
     for X in range(-OX, W - OX):
@@ -557,7 +707,7 @@ def topple(cv, deg, heel=(12, 31)):
             if q in cv:
                 out[(X, 31 - up)] = cv[q]
     low = max(y for (_, y), v in out.items() if v not in "fi")
-    return {(x, y - low + 31): v for (x, y), v in out.items() if y <= low}
+    return {(x, y - low + 31): v for (x, y), v in out.items() if y <= low}, 31 - low
 
 
 def just_helmet(turn):
@@ -579,7 +729,13 @@ def draw(pose, height, stain=None):
         return just_helmet(pose["turn"]), dict(x=0, y=0, a=0)
     if pose.get("fall"):
         cv, sp = render(pose, height, stain)
-        return topple(cv, pose["fall"]), sp
+        cv, down = topple(cv, pose["fall"])
+        along, up = pose.get("slide", 0), pose.get("air", 0)
+        if pose.get("stuck") is not None:              # the spear goes over with them
+            s, c = math.sin(math.radians(pose["fall"])), math.cos(math.radians(pose["fall"]))
+            x, y = sp["x"] + 16 - 12, -1 - sp["y"]
+            sp = dict(x=round(x * c - y * s + 12 - 16 + along, 2), y=round(-1 - (x * s + y * c) + down - up, 2), a=sp["a"] + pose["fall"])
+        return {(x + along, y - up): v for (x, y), v in cv.items()}, sp
     shift = pose.pop("shift", None)
     if shift is None:
         return render(pose, height, stain)

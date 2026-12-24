@@ -1,4 +1,4 @@
-import { ARENA, TUNE, aimAngle, arm, crippled, landsAfter, throwVelocity } from './combat.js';
+import { ARENA, TUNE, aimAngle, arm, crippled, landsAfter, restingRate, throwVelocity } from './combat.js';
 import { atan2, cos, sin } from './trig.js';
 
 // Computer fighters. A bot only presses the buttons a player could, reacts no
@@ -81,7 +81,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     const { gap } = duel;
     const out = {};
     const spentMe = me.winded && !crippled(me);     // worth waiting to recover; a cripple has nothing to wait for
-    const nerve = crippled(me) ? 0 : me.bpm;
+    // What bleeding has added will not go away by waiting, so it is no reason to hold back.
+    const nerve = crippled(me) ? 0 : me.bpm - Math.max(0, restingRate(me) - (me.body ? TUNE.bleedRest : TUNE.bpmRest));
     const aim = (h) => { if (h > me.guard) out.up = true; else if (h < me.guard) out.down = true; };
 
     if (duel.bind) {
