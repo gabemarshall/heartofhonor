@@ -62,7 +62,8 @@ while aiming, and a throw leaves you unarmed: you can run, dodge and pick up any
 
 **The crowd's favour** is never shown or explained in the game. Each knight has some. It drains from anyone who keeps backing off or
 goes five seconds without trying anything, and comes back with any honest attempt. When it is low the crowd jeers them by name; when it is
-very low a villager throws something rotten, which misses four times in ten and otherwise stuns for a moment. In a stalemate where
+very low a villager throws something rotten, which stuns for a moment. It flies at a spot (where they stand, or where they are walking
+to) and does not follow anyone: moving off that spot, changing direction or dodging avoids it, and some throws are just bad. In a stalemate where
 neither is worse, both get it. Ordinary fights hardly ever come to that. The numbers are in `TUNE` under `favor`, the lines in `src/banter.js`.
 
 **Demo:** on the title screen, 1 plays a scripted showcase and 2 records it to a video file (about a

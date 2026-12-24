@@ -542,14 +542,12 @@ export class DuelScene extends Phaser.Scene {
       const p = this.duel.pelts.find((q) => q.at === side);
       img.setVisible(!!p);
       if (!p) return;
-      const f = this.duel.fighters[side];
       const by = this.throwers[side];
-      const from = by ? by.x + this.view.planes.town.x : f.x - f.dir * 90;
+      const from = by ? by.x + this.view.planes.town.x : p.x - this.duel.fighters[side].dir * 90;
       const k = p.t / TUNE.peltFlight;
-      const to = f.x + p.off * f.dir;
       const y0 = by ? by.y - 20 : GROUND - 34;
-      const y1 = GROUND - (p.off ? 2 : 27);
-      img.setTexture(`veg_${p.kind}`).setPosition(Math.round(from + (to - from) * k), Math.round(y0 + (y1 - y0) * k - 150 * k * (1 - k))).setAngle(Math.floor(k * 9) * 90);
+      const y1 = GROUND - 27; // head height; if nobody is there it drops on into the grass
+      img.setTexture(`veg_${p.kind}`).setPosition(Math.round(from + (p.x - from) * Math.min(1, k)), Math.round(Math.min(GROUND - 2, y0 + (y1 - y0) * k - 150 * k * (1 - k)))).setAngle(Math.floor(k * 9) * 90);
     });
   }
 

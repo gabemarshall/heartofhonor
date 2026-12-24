@@ -742,27 +742,47 @@ test('a stalemate ends up with vegetables; if nobody is worse, both get them', (
   assert.ok(other.filter((e) => e.type === 'pelt').every((e) => e.who === 1), 'one of them is trying');
 });
 
-test('it stuns when it finds its mark, which is not every time, and it can be dodged', () => {
-  let hits = 0; let misses = 0;
-  for (let k = 0; k < 60; k++) {
-    const d = duel(100, W);
-    d.t = k * 7;
-    d.fighters[0].favor = TUNE.pelted;
-    const ev = run(d, TUNE.peltFlight + 2);
-    const e = ev.find((x) => x.type === 'splat');
-    assert.equal(e.who, 0);
-    assert.equal(d.fighters[0].state, e.hit ? 'splat' : 'guard');
-    if (e.hit) hits++; else misses++;
-    const dodged = duel(100, W);
-    dodged.t = k * 7;
-    dodged.fighters[0].favor = TUNE.pelted;
-    assert.ok(!run(dodged, TUNE.peltFlight + 2, { [TUNE.peltFlight - 6]: [{ dodge: true }, {}] }).find((x) => x.type === 'splat').hit);
+/** One rotten thing thrown at Red, who does `red(ticks since)`. Before that he does `before`. Did it hit? */
+const pelt = (k, red = () => ({}), before = {}) => {
+  const d = duel(200, W);
+  d.t = k * 7;
+  run(d, 3, {}, [before, {}]);
+  d.fighters[0].favor = TUNE.pelted;
+  const ev = [];
+  let since = -1;
+  for (let i = 0; i < 90; i++) {
+    const now = d.step(since < 0 ? before : red(since), {});
+    if (since >= 0 || has(now, 'pelt')) since++;
+    ev.push(...now);
   }
-  assert.ok(hits > 20 && misses > 10, `${hits} ${misses}`);
+  const splats = ev.filter((e) => e.type === 'splat');
+  assert.equal(splats.length, 1);
+  assert.equal(splats[0].who, 0);
+  return splats[0].hit;
+};
+const pelts = (red, before) => Array.from({ length: 60 }, (_, k) => pelt(k, red, before)).filter(Boolean).length;
+
+test('something rotten often hits a knight who just stands there, and never one who gets out of the way', () => {
+  const still = pelts();
+  assert.ok(still > 25 && still < 55, `${still} of 60`);
+  for (const way of ['left', 'right']) assert.equal(pelts((t) => (t > 20 ? { [way]: true } : {})), 0, `steps ${way} a third of a second later`);
+  assert.equal(pelts((t) => ({ dodge: t === TUNE.peltFlight - 6 })), 0);
+});
+
+test('some throw ahead of a knight who keeps backing off, but there is always a way out on foot', () => {
+  const back = { left: true };
+  const kept = pelts(() => back, back);
+  assert.ok(kept > 8 && kept < 32, `${kept} of 60`);
+  for (let k = 0; k < 60; k++) {
+    const ways = [() => back, (t) => (t > 20 ? { right: true } : back), (t) => (t > 20 ? {} : back)].map((red) => pelt(k, red, back));
+    assert.ok(ways.includes(false), `throw ${k} can be walked away from`);
+  }
+});
+
+test('it stuns, and a stunned knight cannot block', () => {
   const d = duel(56, W);
-  Object.assign(d.fighters[0], { state: 'splat', t: 0 });
-  d.fighters[0].len = TUNE.splat;
-  assert.ok(has(run(d, 40, { 0: [{}, A] }), 'wound'), 'and cannot block');
+  Object.assign(d.fighters[0], { state: 'splat', t: 0, len: TUNE.splat });
+  assert.ok(has(run(d, 40, { 0: [{}, A] }), 'wound'));
 });
 
 test('trying, or catching your breath, or having no spear, is not shyness', () => {

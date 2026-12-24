@@ -123,8 +123,11 @@ export const TUNE = {
   pelted: -640,        // below this something rotten is on its way
   favorPelted: 330,    // which makes them feel better
   peltRest: 420,       // and they have to find another
-  peltFlight: 48,
-  peltAim: 60,         // how many in a hundred find their mark
+  peltFlight: 60,      // it flies at a spot, not at a knight: anyone who moves off that spot is safe
+  peltFall: 10,        // past head height, and into the grass
+  peltLead: 50,        // how many in a hundred throwers aim where you are walking to, not where you stand
+  peltStray: 14,       // how far off their throw can be, either way
+  peltWidth: 9,        // it hits if it comes down this close
   splat: 48,           // standing there with cabbage in your visor
 
   buffer: 8,           // early presses are remembered this long
@@ -241,7 +244,7 @@ export class Duel {
     this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
     this.bindCd = 0;
     this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
-    this.pelts = [];        // rotten things in the air: { at (whose head), t, off (by how much it will miss), kind }
+    this.pelts = [];        // rotten things in the air: { at (whom), x (where it comes down), t, kind }
     this.peltCd = 0;
     this.winner = null;     // 0, 1 or 'both' once a round is decided
     this.events = [];
@@ -593,7 +596,9 @@ export class Duel {
     const stir = (n) => (this.t * 7919 + this.round * 1009 + (a.favor + b.favor) * -31 + n * 53) % 100;
     for (const f of this.fighters) {
       if (f.favor > least) continue;
-      this.pelts.push({ at: f.side, t: 0, off: stir(0) < TUNE.peltAim ? 0 : stir(1) < 50 ? 17 : -17, kind: stir(2) % 3 });
+      const walk = stir(0) < TUNE.peltLead ? moves[f.side] * TUNE.peltFlight : 0;
+      const stray = (stir(1) % (2 * TUNE.peltStray + 1) - TUNE.peltStray) * f.dir;
+      this.pelts.push({ at: f.side, x: Math.max(ARENA.left, Math.min(ARENA.right, f.x + walk + stray)), t: 0, kind: stir(2) % 3 });
       this.emit('pelt', { who: f.side });
       f.favor += TUNE.favorPelted;
     }
@@ -602,17 +607,19 @@ export class Duel {
 
   stepPelts() {
     for (const p of this.pelts) {
-      if (++p.t < TUNE.peltFlight) continue;
+      p.t++;
       const f = this.fighters[p.at];
-      const hit = p.off === 0 && this.phase === 'fight' && !['dodge', 'slip', 'dead'].includes(f.state);
-      this.emit('splat', { who: p.at, x: f.x + p.off * f.dir, kind: p.kind, hit });
+      const hit = p.t === TUNE.peltFlight && Math.abs(f.x - p.x) <= TUNE.peltWidth && this.phase === 'fight' && !['dodge', 'slip', 'dead'].includes(f.state);
+      if (!hit && p.t < TUNE.peltFlight + TUNE.peltFall) continue;
+      p.done = true;
+      this.emit('splat', { who: p.at, x: p.x, kind: p.kind, hit });
       // It only stops someone who was not busy fighting.
       if (hit && ['guard', 'throw', 'calloff', 'retreat'].includes(f.state)) {
         f.bufAttack = f.bufDodge = f.bufSprint = 0;
         this.enter(f, 'splat', TUNE.splat);
       }
     }
-    this.pelts = this.pelts.filter((p) => p.t < TUNE.peltFlight);
+    this.pelts = this.pelts.filter((p) => !p.done);
   }
 
   // ---- both fighters ----
