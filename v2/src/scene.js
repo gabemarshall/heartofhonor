@@ -7,6 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
+import { cry, remark } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -120,6 +121,7 @@ export class DuelScene extends Phaser.Scene {
     this.bot = null;
     this.remember();
     this.act = null;       // the demo act being shown
+    this.speech = [];      // what people are saying
     this.actIndex = 0;
     this.recorder = null;
     this.acc = 0;
@@ -402,6 +404,7 @@ export class DuelScene extends Phaser.Scene {
     this.trail(ticks);
     this.bleed(ticks);
     this.drawHeadshots(ticks);
+    this.drawSpeech(ticks, cut);
     this.ground.flush();
     this.drawHud(ticks);
   }
@@ -533,6 +536,7 @@ export class DuelScene extends Phaser.Scene {
     this.crowd.react(e.type);
     const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
+    this.heckle(e);
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
     switch (e.type) {
@@ -633,7 +637,7 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.wound();
         cam.shake(150, 0.009);
         this.slow = 180;
-        this.callout(e.who, e.crippled && e.kind === 'low' ? 'Crippled!' : e.kind === 'low' ? 'Leg wound!' : 'Bleeding!', 0xff6a5a);
+        this.say(cry(e), { side: e.who });
         break;
       case 'hit':
         this.knights[e.who].headshot = e.height === 2;
@@ -671,7 +675,42 @@ export class DuelScene extends Phaser.Scene {
     }
   }
 
+  /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */
+  say(str, { side, by, wait = 0 }) {
+    this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
+    const text = this.text(0, 0, str, { color: side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
+    this.speech.push({ text, side, by, t: -wait, half: text.width / 2 + 4 });
+  }
+
+  /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */
+  heckle(e) {
+    if (this.speech.some((s) => s.by)) return;
+    const off = this.view.planes.town.x - this.view.scroll;
+    const seen = [...this.village.folk, ...this.crowd.people.filter((p) => p.livery !== undefined)].filter((p) => {
+      const x = p.x + off;
+      return x > 24 && x < W - 24 && this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - x) > 62);
+    });
+    const line = seen.length ? remark(e) : null;
+    if (line) this.say(line, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
+  }
+
+  drawSpeech(ticks, cut) {
+    if (cut) this.speech.forEach((s) => { s.t = 999; });
+    this.speech = this.speech.filter((s) => {
+      s.t += ticks;
+      const { t, text, by, side, half } = s;
+      const lasts = by ? 100 : 75;
+      if (t > lasts) { text.destroy(); return false; }
+      const x = by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
+      const y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - 46;
+      text.setVisible(t >= 0).setAlpha(Math.min(1, (lasts - t) / 15))
+        .setPosition(Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half)), Math.round(y - Math.max(0, t) / 14));
+      return true;
+    });
+  }
+
   callout(side, str, color = 0xffe9a0) {
+    this.speech = this.speech.filter((s) => s.side !== side || (s.text.destroy(), false));
     const t = this.text(this.duel.fighters[side].x, GROUND - 46, str, { color }).setScrollFactor(1);
     this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, delay: 250, duration: 450, onComplete: () => t.destroy() });
   }
