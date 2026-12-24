@@ -5,11 +5,31 @@
 import { TUNE, aimAngle, dodgeSafe } from './combat.js';
 import { outfit } from './livery.js';
 
+const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
+const HEADSHOT_LANDS = 47;            // ticks until the body hits the ground
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
 const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
+
+/** The helmet's flight: up and backwards, two bounces, then it lies there. */
+function flight() {
+  const path = [];
+  const bounces = [];
+  let [x, y, vx, vy, turn] = [1, 23, 1.5, 2.3, 0];
+  for (let t = 0; t < 140; t++) {
+    path.push({ x, y, turn: Math.floor(turn) % 4 });
+    if (vx === 0) continue;
+    x += vx; y += vy; vy -= 0.14; turn += vx * 0.16;
+    if (y > 3) continue;
+    y = 3;
+    if (bounces.push(t + 1) < 3) { vy *= -0.45; vx *= 0.55; } else { vx = 0; turn = 1; }
+  }
+  return { path, bounces };
+}
+const { path: FLIGHT, bounces: BOUNCES } = flight();
+const helmetAt = (t) => FLIGHT[Math.min(FLIGHT.length - 1, Math.floor(t))];
 
 export class Knight {
   constructor(scene, side, groundY) {
@@ -27,6 +47,7 @@ export class Knight {
     this.spear = scene.add.image(0, 0, 'spear').setFlipX(side === 1).setOrigin(side === 0 ? 16.5 / 57 : 40.5 / 57, 0.5);
     this.glint = scene.add.image(0, 0, 'glint').setVisible(false).setDepth(5);
     this.gleam = scene.add.image(0, 0, 'gleam_0').setVisible(false).setDepth(5);
+    this.helmet = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, HELMET_Y).setVisible(false);
     this.reset();
   }
 
@@ -39,6 +60,7 @@ export class Knight {
   reset() {
     this.tilt = 0;
     this.drop = 0;
+    this.headshot = null; // true or false once we know what killed them
     this.clock = 0;
     this.movedAt = -99;
     this.lastWalked = undefined;
@@ -128,7 +150,10 @@ export class Knight {
 
     this.stains.forEach((s) => { if (s.kind === 'mid' ? f.body : f.legs) s.age += ticks; });
     this.spear.setVisible(f.armed);
-    if (f.state === 'dead') this.drawDead(x, ticks);
+    if (f.state !== 'dead') this.headshot = null;
+    this.helmet.setVisible(false);
+    if (f.state === 'dead' && this.headshot) this.drawHeadshot(x, ticks);
+    else if (f.state === 'dead') this.drawDead(x, ticks);
     else this.drawAlive(f, x, ticks, lead);
 
     // A gleam on the point says a thrust has begun: brightest at once, then gone.
@@ -165,6 +190,29 @@ export class Knight {
     const glide = f.state === 'guard' && this.wonAt === null;
     this.tilt += (spear[2] - this.tilt) * (glide ? 1 - Math.pow(0.6, ticks) : 1);
     this.spear.setPosition(x + spear[0] * this.dir, this.groundY + spear[1]).setRotation(this.tilt * DEG * this.dir);
+  }
+
+  /** Helmet knocked off, a moment on dead legs, then flat on their back. */
+  drawHeadshot(x, ticks) {
+    const { moves } = this.data;
+    const before = this.drop;
+    this.drop += ticks;
+    const t = this.drop;
+    const [, i] = this.at('headshot', t);
+    this.body.setTexture(this.outfit.moves, moves.headshot.start + moves.headshot.ticks.length + i);
+    this.stains.forEach((s) => s.sprite.setVisible(false));
+    this.shadow.setPosition(x - (i > 6 ? this.dir * 14 : 0), this.groundY);
+
+    // The spear slips from their hands.
+    const fall = Math.min(1, t / 22);
+    this.spear.setPosition(x + this.dir * 5 * fall, this.groundY - GRIP + (GRIP - 2) * fall * fall).setRotation(this.tilt * (1 - fall) * DEG * this.dir);
+
+    const h = helmetAt(t);
+    const { start, ticks: turns } = moves.helmet;
+    this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
+      .setPosition(Math.max(5, Math.min(315, Math.round(x - this.dir * h.x))), Math.round(this.groundY - h.y));
+    const passed = (at) => before < at && t >= at;
+    this.landed = { body: passed(HEADSHOT_LANDS), helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8 };
   }
 
   drawDead(x, ticks) {
