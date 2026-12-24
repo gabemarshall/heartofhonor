@@ -16,6 +16,8 @@ import { LIVERIES, dyeKnights } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
+import { MenuView } from './menu.js';
+import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
 
@@ -35,9 +37,7 @@ const VEG = [
   { rows: ['.xx..', '.xx..', '.xx..', '.xxxx', 'ooooo'], dye: { x: 0x6a4428, o: 0x3a2414 }, pulp: [0x8a6a4a, 0x6a4428, 0x3a2414] },   // somebody's boot
 ];
 
-// Who you face: a bot, or a friend at the same keyboard.
-const FOES = ['easy', 'medium', 'hard', null];
-const FOE_TEXT = ['1 player, easy', '1 player, medium', '1 player, hard', '2 players'];
+const LEVELS = ['easy', 'medium', 'hard']; // how good the bot is
 const MANNER = { balanced: 'a steady', aggressive: 'an aggressive', defensive: 'a defensive', patient: 'a patient' };
 
 /** Files packed into the page by scripts/build_single.js, if this is the single-file version. */
@@ -144,8 +144,9 @@ export class DuelScene extends Phaser.Scene {
     this.controls = new Controls();
     this.sfx = new Sfx(this.sound);
     this.music = null;
-    this.wounds = true;
-    this.foe = 1;          // index into FOES
+    this.players = 1;
+    this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
+    this.level = 1;        // index into LEVELS
     this.bot = null;
     this.remember();
     this.act = null;       // the demo act being shown
@@ -160,6 +161,7 @@ export class DuelScene extends Phaser.Scene {
     this.slow = 0;
     this.online = null;    // an online fight, which then runs the loop (src/online)
     this.names = [0, 1].map((i) => this.text(W / 2 + (i ? 4 : -4), 23, '', { ox: i ? 0 : 1, color: COLORS[i] }));
+    this.menu = new MenuView(this, W);
     this.toTitle();
     this.lobby = new Lobby(this);
     addTouch(this);
@@ -197,30 +199,25 @@ export class DuelScene extends Phaser.Scene {
     this.big = this.text(W / 2, 48, '', { size: 24 });
     this.sub = this.text(W / 2, 76, '');
 
-    this.titleUi = [
-      this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 }),
-      (this.tagline = this.text(W / 2, 48)),
-      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'A A  D D  sprint', 'W S  spear height', 'C  thrust', 'V  dodge', 'Hold W + C  throw']),
-      ...(this.blueKeys = this.column(225, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'Hold Up + M  throw'])),
-      this.text(W / 2, 84, 'Match their height to block.', { color: 0xe8c9a0 }),
-      this.text(W / 2, 93, 'Match it late to parry.', { color: 0xe8c9a0 }),
-      this.text(W / 2, 102, 'Walk in together to bind.', { color: 0xe8c9a0 }),
-    ];
+    this.logo = this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 });
+    this.sheet = this.add.rectangle(0, 0, W, 180, 0x0d0b1e).setOrigin(0).setScrollFactor(0).setVisible(false); // behind the help and the pause menu
+    this.heading = this.text(W / 2, 40, 'Paused', { size: 24 });
+    this.helpUi = HELP.map(({ lines }) => lines.flatMap((line, i) => {
+      const y = 38 + i * 12;
+      if (typeof line === 'string') return this.text(W / 2, y, line, { color: 0xe8c9a0 });
+      const xs = line.length === 2 ? [80, 170] : [36, 124, 222];
+      return line.map((str, k) => this.text(xs[k], y, str, { ox: 0, color: line[0] ? (k ? 0xffffff : 0xe8c9a0) : COLORS[k - 1] }));
+    }));
     this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
     this.note = this.text(W / 2, 171, '');
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
-    this.demoText = this.text(W / 2, 171, '1  demo    2  record it    3  new moves    4  play online');
-    this.prompt = this.text(W / 2, 153, 'Press Enter');
-    this.modeText = this.text(W / 2, 162, '', { color: 0xffe9a0 });
+    this.prompt = this.text(W / 2, 155, '');
+    this.hint = this.text(W / 2, 167, 'H  help', { color: 0xe8c9a0 });
     this.credits = [
       this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
       this.text(W / 2, 101, 'Game Design by Gabe Marshall & Joe Figg', { color: 0xe8c9a0 }),
       this.text(W / 2, 110, 'Music  Stephen Baker', { color: 0xe8c9a0 }),
     ];
-  }
-
-  column(x, color, lines) {
-    return lines.map((line, i) => this.text(x, 58 + i * 9, line, { ox: 0, color: i ? 0xffffff : color }));
   }
 
   // ---- screens ----
@@ -248,12 +245,13 @@ export class DuelScene extends Phaser.Scene {
     this.crowd.seat(watching);
   }
 
-  startMatch() {
+  startMatch(players = this.players) {
+    this.players = players;
     this.mode = 'play';
-    this.duel = new Duel({ wounds: this.wounds });
+    this.duel = new Duel({ wounds: true });
     this.ground.clear();
     this.knights.forEach((k) => k.reset());
-    this.manner = FOES[this.foe] && Phaser.Utils.Array.GetRandom(Object.keys(STYLES));
+    this.manner = players === 1 && Phaser.Utils.Array.GetRandom(Object.keys(STYLES));
     this.newBot();
     this.playMusic('battle');
     this.sfx.start();
@@ -262,7 +260,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
-    const level = this.online ? null : FOES[this.foe];
+    const level = this.online || this.players === 2 ? null : LEVELS[this.level];
     this.bot = level ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), this.manner, atLevel(this.manner, level)) : null;
   }
 
@@ -275,14 +273,14 @@ export class DuelScene extends Phaser.Scene {
     return [you, this.duel.phase === 'fight' ? this.bot(this.duel) : {}];
   }
 
-  /** Keeps the menu choices between visits, where the browser allows it. */
+  /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ wounds: this.wounds, foe: this.foe }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted }));
       else {
-        const { wounds, foe } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
-        if (typeof wounds === 'boolean') this.wounds = wounds;
-        if (foe in FOES) this.foe = foe;
+        const { foe, mute } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        if (foe in LEVELS) this.level = foe;
+        this.sound.mute = this.muted = mute === true;
       }
     } catch { /* private browsing, or opened from disk */ }
   }
@@ -325,7 +323,6 @@ export class DuelScene extends Phaser.Scene {
   show() {
     const title = this.mode === 'title' || !!this.act?.spec.card;
     this.dim.setVisible(title || this.mode === 'match');
-    this.titleUi.forEach((t, i) => t.setVisible(title && (!this.act || i === 0)));
     this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
@@ -335,19 +332,106 @@ export class DuelScene extends Phaser.Scene {
     this.roundText.setVisible(!title);
     this.big.setText('');
     this.sub.setText('');
-    this.showMode();
+    this.openMenu(this.online || this.act ? null : { title: 'title', match: 'match' }[this.mode]);
   }
 
-  showMode() {
-    const menu = !this.online && (this.mode === 'title' || this.mode === 'match');
-    this.demoText.setVisible(menu);
-    this.modeText.setVisible(menu)
-      .setText(`A D  ${FOE_TEXT[this.foe]}        W S  ${this.wounds ? 'Wounds' : 'One hit'}`);
-    this.blueKeys[0].setText(FOES[this.foe] ? 'OR' : 'BLUE').setTint(COLORS[FOES[this.foe] ? 0 : 1]);
-    this.tagline.setText(this.wounds
-      ? 'High kills. Mid bleeds. Low cripples. First to three.'
-      : 'One thrust. One death. First to five.');
+  // ---- menus ----
+
+  /** The items on each menu, made fresh every time it opens. */
+  screens = {
+    title: () => ({
+      y: 62,
+      items: [
+        { text: '1 Player', go: () => this.startMatch(1) },
+        { text: '2 Players', go: () => this.startMatch(2) },
+        { text: 'Play Online', go: () => this.lobby.menu() },
+        { text: 'How to Play', go: () => this.openHelp() },
+        { text: 'Options', go: () => this.openMenu('options') },
+      ],
+    }),
+    options: () => ({
+      y: 68,
+      back: () => this.openMenu('title', 4),
+      items: [
+        { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
+        { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
+        { text: 'Watch the demo', go: () => this.startDemo(false) },
+        { text: 'Back', go: () => this.openMenu('title', 4) },
+      ],
+    }),
+    help: () => ({
+      at: 1,
+      back: () => this.closeHelp(),
+      items: [
+        { y: 14, text: () => `<  ${HELP[this.helpPage].name}  >`, turn: (d) => { this.helpPage = Phaser.Math.Wrap(this.helpPage + d, 0, HELP.length); this.showHelp(); } },
+        { y: 160, text: 'Back', go: () => this.closeHelp() },
+      ],
+    }),
+    paused: () => ({
+      y: 80,
+      back: () => this.pause(false),
+      items: [
+        { text: 'Resume', go: () => this.pause(false) },
+        { text: 'How to Play', go: () => this.openHelp() },
+        { text: 'Quit', go: () => this.toTitle() },
+      ],
+    }),
+    match: () => ({
+      y: 154,
+      back: () => this.toTitle(),
+      items: [
+        { text: 'Rematch', go: () => this.startMatch() },
+        { text: 'Main Menu', go: () => this.toTitle() },
+      ],
+    }),
+  };
+
+  /** Shows a menu, or none, and whatever belongs behind it. */
+  openMenu(name = null, at = 0) {
+    this.page = name;
+    this.menu.open(name && { at, ...this.screens[name]() });
+    this.logo.setVisible(name === 'title' || name === 'options' || !!this.act?.spec.card);
+    this.sheet.setVisible(name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : 0.6);
+    this.heading.setVisible(name === 'paused');
+    [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
+    this.showHelp();
   }
+
+  /** Opens on the page for whatever they are playing with. */
+  openHelp() {
+    const { page } = this, at = this.menu.menu.items.findIndex((i) => i.text === 'How to Play');
+    this.closeHelp = () => this.openMenu(page, at);
+    this.helpPage = HELP.findIndex((p) => p.device === this.controls.device);
+    this.openMenu('help');
+  }
+
+  showHelp() { this.helpUi.forEach((page, i) => page.forEach((t) => t.setVisible(this.page === 'help' && i === this.helpPage))); }
+
+  pause(on) {
+    this.mode = on ? 'paused' : 'play';
+    this.openMenu(on ? 'paused' : null);
+  }
+
+  toggleSound() {
+    this.sound.mute = this.muted = !this.muted;
+    this.remember(true);
+  }
+
+  /** This frame's buttons, from anybody, as a menu understands them. */
+  nav(sys) {
+    const ins = [0, 1].map((i) => this.controls.take(i));
+    const any = (k) => ins.some((n) => n[k]);
+    return {
+      dx: Number(sys.has('right')) - Number(sys.has('left')),
+      dy: Number(any('down')) - Number(any('up')),
+      ok: any('attack') || sys.has('start') || sys.has('padstart'),
+      back: sys.has('pause') || (any('dodge') && this.mode !== 'match'), // nobody should dodge their way out of a rematch
+    };
+  }
+
+  /** The last blow of a match often comes with a few more presses. They are not choices.
+   *  Nor are clicks on the online panel, which Phaser hears too. */
+  get menuReady() { return !this.lobby?.isOpen && (this.mode !== 'match' || this.duel.t > 60); }
 
   playMusic(key) {
     if (this.music?.key === key && this.music.isPlaying) return;
@@ -361,32 +445,24 @@ export class DuelScene extends Phaser.Scene {
   update(_time, delta) {
     if (this.online) { this.online.update(delta); return; }
     this.controls.pollPads();
-    if (this.lobby.isOpen) { [0, 1].forEach((i) => this.controls.take(i)); this.controls.takeSystem(); }
+    if (this.lobby.isOpen) this.lobby.steer(this.nav(this.controls.takeSystem()));
     const sys = this.controls.takeSystem();
-    if (sys.has('mute')) this.sound.mute = !this.sound.mute;
+    if (sys.has('mute')) this.toggleSound();
 
     if (this.act) {
       [0, 1].forEach((i) => this.controls.take(i));
-      if (sys.has('start') || sys.has('pause')) this.endDemo(false);
-    } else if (this.mode === 'play' || this.mode === 'paused') {
-      const pause = sys.has('pause') || (this.mode === 'paused' && sys.has('start'));
-      if (pause) this.mode = this.mode === 'play' ? 'paused' : 'play';
-      else if (sys.has('blur')) this.mode = 'paused';
-    } else {
-      const ready = this.mode === 'title' || this.duel.t > 60;
-      const ins = [0, 1].map((i) => this.controls.take(i));
-      const side = (sys.has('right') ? 1 : 0) - (sys.has('left') ? 1 : 0);
-      if (ins.some((n) => n.up || n.down)) this.wounds = !this.wounds;
-      if (side) this.foe = Phaser.Math.Wrap(this.foe + side, 0, FOES.length);
-      if (side || ins.some((n) => n.up || n.down)) {
-        this.showMode();
-        this.remember(true);
-      }
-      const go = ins.some((n) => n.attack > 0) || sys.has('start');
-      if (sys.has('demo') || sys.has('record')) this.startDemo(sys.has('record'));
-      else if (sys.has('reel')) this.startDemo(false, REEL);
-      else if (sys.has('online')) this.lobby.menu();
-      else if (go && ready) this.startMatch();
+      if (['start', 'pause', 'padstart'].some((k) => sys.has(k))) this.endDemo(false);
+    } else if (this.mode === 'play') {
+      if (['pause', 'padstart', 'blur'].some((k) => sys.has(k))) this.pause(true);
+    } else if (!this.lobby.isOpen) {
+      const nav = this.nav(sys);
+      if (this.page === 'title' && sys.has('one')) this.startMatch(1);
+      else if (this.page === 'title' && sys.has('two')) this.startMatch(2);
+      else if (this.page === 'title' && sys.has('online')) this.lobby.menu();
+      else if (this.page === 'title' && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
+      else if (sys.has('help') && ['title', 'paused'].includes(this.page)) this.openHelp();
+      else if (this.page === 'paused' && sys.has('padstart')) this.pause(false);
+      else if (this.menuReady) this.menu.input(nav);
     }
 
     let ticks = 0;
@@ -819,8 +895,11 @@ export class DuelScene extends Phaser.Scene {
 
   drawHud(ticks) {
     const { duel } = this;
-    this.prompt.setVisible(this.mode !== 'play' && this.time.now % 1000 < 650);
-    this.prompt.setText(this.mode === 'match' ? 'Enter for a rematch' : this.mode === 'paused' ? 'Paused' : 'Press Enter');
+    const { device } = this.controls;
+    this.menu.draw(this.time.now);
+    this.prompt.setVisible((this.page === 'title' || (!!this.online && this.mode === 'match')) && this.time.now % 1000 < 650);
+    this.prompt.setText({ keys: 'Press Enter', pad: 'Press A', touch: 'Tap to choose' }[device]);
+    this.hint.setVisible(this.page === 'title' && device === 'keys');
     if (this.mode === 'title' || this.act?.spec.card) return;
 
     if (duel.phase === 'ready' && duel.freeze === 0) {

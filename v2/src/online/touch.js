@@ -1,10 +1,11 @@
-// On-screen buttons for phones. They press the game's own keys, so they work
-// in every mode, title screen included.
+// On-screen buttons for phones. They press the game's own keys. Menus are tapped
+// directly, so the buttons step aside for those.
 const CSS = `
 #touch{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   font:bold 13px ui-monospace,Menlo,monospace;color:#fff}
 #touch.on{display:block}
 #touch.watch>:not(.top){display:none}
+#touch.away{display:none}
 #touch>*{position:absolute;pointer-events:auto;box-sizing:border-box;display:grid;place-items:center;background:#2b1b4299;border:2px solid #e8c9a080;touch-action:none}
 #touch .down{background:#a01616cc;border-color:#ffe9a0}
 #touch .pad{left:max(12px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:136px;height:64px;grid-template-columns:1fr 1fr;font-size:22px}
@@ -16,8 +17,7 @@ const CSS = `
 #touch .dodge{width:68px;height:68px;bottom:max(16px,env(safe-area-inset-bottom));margin-right:92px}
 #touch .cry{width:44px;height:44px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px);margin-right:20px;font-size:18px;opacity:.7}
 #touch .top{top:max(8px,env(safe-area-inset-top));height:44px;min-width:44px;padding:0 10px}
-#touch .menu{right:max(12px,env(safe-area-inset-right))}
-#touch .online{left:max(12px,env(safe-area-inset-left))}`;
+#touch .menu{right:max(12px,env(safe-area-inset-right))}`;
 
 const press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
 
@@ -62,8 +62,6 @@ export function addTouch(scene) {
   const thrust = add('r thrust', 'THRUST', ['KeyC']);
   add('r dodge', 'DODGE', ['KeyV']);
   add('r cry', '!', ['KeyF']);
-  const online = add('top online', 'PLAY ONLINE');
-  online.addEventListener('click', () => scene.lobby.available && scene.lobby.menu());
   const menu = add('top menu', 'II', ['Escape']);
 
   const show = () => root.classList.add('on');
@@ -71,10 +69,10 @@ export function addTouch(scene) {
   window.addEventListener('touchstart', show, { once: true, passive: true });
   scene.events.on('update', () => {
     root.classList.toggle('watch', scene.online?.seat === null);
+    root.classList.toggle('away', !!scene.page);
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;
-    online.style.display = scene.lobby.available ? '' : 'none';
-    menu.style.display = playing || scene.mode === 'paused' || scene.online ? '' : 'none';
+    menu.style.display = playing || scene.online ? '' : 'none';
   });
 }

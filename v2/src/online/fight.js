@@ -48,7 +48,7 @@ export class Online {
         this.wounds = m.wounds;
         this.lostAt = null;
         if (m.match) this.resync();
-        else this.ui.waiting(this.code, m.wounds);
+        else this.ui.waiting(this.code);
         break;
       case 'start': this.begin(m.m, m.who); break;
       case 'i':
@@ -142,8 +142,11 @@ export class Online {
     const { scene } = this;
     scene.controls.pollPads();
     const keys = scene.controls.takeSystem();
-    if (keys.has('mute')) scene.sound.mute = !scene.sound.mute;
-    if (keys.has('pause')) this.ui.leaving();
+    if (keys.has('mute')) scene.toggleSound();
+    if (this.ui.isOpen) {
+      this.ui.steer(scene.nav(keys));
+      if (scene.online !== this) return; // they left
+    } else if (keys.has('pause') || keys.has('padstart')) this.ui.leaving();
     const drawn = this.over ? this.epilogue(dt, keys) : this.play(dt);
     if (scene.online === this) this.draw(drawn);
   }
@@ -151,7 +154,7 @@ export class Online {
   // The match is won. Let the fallen fall, and offer a rematch.
   epilogue(dt, keys) {
     const pressed = this.buttons();
-    if (!this.want && this.scene.duel.t > 60 && (keys.has('start') || pressed.attack)) { this.want = true; this.send({ t: 'again' }); }
+    if (!this.want && this.scene.duel.t > 60 && !this.ui.isOpen && (keys.has('start') || pressed.attack)) { this.want = true; this.send({ t: 'again' }); }
     return this.idle(dt);
   }
 

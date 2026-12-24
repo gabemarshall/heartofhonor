@@ -19,7 +19,7 @@ const open = async (u, opts) => {
 const shot = (p, n) => shots && p.screenshot({ path: `${shots}/${n}.png` });
 const red = await open(`${url}/?debug`, { viewport: { width: 960, height: 540 } });
 await shot(red, '1-title');
-await red.keyboard.press('4');
+await red.keyboard.press('3');
 await shot(red, '2-lobby');
 await red.getByText('Create room').click();
 const code = await red.locator('.code').textContent();

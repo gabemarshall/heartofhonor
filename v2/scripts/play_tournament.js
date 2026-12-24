@@ -42,7 +42,7 @@ const ann = await open('Ann', { viewport: { width: 960, height: 540 } });
 const bob = await open('Bob', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const cy = await open('Cy', { viewport: { width: 960, height: 540 } });
 await ann.goto(`${url}/?debug`); await loaded(ann);
-await ann.keyboard.press('4');
+await ann.keyboard.press('3');
 await ann.getByPlaceholder('Your name').fill('Ann');
 await shot(ann, 'c1-menu');
 await ann.getByRole('button', { name: 'Tournament' }).click();

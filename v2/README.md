@@ -20,13 +20,17 @@ The single file plays when double-clicked, with no server or internet, so it is 
 | Dodge | V or E | N |
 | Aim a throw | hold W, then C | hold Up, then M |
 
-Enter starts, P or Esc pauses, 0 mutes. Gamepads: A thrusts, B dodges.
+P or Esc pauses, 0 mutes. Gamepads: A thrusts, B dodges, Start pauses.
 
-**Players** (left or right on the title screen): one player at easy, medium or hard, or two players. Alone you are Red and
-may use either side of the keyboard. Your opponent's temperament is picked at random each match and revealed at the end.
+**Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
+On the title screen 1 and 2 start a game for one or two, 3 plays online and H is the help, which has the controls.
+The bot's difficulty (easy, medium or hard) and the sound are under Options, and are remembered.
 
-**Modes** (up or down on the title screen): *One hit*, first to five; or *Wounds*, first to three.
-In Wounds a high thrust kills but is slow and easy to see coming, and a mid
+**One player:** you are Red and may use either side of the keyboard. Your opponent's temperament is picked at random each
+match and revealed at the end.
+
+**The rules:** first to three rounds. (`Duel` can still play the old one-hit game, but no menu offers it.)
+A high thrust kills but is slow and easy to see coming, and a mid
 thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low thrust is quick and goes for the legs: once
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. Any hit after a parry kills.
 
@@ -86,11 +90,11 @@ throw things at one knight at a time. From 70 everybody joins in, at both of the
 eight things in the air at once. A shadow marks where each will land. A hit only stuns for a moment by then, and nobody can be stunned
 again straight away, so there is always a way through.
 
-**Demo:** on the title screen, 1 plays a scripted showcase and 2 records it to a video file (about a
+**Demo:** *Watch the demo*, under Options, plays a scripted showcase. On the title screen 9 records it to a video file (about a
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
-Pressing 3 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
+Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
-**Online:** 4 on the title screen. *Create room* is a duel; send the other player the link. *Tournament* takes two to four
+**Online:** *Play Online* on the title screen. *Create room* is a duel; send the other player the link. *Tournament* takes two to four
 people, and beginner bots fill the empty places. On phones there are buttons on the screen; tap a direction twice to sprint.
 
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
@@ -116,6 +120,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.
 - `src/light.js`: dusk, and the torches and windows that push it back. It only paints; it never touches the fight.
 - `src/sky.js`: clouds, and how much moon they leave. It runs off the time of day, so everyone online sees the same sky.
+- `src/menu.js`: how the menus work. What is on them is `screens` in `src/scene.js`. `src/help.js`: the How to Play pages.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.

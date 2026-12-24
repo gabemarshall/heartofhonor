@@ -7,7 +7,7 @@ const KEYS = [
   { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge', KeyF: 'cry' },
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge', Period: 'cry' },
 ];
-const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'demo', Digit2: 'record', Digit3: 'reel', Digit4: 'online', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
+const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'one', Digit2: 'two', Digit3: 'online', KeyH: 'help', Digit8: 'reel', Digit9: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
 const DOUBLE = 220;   // ms between the two taps of a sprint
 
@@ -32,9 +32,12 @@ export class Controls {
     this.sprint = [0, 0];
     this.system = new Set();
     this.padState = [{}, {}];
+    this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // what was used last: 'keys', 'pad' or 'touch'
+    window.addEventListener('touchstart', () => { this.device = 'touch'; }, { passive: true });
 
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.isTrusted) this.device = 'keys'; // the touch buttons press keys too
       const known = this.route(e.code, (i, action) => {
         if (!e.repeat) this.press(i, action);
       });
@@ -63,7 +66,7 @@ export class Controls {
     return known;
   }
 
-  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, Start pauses. */
+  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, Start pauses, or chooses in a menu. */
   pollPads() {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean).slice(0, 2);
     pads.forEach((pad, i) => {
@@ -72,12 +75,13 @@ export class Controls {
       const now = {
         left: down(14) || ax < -0.4, right: down(15) || ax > 0.4,
         up: down(12) || ay < -0.6, down: down(13) || ay > 0.6,
-        attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), pause: down(9),
+        attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), padstart: down(9),
       };
       for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge', 'cry']) {
         if (now[k] && !this.padState[i][k]) this.press(i, k);
       }
-      for (const k of ['pause', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
+      if (Object.keys(now).some((k) => now[k] && !this.padState[i][k])) this.device = 'pad';
+      for (const k of ['padstart', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
       this.padState[i] = now;
     });
     for (let i = pads.length; i < 2; i++) this.padState[i] = {};

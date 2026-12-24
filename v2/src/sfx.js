@@ -68,6 +68,8 @@ export class Sfx {
   cry() { this.noise(700, 0.8, 0.3); this.tone('sawtooth', 140, 210, 0.3, 0.08, 0.1); this.tone('sawtooth', 210, 190, 0.6, 0.08, 0.35); this.tone('sawtooth', 190, 105, 0.5, 0.07, 0.8); }
   cheer() { for (const f of [650, 900, 1300]) this.noise(f, 0.7, 0.16); }
   splat(vol = 1) { this.noise(500, 0.1, 0.8 * vol); this.noise(1400, 0.16, 0.25 * vol); this.tone('sine', 170, 60, 0.12, 0.25 * vol); }
+  tick() { this.tone('square', 330, 320, 0.05, 0.04); } // the menu cursor
+  pick() { this.tone('square', 440, 440, 0.07, 0.05); this.tone('square', 660, 650, 0.12, 0.05, 0.07); }
   start() { this.tone('triangle', 330, 325, 0.3, 0.2); this.tone('triangle', 495, 490, 0.4, 0.2, 0.12); }
   beat(vol) { this.tone('sine', 75, 40, 0.12, vol); this.tone('sine', 60, 35, 0.12, vol * 0.7, 0.14); }
 }

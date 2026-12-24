@@ -72,6 +72,7 @@ export class Lobby {
     for (const type of ['keydown', 'keyup']) this.root.addEventListener(type, (e) => {
       e.stopPropagation();
       if (type === 'keydown' && e.code === 'Escape') this.escape?.();
+      if (e.repeat && e.code === 'Enter') e.preventDefault(); // still held from choosing Play Online
     });
     const here = new URL(location.href), code = here.searchParams.get('room');
     if (code) {
@@ -86,7 +87,6 @@ export class Lobby {
 
   connect(kind, code, ui, extra) { return new (kind === 'cup' ? Cup : Online)(this.scene, code, ui, extra); }
 
-  get available() { const { scene } = this; return !this.isOpen && !scene.online && !scene.act && ['title', 'match'].includes(scene.mode); }
   get isOpen() { return this.root.classList.contains('open'); }
 
   rejoin({ code, token, name, livery }) {
@@ -101,6 +101,15 @@ export class Lobby {
     this.root.classList.add('open');
     (form.querySelector('[data-focus]') ?? form.querySelector('button')).focus();
   }
+  /** Lets a gamepad work the panel: move between its buttons, press them, go back. */
+  steer({ dx, dy, ok, back }) {
+    const stops = [...this.root.querySelectorAll('button:not(:disabled), input')];
+    const at = stops.indexOf(document.activeElement);
+    if (back) this.escape?.();
+    else if (at < 0 ? dx || dy || ok : dx || dy) stops[at < 0 ? 0 : (at + (dy || dx) + stops.length) % stops.length]?.focus();
+    else if (ok) stops[at].click();
+  }
+
   /** Focus the panel itself, so a stray Enter presses nothing. */
   wide() {
     const form = this.root.firstChild;
@@ -133,13 +142,6 @@ export class Lobby {
   menu(problem = '', code = '') {
     this.escape = () => this.close();
     if (!serverUrl()) return this.panel('Play online', el('p', { textContent: 'This copy is a file on your computer. Open the game from its web address to play online.' }), el('div', { className: 'row' }, this.button('Back', () => this.close())));
-    let { wounds } = this.scene;
-    const modes = [['Wounds', true], ['One hit', false]].map(([label, value]) => {
-      const b = this.button(label, () => { wounds = value; modes.forEach((m) => m.sync()); });
-      b.sync = () => b.setAttribute('aria-pressed', String(wounds === value));
-      b.sync();
-      return b;
-    });
     const input = el('input', { maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: code.slice(0, 4).toUpperCase() });
     input.setAttribute('aria-label', 'Room code');
     const name = el('input', { maxLength: 10, placeholder: 'Your name', autocomplete: 'off', spellcheck: false, value: this.name });
@@ -148,8 +150,8 @@ export class Lobby {
     const join = this.button('Join room', () => this.join(input.value), !!code);
     if (code) join.dataset.focus = '';
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); this.join(input.value); } };
-    const create = this.button('Create room', () => this.create(wounds, 'duel'), !code);
-    const cup = this.button('Tournament', () => this.create(wounds, 'cup'));
+    const create = this.button('Create room', () => this.create('duel'), !code);
+    const cup = this.button('Tournament', () => this.create('cup'));
     if (!code) create.dataset.focus = '';
     const row = (...kids) => el('div', { className: 'row' }, ...kids);
     const shelf = el('div');
@@ -158,7 +160,7 @@ export class Lobby {
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
       el('div', { className: 'sides' },
-        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(...modes), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(create, cup), row(this.button('Back', () => this.close()))),
         el('div', {}, shelf)));
     this.root.firstChild.classList.add('wide');
   }
@@ -175,11 +177,11 @@ export class Lobby {
   get livery() { try { return this.liked ?? Number(localStorage.getItem('heart-of-honor-livery') ?? 0); } catch { return this.liked ?? 0; } }
   set livery(i) { this.liked = i; try { localStorage.setItem('heart-of-honor-livery', i); } catch { /* private mode */ } }
 
-  async create(wounds, kind) {
+  async create(kind) {
     this.busy('Opening a room...');
     const ticket = this.ticket = {};
     try {
-      const r = await fetch(`${serverUrl()}/api/room?wounds=${wounds ? 1 : 0}&kind=${kind}`, { method: 'POST' });
+      const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}`, { method: 'POST' });
       if (!r.ok) throw new Error(r.status);
       const { code } = await r.json();
       if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
@@ -277,13 +279,13 @@ export class Lobby {
     this.wide();
   }
 
-  waiting(code, wounds) {
+  waiting(code) {
     const link = `${serverUrl()}/?room=${code}`;
     const copy = this.copyButton(link);
     copy.className = 'main';
     this.escape = () => { this.cancel(''); this.menu(); };
     this.panel('Waiting for a challenger', el('p', { className: 'code', textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: wounds ? 'Wounds, first to three' : 'One hit, first to five' }),
+      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds' }),
       el('div', { className: 'row' }, copy, this.button('Cancel', () => this.escape())));
   }
 
