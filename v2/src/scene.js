@@ -6,6 +6,7 @@ import { Sfx } from './sfx.js';
 import { paintBackdrop } from './backdrop.js';
 import { Ground } from './gore.js';
 import { Crowd } from './crowd.js';
+import { Village } from './village.js';
 import { LIVERIES, dyeKnights } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
@@ -64,7 +65,10 @@ export class DuelScene extends Phaser.Scene {
     dyeKnights(this);
 
     this.add.image(0, 0, 'backdrop').setOrigin(0);
+    this.village = new Village(this, W, GROUND);
     this.crowd = new Crowd(this, GROUND);
+    this.village.addRail(this, GROUND);
+    this.dim = this.add.rectangle(0, 0, W, GROUND, 0x0d0b1e, 0.6).setOrigin(0); // so words read over the houses
     this.knights = [new Knight(this, 0, GROUND), new Knight(this, 1, GROUND)];
     this.loose = [0, 1].map((i) => this.add.image(0, 0, 'spear').setFlipX(i === 1).setVisible(false)); // thrown spears
     for (let x = -32; x < W + 32; x += 32) {
@@ -266,6 +270,7 @@ export class DuelScene extends Phaser.Scene {
 
   show() {
     const title = this.mode === 'title' || !!this.act?.spec.card;
+    this.dim.setVisible(title || this.mode === 'match');
     this.titleUi.forEach((t, i) => t.setVisible(title && (!this.act || i === 0)));
     this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
@@ -359,7 +364,9 @@ export class DuelScene extends Phaser.Scene {
   drawFight(ticks) {
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
-    this.crowd.draw(ticks, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2);
+    const at = (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2;
+    this.village.draw(ticks, at);
+    this.crowd.draw(ticks, at, !!this.duel.bind);
     this.drawBind(lead, ticks);
     this.drawThrown();
     this.trail(ticks);
@@ -455,7 +462,9 @@ export class DuelScene extends Phaser.Scene {
   }
 
   react(e) {
-    if (['hit', 'wound', 'parry', 'slip'].includes(e.type)) this.crowd.cheer();
+    this.crowd.react(e.type);
+    const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
+    if (loud) this.village.cheer(loud);
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
     switch (e.type) {

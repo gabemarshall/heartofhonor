@@ -462,6 +462,28 @@ def block(h):
     ]
 
 
+def watch(h):
+    """Waiting their turn, spear planted. Not played in order: src/crowd.js picks frames by number."""
+    b = dict(back=(14, 31), front=(17, 31), flat=0, a=-90, px=0, py=0, fh=-1, rfree=(-1, 7), shift=9)
+    return [(1, {**b, **k}) for k in [
+        dict(),                                                                       # 0 at rest
+        dict(chest=1),                                                                # 1 breathing out
+        dict(plume=2),                                                                # 2 wind in the plume
+        dict(plume=3, chest=1),                                                       # 3 more of it
+        dict(hip=1, back=(13, 31), front=(18, 31), kf=1),                             # 4 weight on one leg
+        dict(hip=1, chest=1, back=(13, 31), front=(18, 31), kf=1, head=(-1, 0)),      # 5 the same, looking away
+        dict(head=(-1, 0), plume=-1),                                                 # 6 a glance aside
+        dict(head=(1, 1), chest=1),                                                   # 7 a nod
+        dict(lean=2, hip=1, sink=1, front=(20, 31), kf=1, head=(1, 0), rfree=(1, 7)), # 8 leaning in
+        dict(lean=3, hip=1, sink=2, front=(20, 31), kf=2, head=(1, 1), rfree=(4, 5)), # 9 further
+        dict(lean=-2, hip=-1, back=(12, 31), head=(-1, 0), plume=-2, rfree=(5, 0)),   # 10 a flinch, arm up
+        dict(lean=1, rfree=(-2, -5), head=(1, 0)),                                    # 11 a fist up
+        dict(rfree=(-3, -8), plume=1),                                                # 12 fist high
+        dict(front=(18, 30), kf=1),                                                   # 13 a tapping foot
+        dict(py=-4),                                                                  # 14 spear lifted, to thump down
+    ]]
+
+
 def parry(h):
     return [
         (3, P(a=10, lean=1, sink=2, py=2, front=(21, 30), kf=2, fh=7)),
@@ -487,7 +509,7 @@ def victory(h):
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
-             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat)
+             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch)
 
 
 BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win")   # no spear in hand
