@@ -169,8 +169,8 @@ export class DuelScene extends Phaser.Scene {
     this.titleUi = [
       this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 }),
       (this.tagline = this.text(W / 2, 48)),
-      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'A A  D D  sprint', 'W S  spear height', 'C  thrust', 'V  dodge', 'C + V  throw']),
-      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'M + N  throw'])),
+      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'A A  D D  sprint', 'W S  spear height', 'C  thrust', 'V  dodge', 'Hold W + C  throw']),
+      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'Hold Up + M  throw'])),
       this.text(W / 2, 84, 'Match their height to block.', { color: 0xe8c9a0 }),
       this.text(W / 2, 93, 'Match it late to parry.', { color: 0xe8c9a0 }),
       this.text(W / 2, 102, 'Walk in together to bind.', { color: 0xe8c9a0 }),

@@ -15,6 +15,8 @@ const play = (presses, holds = []) => (t) => Object.assign({}, presses[t], ...ho
 const every = (n, from, to) => (t) => (t >= from && t < to && (t - from) % n === 0 ? A : {});
 const both = (...fns) => (t, duel) => Object.assign({}, ...fns.map((fn) => fn(t, duel)));
 const nothing = () => ({});
+/** Hold up from one tick, thrust at another; or let go of up instead. */
+const aimed = (from, thrust, until = thrust + 1) => (t) => ({ up: t === from, upHeld: t >= from && t < until, attack: t === thrust ? 1 : 0 });
 
 export const ACTS = [
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
@@ -80,19 +82,23 @@ export const ACTS = [
     red: every(48, 15, 150), blue: play({ 178: UP, 215: A }, [[165, 212, IN[1]]]), expect: ['winded', 'hit'],
   },
   {
-    title: 'Throw it', note: 'Hold thrust and dodge to aim. Let go. Pray', wounds: true, gap: 84, bpm: [150, 80], hurt: ['mid', null], ticks: 520,
-    red: (t) => ({ throw: t >= 15 && t < 49 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
+    title: 'Throw it', note: 'Hold up to aim, thrust to throw. Finish them from afar', wounds: true, gap: 120, hurt: [null, 'mid'], ticks: 420,
+    red: aimed(20, 62), blue: nothing, expect: ['throwing', 'throw', 'hit'],
   },
   {
-    title: 'It does not go far', note: 'Less so when you are hurt. And now you have no spear', wounds: true, gap: 170, bpm: [150, 80], hurt: ['mid', null], ticks: 520,
-    red: both((t) => ({ throw: t >= 15 && t < 51 }), play({ 182: { dodge: true } }, [[110, 330, OUT[0]]])),
-    blue: both(play({}, [[40, 420, IN[1]]]), (t, duel) => (duel.gap < 64 && !duel.fighters[0].armed && t % 20 === 0 ? A : {})), expect: ['throw', 'stick', 'hit'],
+    title: 'Or only pretend to', note: 'Let go of up, and go in under their guard', wounds: true, gap: 57, hurt: [null, 'mid'], ticks: 330,
+    red: both(aimed(20, 999, 72), play({ 75: DOWN, 80: A })), blue: play({ 56: UP }), expect: ['throwing', 'fake', 'hit'], never: 'throw',
+  },
+  {
+    title: 'It only goes so far', note: 'Less so when you are hurt. And now you have no spear', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 620,
+    red: both(aimed(15, 82), play({ 262: { dodge: true } }, [[160, 430, OUT[0]]])),
+    blue: both(play({}, [[60, 520, IN[1]]]), (t, duel) => (duel.gap < 64 && !duel.fighters[0].armed && t % 20 === 0 ? A : {})), expect: ['throw', 'stick', 'hit'],
   },
   {
     title: 'Mind the angle', note: 'What goes up...', wounds: true, gap: 150, bpm: [150, 80], hurt: ['mid', null], ticks: 560,
-    red: (t) => ({ throw: t >= 10 && t < 210 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
+    red: aimed(10, 119), blue: nothing, expect: ['throwing', 'throw', 'hit'],
   },
-  { title: 'Put it all together', bots: 4579, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
+  { title: 'Put it all together', bots: 4769, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
 ];
 
@@ -119,9 +125,9 @@ export const REEL = [
     red: both(play({ 30: { sprint: 1 } }), every(5, 56, 160), leapUp),
     blue: every(11, 58, 118), expect: ['sprint', 'bind', 'shove', 'leap', 'hit'],
   },
-  { title: '', bots: 8, styles: ['defensive', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'dodge', 'hit'] },
-  { title: '', bots: 92, styles: ['patient', 'balanced'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'slip', 'hit'] },
-  { title: '', bots: 98, styles: ['patient', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'parry', 'hit'] },
+  { title: '', bots: 1135, styles: ['defensive', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'dodge', 'hit'] },
+  { title: '', bots: 1885, styles: ['patient', 'balanced'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'slip', 'hit'] },
+  { title: '', bots: 537, styles: ['patient', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'parry', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
 ];
 
@@ -151,7 +157,7 @@ export const CROWD = [
     ...RED_BLUE, title: 'And cheer a kill', wounds: true, gap: 60, ticks: 330,
     red: play({ 20: UP, 40: A }), blue: nothing, expect: ['hit'],
   },
-  { ...GREEN_GOLD, title: '', bots: 212, styles: ['aggressive', 'balanced'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'leap', 'hit'] },
+  { ...GREEN_GOLD, title: '', bots: 342, styles: ['aggressive', 'balanced'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'leap', 'hit'] },
   { ...RED_BLUE, title: 'Heart of Honor', card: true, gap: 152, ticks: 180 },
 ];
 

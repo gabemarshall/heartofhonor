@@ -86,19 +86,26 @@ export const TUNE = {
   limpDodge: 0.5,      // low wound: dodge distance...
   limpDodgeSafe: 7,    // ...and how long it is safe
 
-  // Throwing the spear: hold thrust and dodge to aim, let go. It can be tried from anywhere, but it is
-  // a heavy thing meant for thrusting: it does not go far, and less far from someone hurt or out of breath.
-  throwJoin: 5,        // the two buttons may land this many ticks apart
-  throwReady: 12,      // letting go before this calls it off
-  throwSwing: 100,     // the spear swings from straight up to straight down in this long, then back
-  throwSpeed: 3.75,    // from a fresh arm
+  // Throwing the spear: hold up to aim, thrust to throw, let go to call it off. It can be tried from
+  // anywhere, and falls short from too far; sooner from someone hurt or out of breath.
+  throwHold: 18,       // up must be held this long before it is more than raising the spear
+  throwReady: 12,      // then this long before it can leave the hand
+  throwSwing: 160,     // the aim climbs from just below level to straight up, and comes down again to level, in this long
+  throwStart: 12,      // ticks into aiming at which it passes level: quick throws are flat ones
+  throwSpeed: 6,       // from a fresh arm
+  skyKill: 60,         // in wounds mode, only a spear falling at least this steeply kills outright
   weakBody: 0.86,      // what is left of that speed with a body wound...
   weakLegs: 0.92,      // ...a leg wound...
   weakBreath: 0.88,    // ...and when winded. They add up.
-  throwGravity: 0.16,
+  throwGravity: 0.23,
   throwCost: 30,
-  thrown: 26,          // off balance after letting go
-  calledOff: 10,
+  pierced: 45,         // a thrown spear hits like a horse: the knight it wounds reels this long...
+  pierceTicks: 16,     // ...driven back for this much of it
+  wrench: 45,          // and the spear is torn loose this far in front of them, for the quicker knight
+  costDeflect: 14,     // heart rate to knock one away
+  thrown: 20,          // off balance after letting go
+  calledOff: 8,        // the spear comes back down: no guard until it does
+  fakeCost: 4,         // calling one off costs a little breath
   bodyHeight: 28,      // it hits if the point comes down inside this box...
   bodyWidth: 7,        // ...(half its width)
   bareSpeed: 1.25,     // an unarmed knight runs
@@ -133,8 +140,8 @@ function makeFighter(side) {
 }
 
 /** Degrees above level that a throw would leave at, `t` ticks into aiming.
- *  Slow near the ends, quickest through level, so a flat throw is the hardest to time. */
-export const aimAngle = (t) => 90 * cos(Math.PI * t / TUNE.throwSwing);
+ *  A quick one is flat, for someone close; the longer the hold the higher it goes, past the furthest throw to straight up. */
+export const aimAngle = (t) => 90 * sin(Math.PI * (t - TUNE.throwStart) / TUNE.throwSwing);
 
 /** How much of their full strength a knight can put into a throw. */
 export const arm = (f) => (f.body ? TUNE.weakBody : 1) * (f.legs ? TUNE.weakLegs : 1) * (f.winded ? TUNE.weakBreath : 1);
@@ -185,8 +192,8 @@ function freshState(side) {
     bufAttack: 0,
     bufDodge: 0,
     bufSprint: 0,
-    bufThrow: 0,
-    gripping: false,    // both throw buttons were down last tick
+    lift: 0,            // ticks up has been held; 0 once that press can no longer become a throw
+    lifting: false,     // up was down last tick
     sprintWay: 0,       // which way that sprint was asked for: 1 right, -1 left
     rush: false,        // this thrust was started on the run
     bpm: TUNE.bpmRest,
@@ -202,7 +209,6 @@ function freshState(side) {
     mute: 0,            // ticks left of ignoring thrust presses
     walked: 0,          // drives the walk cycle
     armed: true,        // false once the spear is thrown
-    paid: 0,            // heart rate already spent on the press a throw took over
   };
 }
 
@@ -224,8 +230,8 @@ export class Duel {
 
   get gap() { return this.fighters[1].x - this.fighters[0].x; }
 
-  /** Inputs: left/right are held; sprint is 1 (right) or -1 (left) on the tick a direction is double-tapped; `throw` is true while thrust and
-   *  dodge are both held; up/down/dodge are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
+  /** Inputs: left/right are held; sprint is 1 (right) or -1 (left) on the tick a direction is double-tapped; `upHeld` is true for as
+   *  long as up is; up/down/dodge are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
   step(in0 = NO_INPUT, in1 = NO_INPUT) {
     this.events = [];
     const inputs = [in0, in1];
@@ -265,7 +271,8 @@ export class Duel {
     }
 
     const live = this.phase === 'fight';
-    const moves = fs.map((f, i) => this.act(f, live ? inputs[i] : NO_INPUT));
+    const attacked = fs.map((f) => ['windup', 'leap', 'strike', 'charge'].includes(fs[1 - f.side].state)); // before either acts
+    const moves = fs.map((f, i) => this.act(f, live ? inputs[i] : NO_INPUT, attacked[i]));
     this.moveBoth(moves);
     if (this.bindCd > 0) this.bindCd--;
     this.stepThrown();
@@ -279,7 +286,7 @@ export class Duel {
 
   // ---- one fighter ----
 
-  act(f, input) {
+  act(f, input, attacked) {
     f.t++;
     f.sinceMove++;
     f.parryAge++;
@@ -288,28 +295,36 @@ export class Duel {
     f.advancing = false;
     this.moveGuard(f, input);
 
-    // Only a fresh press counts, so buttons still held after a bind or a slip throw nothing away.
-    if (input.throw && !f.gripping) f.bufThrow = TUNE.buffer;
-    f.gripping = !!input.throw;
+    // Holding up becomes aiming, but never while a thrust is on its way: then it is just a raised guard, and
+    // stays one. Nor does a press from before a bind or a wound count.
+    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'stagger'].includes(f.state)) f.lift = 0;
+    else if (!f.lifting) f.lift = 1;
+    else if (f.lift > 0) f.lift++;
+    f.lifting = !!input.upHeld;
 
     let move = 0;
-    if (input.throw && this.takeThrow(f)) {
-      // winding up from here on
-    } else if (f.state === 'throw') {
-      if (!input.throw && f.t < TUNE.throwReady) this.enter(f, 'calloff', TUNE.calledOff);
-      else if (!input.throw) this.letFly(f);
+    if (f.state === 'throw') {
+      // A thrust pressed too soon waits for the arm to be ready, even if up is let go meanwhile.
+      if (f.bufAttack > 0) {
+        if (f.t >= TUNE.throwReady) this.letFly(f);
+        else f.bufAttack = TUNE.buffer;
+      } else if (!input.upHeld) this.callOff(f);
     } else if (f.state === 'guard' && !f.armed && this.takeUp(f)) {
       // bending to the spear
     } else if (f.state === 'guard') {
       if (f.bufDodge > 0 && f.dodgeCd === 0 && !f.winded) {
         f.bufDodge = 0;
-      f.bufSprint = 0;
+        f.bufSprint = 0;
         this.enter(f, 'dodge', TUNE.dodge);
         f.dodgeCd = TUNE.dodge + TUNE.dodgeCooldown;
         this.strain(f, TUNE.costDodge);
         this.emit('dodge', { who: f.side });
       } else if (f.bufAttack > 0 && f.armed) {
         this.windUp(f, false);
+      } else if (f.lift > TUNE.throwHold) {
+        f.bufSprint = 0;
+        this.enter(f, 'throw', 0);
+        this.emit('throwing', { who: f.side });
       } else if (f.bufSprint > 0 && !f.winded) {
         const back = f.sprintWay !== f.dir;
         f.bufSprint = 0;
@@ -352,14 +367,13 @@ export class Duel {
     f.advancing ||= f.state === 'charge';
     if (f.state === 'recoil' && f.t < 6) move = -f.dir;
     if (f.state === 'shoved' && f.t < 8) move = -f.dir * 2;
-    if (f.state === 'hurt' && f.t < 8) move = -f.dir * 1.5;
+    if (f.state === 'hurt' && f.t < (f.len > TUNE.hurt ? TUNE.pierceTicks : 8)) move = -f.dir * 1.5;
     if (f.state === 'stumble' && f.t < 7) move = f.dir * 2;
     if (f.state === 'slip' && f.t < 9) move = f.dir * 2;
 
-    if (f.bufAttack > 0 && f.state !== 'slip') f.bufAttack--; // a thrust asked for mid-slip always comes
+    if (f.bufAttack > 0 && f.state !== 'slip' && f.state !== 'calloff') f.bufAttack--; // a thrust asked for mid-slip, or behind a faked throw, always comes
     if (f.bufDodge > 0) f.bufDodge--;
     if (f.bufSprint > 0) f.bufSprint--;
-    if (f.bufThrow > 0) f.bufThrow--;
     if (f.leap > 0) f.leap--;
 
     const still = f.state === 'guard' && move === 0;
@@ -389,19 +403,11 @@ export class Duel {
 
   // ---- throwing ----
 
-  /** Both buttons have just gone down: start the wind-up, if this knight can. */
-  takeThrow(f) {
-    const pressing = (f.state === 'windup' || f.state === 'dodge') && f.t <= TUNE.throwJoin;
-    if (!f.armed || f.bufThrow === 0 || !(f.state === 'guard' || pressing)) return false;
-    f.bufThrow = 0;
-    f.paid = f.state === 'windup' ? TUNE.costThrust : f.state === 'dodge' ? TUNE.costDodge : 0;
-    if (f.state === 'dodge') f.dodgeCd = 0;
-    f.bufAttack = 0;
-    f.bufDodge = 0;
-    f.bufSprint = 0;
-    this.enter(f, 'throw', 0);
-    this.emit('throwing', { who: f.side });
-    return true;
+  /** The pump fake: the spear comes back down, ready for anything asked for meanwhile. */
+  callOff(f) {
+    this.enter(f, 'calloff', TUNE.calledOff);
+    this.strain(f, TUNE.fakeCost);
+    this.emit('fake', { who: f.side });
   }
 
   letFly(f) {
@@ -412,9 +418,10 @@ export class Duel {
     const room = Math.min(TUNE.maxGap, f.side === 0 ? ARENA.right - f.x : f.x - ARENA.left) + 12;
     let vx = exact(forward);
     while (vx > 0 && landsAfter(vx, vy) > room) vx -= 1 / 64;
+    f.bufAttack = 0;
     f.armed = false;
     this.enter(f, 'thrown', TUNE.thrown);
-    this.strain(f, TUNE.throwCost - f.paid);
+    this.strain(f, TUNE.throwCost);
     this.spears.push({
       side: f.side, dir: f.dir, state: 'air', x: f.x + f.dir * 6, y: 28, t: 0, passed: false,
       vx: f.dir * vx, vy, a: -aimAngle(f.t),
@@ -493,13 +500,13 @@ export class Duel {
       const clean = def.parryAge <= TUNE.parryWindow;
       const to = clean ? def.x + s.dir * 40 : (this.fighters[s.side].x + def.x) / 2;
       Object.assign(s, { state: 'fall', t: 0, from: s.x, top: s.y, at: Math.max(ARENA.left + 4, Math.min(ARENA.right - 4, to)) });
-      this.strain(def, TUNE.costBlock);
+      this.strain(def, TUNE.costDeflect);
       this.freeze = 5;
       this.emit('deflect', { who: def.side, x: def.x, height: guard, clean });
-    } else if (this.wounds && !this.fatal(guard, def)) {
-      // The same as a thrust: legs and body only bleed. The spear drops in front of them.
-      Object.assign(s, { state: 'fall', t: 0, from: s.x, top: s.y, at: Math.max(ARENA.left + 4, Math.min(ARENA.right - 4, def.x - s.dir * 18)) });
-      this.applyWound(def, guard === 0 ? 'low' : 'mid');
+    } else if (this.wounds && s.a < TUNE.skyKill && !this.fatal(Math.min(height, 1), def)) {
+      // Never a clean kill, however high it hits: it wounds, or finishes someone already wounded. The spear drops in front of them.
+      Object.assign(s, { state: 'fall', t: 0, from: s.x, top: s.y, at: Math.max(ARENA.left + 4, Math.min(ARENA.right - 4, def.x - s.dir * TUNE.wrench)) });
+      this.applyWound(def, height === 0 ? 'low' : 'mid', TUNE.pierced);
     } else {
       Object.assign(s, { state: 'lodged', t: 0, at: def.x });
       if (this.winner === def.side) def.wins--; // the thrower died while it was in the air
@@ -737,11 +744,11 @@ export class Duel {
     return height === 0 ? def.legs + 1 >= TUNE.legsToKill : def.body + def.legs > 0;
   }
 
-  applyWound(f, kind) {
+  applyWound(f, kind, len = TUNE.hurt) {
     f.wound = kind;
     if (kind === 'low') f.legs++;
     else f.body++;
-    this.enter(f, 'hurt', TUNE.hurt);
+    this.enter(f, 'hurt', len);
     f.bufAttack = 0;
     f.bufDodge = 0;
     f.bufSprint = 0;

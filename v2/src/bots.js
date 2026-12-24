@@ -1,4 +1,5 @@
 import { ARENA, TUNE, aimAngle, arm, crippled, landsAfter, throwVelocity } from './combat.js';
+import { atan2, cos, sin } from './trig.js';
 
 // Computer fighters. A bot only presses the buttons a player could, reacts no
 // faster than a person (REACT, in ticks), and has its own repeatable luck. Styles differ in taste, not in rules.
@@ -62,7 +63,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let leap = null;                     // plan for the lunge after a won bind
   let rise = null;                     // height to come up to after losing a bind
   let wary = null;                     // what to do about someone aiming at us
-  let lob = null;                      // aiming a desperate throw: how they mean to go about it
+  let lift = null;                     // holding the spear up, on the way to aiming a throw
+  let lob = null;                      // aiming: how they mean to go about it, or whether it is all show
+  let bluff = false;                   // has just faked one
   let sky = null;                      // what to do about a spear coming down
   let run = null;                      // plan for a charge: when to thrust, if at all
   let braced = null;                   // answer to their charge
@@ -126,17 +129,36 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
 
     if (!me.armed) return scramble(duel, me, foe, out, fwd, away, luck);
 
-    // Hurt or spent, and close enough that it might get there.
-    const desperate = taste.throws ?? (me.wound || me.winded ? 0.02 : 0);
+    // Aiming: let fly when it looks right, or never meant to.
     if (me.state === 'throw') {
-      // Skip the lob or wait for it, then let go when it looks right. Nobody holds it for ever.
-      lob ??= { from: luck() < 0.5 ? TUNE.throwReady : 32, late: between([-3, 5]), until: 58 + luck() * 20 };
-      out.throw = me.t < lob.from || (me.t < lob.until && !onTarget(me, foe, lob.late));
+      lift = null;
+      lob ??= { fake: luck() < (taste.fakes ?? 0.4), gone: 5 + luck() * 18, from: TUNE.throwReady + luck() * 12, late: between([-3, 4]), until: 50 + luck() * 20 };
+      out.upHeld = !lob.fake || me.t < lob.gone;
+      if (!out.upHeld) bluff = true;
+      else if (!lob.fake && me.t >= lob.from && (me.t >= lob.until || onTarget(me, foe, lob.late))) out.attack = 1;
       return out;
     }
     lob = null;
+    // They have just been shown a throw that never came: go in under whatever they did about it.
+    if (bluff && me.state === 'guard') {
+      if (foe.guard === me.guard && foe.state === 'guard') aim(foe.guard === 0 ? 1 : foe.guard - 1);
+      if (!spentMe && nerve < 150 && gap < 118) out[gap < 68 ? 'attack' : 'sprint'] = gap < 68 ? 1 : me.dir;
+      bluff = false;
+      return out;
+    }
+    // Worth throwing when hurt or spent, or when they are hurt and any wound would finish them. Now and then just to see them jump.
+    const desperate = taste.throws ?? (me.wound || me.winded || foe.wound ? 0.015 : 0.001);
     const within = 6 + landsAfter(...throwVelocity(45, arm(me)));
-    if (me.state === 'guard' && gap > 72 && gap < within && foe.state === 'guard' && luck() < desperate) { out.throw = true; return out; }
+    const clear = me.state === 'guard' && gap > 72 && gap < within && foe.state === 'guard';
+    if (lift !== null || (clear && luck() < desperate)) {
+      if (clear || (lift !== null && foe.state === 'throw')) {
+        out.upHeld = true;
+        if (lift === null) out.up = true;
+        lift = 1;
+        return out;
+      }
+      lift = null;
+    }
 
     // They are aiming, and cannot block. Close by, run them through; further off, few people run at a
     // raised spear: most get their own up and wait, or back out of range.
@@ -210,7 +232,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     const spent = foe.winded || foe.bpm > (taste.pounce ?? 999);
     // With a wall close behind, stop giving ground and fight for the middle.
     const room = side === 0 ? me.x - ARENA.left : ARENA.right - me.x;
-    const want = room < 45 ? 56 : spentMe ? 90 : spent ? 58 : near;
+    const want = room < 45 ? 56 : spentMe ? 90 : !foe.armed ? 56 : spent ? 58 : near;
     const offered = gap < 80 && foe.advancing && foe.guard === me.guard && !spentMe;
     if (offered) {
       if (meets || room < 45) out[fwd] = true;
@@ -233,7 +255,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (gap > 74 && gap < 118 && foe.armed && foe.state === 'guard' && !spentMe && nerve < taste.calm - 30
       && luck() < taste.charge * (spent ? 3 : 1)) { out.sprint = me.dir; return out; }
 
-    const urge = spent ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;
+    const urge = spent || !foe.armed ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;
     if (gap < 66 && (me.guard !== foe.guard || !foe.armed) && !spentMe && nerve < taste.calm && luck() < urge) out.attack = 1;
     return out;
   };
@@ -246,14 +268,19 @@ function landing(sp) {
   return x + sp.dir * 14;
 }
 
-/** Would letting go now land it on them, if they keep doing what they are doing? */
+/** Would throwing now hit them, if they keep doing what they are doing? */
 function onTarget(me, foe, late) {
-  const gap = Math.abs(foe.x - me.x);
+  let gap = Math.abs(foe.x - me.x);
   const pace = foe.state === 'charge' ? TUNE.chargeSpeed * 0.6 : foe.advancing ? TUNE.walkForward : foe.state === 'retreat' ? -TUNE.retreatSpeed * 0.6 : 0;
-  const [forward, rise] = throwVelocity(aimAngle(me.t + late), arm(me)); // a finger is always a little late
-  const range = 6 + landsAfter(forward, rise);
-  const air = (range - 34) / Math.max(0.5, forward);
-  return Math.abs(range - 12 - (gap - pace * air)) < 7;
+  let [vx, vy] = throwVelocity(aimAngle(me.t + late), arm(me)); // a finger is never quite on time
+  let x = 6; let y = 28;
+  for (;;) {
+    vy -= TUNE.throwGravity; x += vx; y += vy; gap -= pace;
+    const slope = atan2(-vy, vx);
+    const high = y - sin(slope) * 28;
+    if (high <= 0 && vy < 0) return false;
+    if (high <= TUNE.bodyHeight && Math.abs(x + cos(slope) * 28 - gap) <= TUNE.bodyWidth) return true;
+  }
 }
 
 /** No spear: fetch one if the way is clear, otherwise keep away and dodge. */

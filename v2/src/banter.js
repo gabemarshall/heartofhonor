@@ -16,6 +16,7 @@ export const REMARKS = {
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
   shove: [0.12, ['Push!', 'Get up!', 'Stay up!']],
+  fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
   throw: [0.5, ['Duck!', 'Heads up!', 'They threw it?!', 'Look out!']],
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],

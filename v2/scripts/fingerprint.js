@@ -14,7 +14,7 @@ for (let k = 1; k <= 200; k++) {
     // Bots seldom throw, and only throwing uses trig, so open some rounds with one.
     const turn = duel.round * 17 + k;
     if (duel.phase === 'fight' && k % 2 && duel.t < 40) { pair[0] = { left: true }; pair[1] = { right: true }; }
-    else if (duel.phase === 'fight' && k % 2 && duel.t < 55 + (turn * 13) % 150) pair[turn % 2] = { throw: true };
+    else if (duel.phase === 'fight' && k % 2 && duel.t < 55 + (turn * 13) % 150) pair[turn % 2] = { upHeld: true, attack: duel.t % 50 === 49 ? 1 : 0 };
     for (const e of duel.step(...pair)) seen[e.type] = (seen[e.type] ?? 0) + 1;
     if (ticks % 30 === 0) print = (Math.imul(print, 31) + hashState(save(duel))) >>> 0;
   }

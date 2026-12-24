@@ -1,5 +1,5 @@
 // Keyboard + gamepads, read once per combat tick.
-// Held: left/right, and throw (thrust and dodge together, or a pad's right shoulder). Pressed (true for one tick): up/down/dodge.
+// Held: left/right, and upHeld (which aims a throw). Pressed (true for one tick): up/down/dodge.
 // Double-tapping left or right is a sprint that way.
 // Attack is a count, so fast tapping survives a low frame rate.
 
@@ -63,7 +63,7 @@ export class Controls {
     return known;
   }
 
-  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, RB/RT throw, Start pauses. */
+  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, Start pauses. */
   pollPads() {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean).slice(0, 2);
     pads.forEach((pad, i) => {
@@ -72,7 +72,7 @@ export class Controls {
       const now = {
         left: down(14) || ax < -0.4, right: down(15) || ax > 0.4,
         up: down(12) || ay < -0.6, down: down(13) || ay > 0.6,
-        attack: down(0) || down(2), dodge: down(1) || down(3), throw: down(5) || down(7), pause: down(9),
+        attack: down(0) || down(2), dodge: down(1) || down(3), pause: down(9),
       };
       for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge']) {
         if (now[k] && !this.padState[i][k]) this.press(i, k);
@@ -90,7 +90,7 @@ export class Controls {
     const input = {
       left: holding('left'), right: holding('right'),
       up: p.has('up'), down: p.has('down'), attack: this.attacks[i], dodge: p.has('dodge'), sprint: this.sprint[i],
-      throw: !!this.padState[i].throw || (holding('attack') && holding('dodge')),
+      upHeld: holding('up'),
     };
     p.clear();
     this.attacks[i] = 0;
