@@ -45,7 +45,7 @@ export class Patience {
 }
 
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
-export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's @ going?", '@ is hiding!', 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
+export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", '@ is running!', 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
 // Along with something from the bottom of the basket.
 export const ROTTEN = ['Eat this!', 'Have a cabbage!', 'Fresh veg!', 'Catch!', 'Take that!'];
 const SCORN = [240, 480];

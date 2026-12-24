@@ -206,7 +206,7 @@ export class DuelScene extends Phaser.Scene {
     this.modeText = this.text(W / 2, 162, '', { color: 0xffe9a0 });
     this.credits = [
       this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
-      this.text(W / 2, 101, 'Design & code  Gabe Marshall', { color: 0xe8c9a0 }),
+      this.text(W / 2, 101, 'Game Design by Gabe Marshall & Joe Figg', { color: 0xe8c9a0 }),
       this.text(W / 2, 110, 'Music  Stephen Baker', { color: 0xe8c9a0 }),
     ];
   }
