@@ -3,7 +3,8 @@
 //
 // The match is exact, so the art must not carry a colour profile.
 //
-// To add a knight, add a line here. `tint` colours their name and score.
+// To add a knight, add a line at the end. `tint` colours their name and score.
+// The server uses this list too, to keep two people out of the same colours.
 
 const RED = ['e84e48', 'ea6b67', 'a5f788', 'f1fcb4', 'e63830'];
 
@@ -12,6 +13,13 @@ export const LIVERIES = [
   { key: 'blue', name: 'Blue', tint: 0x6f9bff, dye: ['5f87fa', 'b3c6fc', 'b2c5fc', '3b6dfa', 'ffffff'] },
   { key: 'green', name: 'Green', tint: 0x62d26f, dye: ['3fae55', '8fe39a', 'd8ffb0', '2c7d43', 'f3efc6'] },
   { key: 'gold', name: 'Gold', tint: 0xffcf4a, dye: ['f0a92a', 'ffe08a', 'fff3c0', 'e9b52c', '3a1c12'] },
+  { key: 'violet', name: 'Violet', tint: 0xc08bff, dye: ['b978ff', 'dcbcff', 'f0e0ff', '9a4ff0', 'ffe08a'] },
+  { key: 'black', name: 'Black', tint: 0x9a9fb2, dye: ['4a4a58', '7c7c8c', 'ff5a4a', '14141a', 'b9bdcc'] },
+  { key: 'silver', name: 'Silver', tint: 0xe4eaf8, dye: ['f4f7ff', 'c3cbdc', '9fd8ff', 'b9c3d6', '232a44'] },
+  { key: 'orange', name: 'Orange', tint: 0xff8c3a, dye: ['ff8a3c', 'ffc08a', 'fff0c0', 'f0681e', 'fff0d0'] },
+  { key: 'teal', name: 'Teal', tint: 0x3fe0d0, dye: ['2fd6c4', 'a0f5ea', 'e0fffa', '17a99c', '06282e'] },
+  { key: 'pink', name: 'Pink', tint: 0xff93cc, dye: ['ff9ad0', 'ffd0ea', 'fff0fa', 'f06cb0', 'ffffff'] },
+  { key: 'rust', name: 'Rust', tint: 0xc98a5a, dye: ['a85c34', 'd79a6a', 'ffd8a0', '7d4022', 'f0c48a'] },
 ];
 
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -45,4 +53,10 @@ export function outfit(livery, side) {
   const { key } = LIVERIES[livery];
   if (livery === side) return { walk: key, moves: `${key}_moves`, flip: false };
   return { walk: `${key}_dyed`, moves: `${key}_moves_dyed`, flip: side === 1 };
+}
+
+/** The livery someone gets: the one they want if it is free, or else the first that is. */
+export function claim(want, taken) {
+  if (LIVERIES[want] && !taken.includes(want)) return want;
+  return LIVERIES.findIndex((_, i) => !taken.includes(i));
 }

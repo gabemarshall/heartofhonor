@@ -6,8 +6,6 @@ import { Rollback } from './rollback.js';
 const BUILD = import.meta.env.VITE_BUILD ?? 'dev';
 
 export const TICK = 1000 / 60;
-const SIDES = ['Red', 'Blue'];
-export const TINTS = [0xff5050, 7314431];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -22,7 +20,7 @@ export class Online {
   }
 
   connect() {
-    const ws = this.ws = new WebSocket(`${serverUrl().replace(/^http/, 'ws')}/ws/${this.code}?k=${this.token}&n=${encodeURIComponent(this.name ?? '')}&b=${BUILD}`);
+    const ws = this.ws = new WebSocket(`${serverUrl().replace(/^http/, 'ws')}/ws/${this.code}?k=${this.token}&n=${encodeURIComponent(this.name ?? '')}&c=${this.livery ?? -1}&b=${BUILD}`);
     ws.onmessage = (e) => this.ws === ws && this.receive(JSON.parse(e.data));
     ws.onclose = (e) => this.ws === ws && this.dropped(e.code);
   }
@@ -52,7 +50,7 @@ export class Online {
         if (m.match) this.resync();
         else this.ui.waiting(this.code, m.wounds);
         break;
-      case 'start': this.begin(m.m); break;
+      case 'start': this.begin(m.m, m.who); break;
       case 'i':
         if (m.m !== this.match || !session) return;
         if (!session.receive(m.s, m.v) && performance.now() - (this.askedAt ?? -1e9) > 250) { this.askedAt = performance.now(); this.resync(); }
@@ -76,10 +74,18 @@ export class Online {
 
   resync() { if (this.session) this.send({ t: 'have', m: this.match, n: this.session.remote.length }); }
 
-  begin(match) {
+  begin(match, who) {
+    this.names = who.map((x) => x.name);
     this.stage(match);
-    this.scene.sub.setText(`You are ${SIDES[this.seat]}`).setTint(TINTS[this.seat]);
+    this.scene.dress(who.map((x) => x.livery), this.names);
+    this.greet();
     this.flush();
+  }
+
+  greet() {
+    const { scene, seat } = this;
+    if (seat === null) scene.sub.setText('You are watching').setTint(0xffe9a0);
+    else scene.sub.setText(`You are ${this.names[seat]}`).setTint(scene.colors[seat]);
   }
 
   // Set the scene for a new fight.
@@ -196,7 +202,7 @@ export class Online {
   promptText() { return this.want ? 'Waiting for your opponent' : this.theyWant ? 'They want a rematch! Press Enter' : 'Enter for a rematch'; }
 
   statusText() {
-    const them = SIDES[1 - this.seat];
+    const them = this.names[1 - this.seat];
     return (this.lostAt != null ? 'Connection lost. Reconnecting...'
       : this.away ? `${them} lost connection. Waiting...`
         : this.stalled > 500 ? `Waiting for ${them}...`

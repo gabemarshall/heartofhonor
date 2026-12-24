@@ -8,10 +8,12 @@
 //
 // The server keeps every button press of the current fight, so a watcher or a
 // dropped player can be brought up to date at any moment.
-import { MAX_INPUT, isInt, parse } from './room.js';
+import { MAX_INPUT, isInt, knightName, parse } from './room.js';
+import { LIVERIES, claim } from '../src/livery.js';
 
 const PLACES = 4;
-const BOTS = ['Sir Rust', 'Sir Tin'];
+const wearing = (key) => LIVERIES.findIndex((l) => l.key === key);
+const BOTS = [{ name: 'Sir Rust', livery: wearing('rust') }, { name: 'Sir Tin', livery: wearing('silver') }]; // what they wear if nobody else is
 export const TIMES = {
   auto: 30000,      // a fight starts by itself once both are connected
   absentReady: 60000, // away when their fight is called
@@ -28,6 +30,8 @@ const CHECK = {
   h: (m) => match(m) && isInt(m.k, 1e7) && isInt(m.h, 0xffffffff),
   p: (m) => Number.isFinite(m.c),
   have: match,
+  pick: (m) => isInt(m.c, LIVERIES.length - 1),
+  lock: (m) => typeof m.on === 'boolean',
   start: () => true,
   ready: match,
   result: (m) => match(m) && isInt(m.w, 1),
@@ -36,7 +40,6 @@ const CHECK = {
   bye: () => true,
 };
 
-export const cleanName = (s) => String(s ?? '').replace(/[^A-Za-z0-9 ]/g, '').replace(/ +/g, ' ').trim().slice(0, 8).trim();
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export class Cup {
@@ -44,7 +47,7 @@ export class Cup {
 
   constructor(code, wounds, onEmpty = () => {}) {
     Object.assign(this, { code, wounds, onEmpty });
-    this.members = [];   // people: { id, name, token, sock, awayAt }
+    this.members = [];   // people: { id, name, livery, locked, token, sock, awayAt }
     this.nextId = 1;
     this.m = 0;          // counts fights, never reused
     this.reset();
@@ -52,10 +55,11 @@ export class Cup {
 
   reset() {
     this.phase = 'lobby'; // lobby, ready, fight, done
-    this.slots = [];      // bracket places: { name, id } with id 0 for a bot
+    this.slots = [];      // bracket places: { name, livery, id } with id 0 for a bot
     this.games = [];      // { a, b, w } as places in the bracket
     this.now = 0;
     this.note = '';
+    this.members.forEach((x) => { x.locked = false; });
   }
 
   get empty() { return this.members.length === 0; }
@@ -81,20 +85,17 @@ export class Cup {
       t: 'cup', you: member.id, host: this.members[0]?.id, code, wounds, phase, games, now, m, ready, note,
       // Presses already on record, so a returning fighter waits for them first.
       so: phase === 'fight' ? this.log.map((l) => l.length) : null,
-      people: this.members.map((x) => ({ id: x.id, name: x.name, on: !!x.sock })),
-      slots: this.slots.map(({ name, id }) => ({ name, id })),
+      people: this.members.map((x) => ({ id: x.id, name: x.name, livery: x.livery, locked: x.locked, on: !!x.sock })),
+      slots: this.slots.map(({ name, livery, id }) => ({ name, livery, id })),
     });
   }
   tellAll() { this.members.forEach((x) => this.tell(x)); }
 
-  join(sock, token, name) {
+  join(sock, token, name, livery) {
     let x = this.members.find((y) => y.token === token);
     if (!x) {
       if (this.phase !== 'lobby' || this.members.length >= PLACES) return null;
-      x = { id: this.nextId++, token };
-      const base = cleanName(name) || `Knight ${x.id}`;
-      x.name = base;
-      for (let n = 2; this.members.some((y) => y.name.toLowerCase() === x.name.toLowerCase()); n++) x.name = `${base.slice(0, 6)} ${n}`;
+      x = { id: this.nextId++, token, name: knightName(name, [...this.members, ...BOTS].map((y) => y.name)), livery: claim(livery, this.members.map((y) => y.livery)), locked: false };
       this.members.push(x);
     }
     const old = x.sock;
@@ -120,7 +121,14 @@ export class Cup {
     if (!m) return;
     if (m.t === 'p') return this.send(x, { t: 'q', c: m.c });
     if (m.t === 'bye') return this.leave(x);
-    if (m.t === 'start' && this.phase === 'lobby' && x === this.members[0]) return this.begin();
+    if (this.phase === 'lobby') {
+      // First come, first served: a colour belongs to whoever holds it.
+      if (m.t === 'pick' && !x.locked && !this.members.some((y) => y !== x && y.livery === m.c)) x.livery = m.c;
+      if (m.t === 'lock') x.locked = m.on;
+      if (m.t === 'start' && x === this.members[0]) this.begin();
+      else this.tellAll();
+      return;
+    }
     if (m.t === 'again' && this.phase === 'done') { this.reset(); return this.tellAll(); }
     if (m.m !== this.m) return;
     const seat = this.seatOf(x);
@@ -161,9 +169,11 @@ export class Cup {
   }
 
   begin() {
-    if (this.members.length < 2) return;
-    const people = shuffle([...this.members]).map(({ id, name }) => ({ id, name }));
-    const bots = BOTS.map((name) => ({ id: 0, name }));
+    // Someone whose phone is asleep does not hold the others up.
+    if (this.members.length < 2 || this.members.some((x) => x.sock && !x.locked)) return;
+    const people = shuffle([...this.members]).map(({ id, name, livery }) => ({ id, name, livery }));
+    const worn = people.map((x) => x.livery);
+    const bots = BOTS.map(({ name, livery }) => { const c = claim(livery, worn); worn.push(c); return { id: 0, name, livery: c }; });
     // Bots go in opposite halves, so nobody waits on bot against bot.
     this.slots = people.length === 2 ? [people[0], bots[0], people[1], bots[1]] : [...people, ...bots].slice(0, PLACES);
     this.games = [{ a: 0, b: 1, w: null }, { a: 2, b: 3, w: null }];
@@ -234,7 +244,7 @@ export class Cup {
     if (x.sock) try { x.sock.close(1000, 'bye'); } catch { /* gone */ }
     if (this.empty) return this.close();
     const place = this.slots.findIndex((s) => s.id === x.id);
-    if (place >= 0 && this.phase !== 'done') this.slots[place] = { id: 0, name: x.name };
+    if (place >= 0 && this.phase !== 'done') this.slots[place] = { ...this.slots[place], id: 0 };
     if (seat >= 0) this.finish(1 - seat, `${x.name} forfeits.`); else this.tellAll();
   }
 

@@ -1,7 +1,7 @@
 // The online menu, drawn as page elements over the game.
 import { Online, serverUrl } from './fight.js';
 import { Cup, savedSeat } from './cup.js';
-import { LIVERIES } from '../livery.js';
+import { LIVERIES, outfit } from '../livery.js';
 
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
@@ -22,6 +22,20 @@ const CSS = `
 #lobby .code{font-size:44px;letter-spacing:.2em;color:#ffe9a0;margin:0 0 8px}
 #lobby label{color:#e8c9a0;flex:1;display:flex;gap:10px;align-items:center}
 #lobby label input{flex:1;min-width:0;text-transform:none;letter-spacing:0}
+#lobby .sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}
+#lobby .knights{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
+#lobby .knights button{padding:2px 0 4px;min-height:0;display:grid;justify-items:center;font-size:12px;line-height:1.2;overflow:hidden}
+#lobby .knights canvas{width:64px;height:60px;image-rendering:pixelated}
+#lobby .knights button:disabled{cursor:default}
+#lobby .knights button.taken{color:#b8a5c8}
+#lobby .knights button.taken canvas{opacity:.35}
+#lobby .knights button[aria-pressed=true]{background:#4c2852;box-shadow:inset 0 0 0 2px #ffe9a0}
+#lobby button.main:disabled{background:#2b1b42;border-color:#6a3656;color:#a792b8;cursor:default}
+#lobby li{border-left:8px solid;margin:0 0 4px;padding:4px 10px!important}
+#lobby li small{color:#e8c9a0;font-size:13px}
+#lobby .sir{white-space:nowrap}
+@media (max-width:620px){#lobby .sides{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:480px){#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px}#lobby .code{font-size:32px;margin:0}#lobby form.wide{padding:10px 14px}}
 #lobby form.wide{width:min(780px,96vw);padding:14px 18px}
 #lobby .bracket{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:0 0 12px;font-size:14px}
 #lobby .bracket>b{color:#e8c9a0;font-size:12px;font-weight:400;align-self:end}
@@ -75,9 +89,9 @@ export class Lobby {
   get available() { const { scene } = this; return !this.isOpen && !scene.online && !scene.act && ['title', 'match'].includes(scene.mode); }
   get isOpen() { return this.root.classList.contains('open'); }
 
-  rejoin({ code, token, name }) {
+  rejoin({ code, token, name, livery }) {
     this.busy(`Rejoining ${code}...`);
-    this.pending = this.connect('cup', code, this, { token, name });
+    this.pending = this.connect('cup', code, this, { token, name, livery });
   }
 
   panel(title, ...kids) {
@@ -87,6 +101,30 @@ export class Lobby {
     this.root.classList.add('open');
     (form.querySelector('[data-focus]') ?? form.querySelector('button')).focus();
   }
+  /** Focus the panel itself, so a stray Enter presses nothing. */
+  wide() {
+    const form = this.root.firstChild;
+    form.classList.add('wide');
+    form.tabIndex = -1;
+    form.focus();
+  }
+
+  /** Pick a knight. `holders` maps colours that are taken to who has them. */
+  knights(chosen, onpick, { holders = {}, locked = false } = {}) {
+    const { start, ticks } = this.scene.cache.json.get('moves').moves.idle;
+    const frame = start + ticks.length; // on guard, spear level
+    return el('div', { className: 'knights' }, ...LIVERIES.map((l, i) => {
+      const { cutX, cutY, source } = this.scene.textures.getFrame(outfit(i, 0).moves, frame);
+      const face = el('canvas', { width: 32, height: 30 });
+      face.getContext('2d').drawImage(source.image, cutX + 18, cutY + 14, 32, 30, 0, 0, 32, 30);
+      const holder = holders[i];
+      const b = el('button', { type: 'button', disabled: !!holder || (locked && i !== chosen), className: holder || (locked && i !== chosen) ? 'taken' : '', onclick: () => !locked && onpick(i) }, face, holder ?? l.name);
+      b.setAttribute('aria-pressed', String(i === chosen));
+      b.setAttribute('aria-label', holder ? `${l.name}, taken by ${holder}` : l.name);
+      return b;
+    }));
+  }
+
   button(text, onclick, main) { return el('button', { type: 'button', textContent: text, onclick, className: main ? 'main' : '' }); }
   close() { this.cupShown = null; this.root.classList.remove('open'); this.root.replaceChildren(); document.activeElement?.blur?.(); }
   status(text) { if (this.bar.textContent !== text) this.bar.textContent = text; }
@@ -104,7 +142,7 @@ export class Lobby {
     });
     const input = el('input', { maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: code.slice(0, 4).toUpperCase() });
     input.setAttribute('aria-label', 'Room code');
-    const name = el('input', { maxLength: 8, autocomplete: 'off', spellcheck: false, value: this.name });
+    const name = el('input', { maxLength: 10, placeholder: 'Your name', autocomplete: 'off', spellcheck: false, value: this.name });
     name.oninput = () => { this.name = name.value; };
     name.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
     const join = this.button('Join room', () => this.join(input.value), !!code);
@@ -113,13 +151,16 @@ export class Lobby {
     const create = this.button('Create room', () => this.create(wounds, 'duel'), !code);
     const cup = this.button('Tournament', () => this.create(wounds, 'cup'));
     if (!code) create.dataset.focus = '';
+    const row = (...kids) => el('div', { className: 'row' }, ...kids);
+    const shelf = el('div');
+    const show = () => shelf.replaceChildren(this.knights(this.livery, (i) => { this.livery = i; show(); }));
+    show();
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
-      el('div', { className: 'row' }, el('label', {}, 'Name', name)),
-      el('div', { className: 'row' }, ...modes),
-      el('div', { className: 'row' }, create, cup),
-      el('div', { className: 'row' }, input, join),
-      el('div', { className: 'row' }, this.button('Back', () => this.close())));
+      el('div', { className: 'sides' },
+        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(...modes), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, shelf)));
+    this.root.firstChild.classList.add('wide');
   }
 
   busy(text) {
@@ -130,6 +171,10 @@ export class Lobby {
   get name() { try { return this.typed ?? localStorage.getItem('heart-of-honor-name') ?? ''; } catch { return this.typed ?? ''; } }
   set name(v) { this.typed = v; try { localStorage.setItem('heart-of-honor-name', v); } catch { /* private mode */ } }
 
+  /** The colours you like best. In a room, whoever got there first keeps theirs. */
+  get livery() { try { return this.liked ?? Number(localStorage.getItem('heart-of-honor-livery') ?? 0); } catch { return this.liked ?? 0; } }
+  set livery(i) { this.liked = i; try { localStorage.setItem('heart-of-honor-livery', i); } catch { /* private mode */ } }
+
   async create(wounds, kind) {
     this.busy('Opening a room...');
     const ticket = this.ticket = {};
@@ -137,7 +182,7 @@ export class Lobby {
       const r = await fetch(`${serverUrl()}/api/room?wounds=${wounds ? 1 : 0}&kind=${kind}`, { method: 'POST' });
       if (!r.ok) throw new Error(r.status);
       const { code } = await r.json();
-      if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name });
+      if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
     } catch { if (this.ticket === ticket) this.menu('Could not reach the server.'); }
   }
 
@@ -149,7 +194,7 @@ export class Lobby {
     try {
       const { kind } = await (await fetch(`${serverUrl()}/api/room/${code}`)).json();
       if (this.ticket !== ticket || !this.isOpen) return;
-      if (kind) this.pending = this.connect(kind, code, this, { name: this.name });
+      if (kind) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
       else this.menu('No room with that code.');
     } catch { if (this.ticket === ticket) this.menu('Could not reach the server.'); }
   }
@@ -175,14 +220,24 @@ export class Lobby {
 
   cupLobby(cup, state, leave) {
     const link = `${serverUrl()}/?room=${state.code}`, { people } = state, mine = state.you === state.host;
-    const bots = 4 - people.length;
+    const me = people.find((x) => x.id === state.you), others = people.filter((x) => x !== me), bots = 4 - people.length;
+    const waiting = people.filter((x) => x.on && !x.locked);
     const start = this.button('Start', () => cup.send({ t: 'start' }), true);
-    start.disabled = people.length < 2;
-    this.panel('Tournament', el('p', { className: 'code', textContent: state.code }), el('p', { textContent: link }),
-      el('ul', {}, ...people.map((x) => el('li', { textContent: `${x.name}${x.id === state.you ? ' (you)' : ''}${x.on ? '' : ' (away)'}` }))),
-      el('p', { textContent: people.length < 2 ? 'Waiting for more knights. Up to four can play.'
-        : `${bots ? `${bots} beginner bot${bots > 1 ? 's' : ''} will fill in. ` : ''}${mine ? '' : `Waiting for ${people[0].name} to start.`}` }),
-      el('div', { className: 'row' }, ...(mine && people.length > 1 ? [start] : []), this.copyButton(link), leave));
+    start.disabled = people.length < 2 || waiting.length > 0;
+    const lock = this.button(me.locked ? 'Change colors' : 'Lock in', () => cup.send({ t: 'lock', on: !me.locked }), !me.locked);
+    const row = (...kids) => el('div', { className: 'row' }, ...kids);
+    const news = people.length < 2 ? 'Waiting for more knights. Up to four can play.'
+      : waiting.length ? `Not locked in: ${waiting.map((x) => (x === me ? 'you' : x.name)).join(', ')}.`
+        : `${bots ? `${bots} beginner bot${bots > 1 ? 's' : ''} will fill in. ` : ''}${mine ? 'Everyone is ready.' : `Waiting for ${people[0].name} to start.`}`;
+    this.panel('Tournament', el('div', { className: 'sides' },
+      el('div', {}, el('p', { className: 'code', textContent: state.code }), el('p', { textContent: link }),
+        el('ul', {}, ...people.map((x) => el('li', { style: `border-color:#${LIVERIES[x.livery].tint.toString(16)}` },
+          `${x.name}${x === me ? ' (you)' : ''} `, el('small', { textContent: !x.on ? 'away' : x.locked ? 'locked in' : 'choosing' })))),
+        el('p', { textContent: news }),
+        row(...(mine && people.length > 1 ? [start] : []), this.copyButton(link), leave)),
+      el('div', {}, this.knights(me.livery, (i) => { this.livery = i; cup.send({ t: 'pick', c: i }); },
+        { holders: Object.fromEntries(others.map((x) => [x.livery, x.name])), locked: me.locked }), row(lock))));
+    this.wide();
   }
 
   cupBracket(cup, state, leave) {
@@ -191,7 +246,7 @@ export class Lobby {
     const card = (i) => {
       const g = games[i];
       const place = (seat) => g?.[seat ? 'b' : 'a'];
-      const line = (seat) => el('div', { style: g ? `border-left:8px solid #${LIVERIES[place(seat)].tint.toString(16)}` : '', textContent: label(place(seat)), className: !g ? 'tbd' : g.w === null ? '' : g.w === seat ? 'won' : 'lost' });
+      const line = (seat) => el('div', { style: g ? `border-left:8px solid #${LIVERIES[slots[place(seat)].livery].tint.toString(16)}` : '', textContent: label(place(seat)), className: !g ? 'tbd' : g.w === null ? '' : g.w === seat ? 'won' : 'lost' });
       return el('div', { className: `game${phase === 'ready' && i === now ? ' now' : ''}` }, line(0), line(1));
     };
     const head = (t) => el('b', { textContent: t });
@@ -219,10 +274,7 @@ export class Lobby {
     }
     this.panel(title, ...(state.note ? [el('p', { textContent: state.note })] : []), el('p', { className: 'next', textContent: text }), bracket,
       el('div', { className: 'row' }, ...row, leave));
-    this.root.firstChild.classList.add('wide');
-    // Focus the panel, not a button: a stray Enter must not leave or restart.
-    this.root.firstChild.tabIndex = -1;
-    this.root.firstChild.focus();
+    this.wide();
   }
 
   waiting(code, wounds) {

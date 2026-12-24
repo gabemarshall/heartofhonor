@@ -1,11 +1,23 @@
 // One room: two seats and a relay. It never runs the duel; both players do.
 // Used by the Cloudflare Worker and by the local Node server.
 
+import { claim } from '../src/livery.js';
+
 const GRACE = 15000;      // how long a dropped player can take to come back
 const LOBBY_GRACE = 60000; // longer before the fight: phones drop the page while a link is being sent
 const MAX_BYTES = 40000;
 export const MAX_INPUT = 1023; // as in src/online/rollback.js
+const NAME = 10; // letters after the Sir; the lobby's box allows as many
 const RATE = 240, BURST = 480; // messages a second
+
+/** Everyone here is a knight. `taken` keeps two from sharing a name. */
+export function knightName(typed, taken = []) {
+  const plain = String(typed ?? '').replace(/[^A-Za-z0-9 ]/g, '').replace(/ +/g, ' ').trim().replace(/^sir( |$)/i, '').trim().slice(0, NAME).trim() || 'Nobody';
+  const used = taken.map((x) => x.toLowerCase());
+  let name = `Sir ${plain}`;
+  for (let n = 2; used.includes(name.toLowerCase()); n++) name = `Sir ${plain.slice(0, NAME - 2).trim()} ${n}`;
+  return name;
+}
 
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, no accidental words
 export const newCode = () => {
@@ -56,13 +68,14 @@ export class Room {
   get empty() { return this.seats.every((s) => !s); }
 
   // Returns the seat number, or null when the room is full.
-  join(sock, token) {
+  join(sock, token, name, livery) {
     let seat = this.seats.findIndex((s) => s && s.token === token);
     const back = seat >= 0;
     if (!back) {
       seat = this.seats.findIndex((s) => !s);
       if (seat < 0 || this.match > 0) return null;
-      this.seats[seat] = { token };
+      const other = this.seats[1 - seat];
+      this.seats[seat] = { token, name: knightName(name, other ? [other.name] : []), livery: claim(livery, other ? [other.livery] : []) };
     }
     const s = this.seats[seat];
     clearTimeout(s.timer);
@@ -80,7 +93,8 @@ export class Room {
   start() {
     this.match++;
     this.again = [false, false];
-    for (const seat of [0, 1]) this.send(seat, { t: 'start', m: this.match });
+    const who = this.seats.map(({ name, livery }) => ({ name, livery }));
+    for (const seat of [0, 1]) this.send(seat, { t: 'start', m: this.match, who });
   }
 
   message(sock, data) {
@@ -123,7 +137,7 @@ export function admit(room, sock, query) {
   const token = query.get('k') ?? '', build = (query.get('b') ?? '').slice(0, 40);
   if (!room || token.length < 16 || token.length > 64) sock.close(4004, 'no such room');
   else if ((room.build ??= build) !== build) sock.close(4005, 'different version of the game');
-  else if (room.join(sock, token, query.get('n')) === null) sock.close(4003, 'room is full');
+  else if (room.join(sock, token, query.get('n'), Number(query.get('c') ?? -1)) === null) sock.close(4003, 'room is full');
   else return true;
   return false;
 }

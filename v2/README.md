@@ -62,7 +62,8 @@ people, and beginner bots fill the empty places. On phones there are buttons on 
 
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
   the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight,
-  and their knights stand in the background. Each knight keeps one set of colours for the whole bracket.
+  and their knights stand in the background. Everyone picks a name and one of eleven
+  knights, then locks in; no two can wear the same. Names get a Sir whether they like it or not.
 - Two bots drawn together settle it with a coin. Leave your own fight for 20 seconds, or 60 when it is called, and you
   forfeit and a bot takes your place.
 - There is no slow motion online: it would pull the two machines apart.

@@ -582,7 +582,7 @@ export class DuelScene extends Phaser.Scene {
         this.mode = 'match';
         this.playMusic('death');
         this.show();
-        this.big.setText(`${this.called[e.who]} is victorious`).setTint(this.colors[e.who]);
+        this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot ? `${this.called[1 - e.who]}, thou hast died...`
           : `${e.who === 0 ? 'You beat' : 'You fell to'} ${MANNER[this.manner]} knight`);
         break;

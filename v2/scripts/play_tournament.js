@@ -43,20 +43,26 @@ const bob = await open('Bob', { viewport: { width: 844, height: 390 }, hasTouch:
 const cy = await open('Cy', { viewport: { width: 960, height: 540 } });
 await ann.goto(`${url}/?debug`); await loaded(ann);
 await ann.keyboard.press('4');
-await ann.getByLabel('Name').fill('Ann');
+await ann.getByPlaceholder('Your name').fill('Ann');
 await shot(ann, 'c1-menu');
 await ann.getByRole('button', { name: 'Tournament' }).click();
 const code = await ann.locator('.code').textContent();
 for (const p of [bob, cy]) {
   await p.goto(`${url}/?debug&room=${code}`); await loaded(p);
-  await p.getByLabel('Name').fill(p.who);
+  await p.getByPlaceholder('Your name').fill(p.who);
   if (p === bob) await shot(p, 'c2-join-phone');
   await p.getByRole('button', { name: 'Join room' }).click();
   await p.locator('.code').waitFor();
 }
 // The phone goes to sleep in the lobby and comes back.
 await bob.reload(); await loaded(bob); await bob.locator('.code').waitFor();
-await ann.getByText('Cy').waitFor();
+await ann.getByText('Sir Cy').first().waitFor();
+await cy.getByRole('button', { name: 'Pink', exact: true }).click();
+await bob.getByRole('button', { name: 'Black', exact: true }).click();
+await ann.getByRole('button', { name: 'Black, taken by Sir Bob' }).waitFor();
+if (await ann.getByRole('button', { name: 'Start' }).isEnabled()) throw new Error('started before all were locked in');
+for (const p of [ann, bob, cy]) await p.getByRole('button', { name: 'Lock in' }).click();
+await shot(bob, 'c3-lobby-phone');
 await shot(ann, 'c3-lobby');
 for (const p of [ann, bob, cy]) await p.evaluate(() => { globalThis.hold = true; });
 await ann.getByRole('button', { name: 'Start' }).click();
@@ -99,7 +105,7 @@ for (const m of new Set(seen.flatMap((x) => Object.keys(x)))) {
 await bob.getByRole('button', { name: 'New tournament' }).click();
 await ann.getByRole('button', { name: 'Start' }).waitFor();
 await cy.getByRole('button', { name: 'Leave' }).click();
-await ann.getByText('2 beginner bots').waitFor();
+await ann.getByText('Not locked in: you, Sir Bob').waitFor();
 console.log({ compared, fighterReload, watcherReload, dropped, errors, seconds: Math.round((Date.now() - t0) / 1000) });
 await browser.close();
 if (errors.length) process.exit(1);

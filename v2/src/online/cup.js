@@ -3,7 +3,6 @@
 //   bot    against a stand-in that runs on this machine, with no lag at all
 //   watch  someone else's fight, replayed from both players' buttons
 import { Online, TICK } from './fight.js';
-import { LIVERIES } from '../livery.js';
 import { atLevel, makeBot } from '../bots.js';
 import { decode, encode } from './rollback.js';
 
@@ -31,7 +30,7 @@ export class Cup extends Online {
       case 'cup':
         this.state = m;
         this.lostAt = null;
-        if (!this.seated) { this.seated = true; store({ code: this.code, token: this.token, name: this.name }); }
+        if (!this.seated) { this.seated = true; store({ code: this.code, token: this.token, name: this.name, livery: this.livery }); }
         this.sync();
         break;
       case 'i':
@@ -83,10 +82,9 @@ export class Cup extends Online {
     if (this.kind === 'bot') this.session = null;
     const { scene } = this;
     this.result = null;
-    // Your place in the bracket is your livery, whichever side you fight on.
-    scene.dress(places, this.names, [0, 1, 2, 3].filter((p) => !places.includes(p)));
-    if (this.seat === null) scene.sub.setText('You are watching').setTint(0xffe9a0);
-    else scene.sub.setText(`You are ${LIVERIES[places[this.seat]].name}`).setTint(scene.colors[this.seat]);
+    const worn = (p) => state.slots[p].livery;
+    scene.dress(places.map(worn), this.names, [0, 1, 2, 3].filter((p) => !places.includes(p)).map(worn));
+    this.greet();
     if (!this.awaiting) this.flush();
   }
 

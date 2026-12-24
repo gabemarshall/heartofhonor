@@ -1,14 +1,17 @@
 // The tournament server, with no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Cup, TIMES, cleanName } from '../server/cup.js';
+import { Cup, TIMES } from '../server/cup.js';
+import { Room, knightName } from '../server/room.js';
+import { LIVERIES } from '../src/livery.js';
 
 const sockets = [];
-const person = (cup, name, token = name.padEnd(16, 'x')) => {
+const person = (cup, name, token = name.padEnd(16, 'x'), lock = true) => {
   const p = { token, name, last: null, inputs: 0, closed: null };
   p.sock = { send: (d) => { const m = JSON.parse(d); if (m.t === 'cup') p.last = m; if (m.t === 'i') p.inputs++; (p.got ??= []).push(m); }, close: (c) => { p.closed = c; } };
   p.say = (m) => cup.message(p.sock, JSON.stringify(m));
-  p.id = cup.join(p.sock, token, name);
+  p.id = cup.join(p.sock, token, name, 0);
+  if (lock) p.say({ t: 'lock', on: true });
   sockets.push(cup);
   return p;
 };
@@ -54,8 +57,7 @@ test('three thousand brackets run as drawn, whoever wins', () => {
 
 test('silence, quarrels, lost connections and walkouts', () => {
   const cup = new Cup('BCDF', true), [a, b, c] = ['Ann', 'Ann', '<b>Zed!</b>long'].map((x, i) => person(cup, x, `token${i}`.padEnd(16, 'x')));
-  assert.deepEqual(cup.members.map((x) => x.name), ['Ann', 'Ann 2', 'bZedblon']);
-  assert.equal(cleanName('  '), '');
+  assert.deepEqual(cup.members.map((x) => x.name), ['Sir Ann', 'Sir Ann 2', 'Sir bZedblong']);
   a.say({ t: 'start' });
   assert.equal(cup.join({ send() {}, close() {} }, 'late'.padEnd(16, 'x'), 'Late'), null, 'no late entries');
   const all = [a, b, c], who = (s) => all.find((p) => p.id === cup.fighter(s)?.id);
@@ -97,6 +99,39 @@ test('waiting players may let their phones sleep', () => {
   cup.check(Date.now() + 25000);
   assert(cup.member(idle.id), 'waiting players may sleep');
   clearInterval(cup.timer);
+});
+
+test('everyone is a Sir, once', () => {
+  assert.equal(knightName('Bob'), 'Sir Bob');
+  assert.equal(knightName('sir bob'), 'Sir bob');
+  assert.equal(knightName('Sirius'), 'Sir Sirius');
+  assert.equal(knightName(' Sir '), 'Sir Nobody');
+  assert.equal(knightName('Bartholomew'), 'Sir Bartholome');
+  assert.equal(knightName('bob', ['Sir Bob', 'Sir bob 2']), 'Sir bob 3');
+  const cup = new Cup('BCDF', true);
+  assert.equal(cup.member(person(cup, 'Rust').id).name, 'Sir Rust 2', 'the bot had it first');
+});
+
+test('colours: first come, first served, and nobody starts until all are locked in', () => {
+  const cup = new Cup('BCDF', true); const [a, b, c] = ['A', 'B', 'C'].map((x) => person(cup, x, undefined, false));
+  const worn = () => cup.members.map((x) => x.livery);
+  assert.deepEqual(worn(), [0, 1, 2], 'all wanted red');
+  b.say({ t: 'pick', c: 0 }); assert.deepEqual(worn(), [0, 1, 2], 'taken');
+  a.say({ t: 'pick', c: 7 }); b.say({ t: 'pick', c: 0 }); assert.deepEqual(worn(), [7, 0, 2]);
+  a.say({ t: 'lock', on: true }); a.say({ t: 'pick', c: 5 }); assert.equal(worn()[0], 7, 'locked');
+  a.say({ t: 'start' }); assert.equal(cup.phase, 'lobby');
+  b.say({ t: 'lock', on: true }); cup.closed(c.sock); // asleep, so not waited for
+  a.say({ t: 'start' }); assert.equal(cup.phase, 'ready');
+  assert.equal(new Set(cup.slots.map((s) => s.livery)).size, 4, 'the bot found something else to wear');
+  assert.equal(LIVERIES[cup.slots.find((s) => s.id === 0).livery].key, 'rust');
+  a.say({ t: 'pick', c: LIVERIES.length }); assert.equal(a.closed, 4007);
+});
+
+test('a duel starts with two names and two colours', () => {
+  const room = new Room('BCDF', true); const got = [];
+  const sock = () => ({ send: (d) => got.push(JSON.parse(d)), close() {} });
+  room.join(sock(), 'a'.repeat(16), 'Bob', 4); room.join(sock(), 'b'.repeat(16), 'Sir Bob', 4);
+  assert.deepEqual(got.at(-1).who, [{ name: 'Sir Bob', livery: 4 }, { name: 'Sir Bob 2', livery: 0 }]);
 });
 
 test.after(() => sockets.forEach((c) => clearInterval(c.timer)));
