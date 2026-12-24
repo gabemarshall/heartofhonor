@@ -1,0 +1,34 @@
+// Blood that stays on the grass. (Stains on the knights are in the sprite sheets.)
+
+const REDS = ['#c41f1f', '#a01616', '#7d1010'];
+
+/** Blood on the ground. It builds up over a match. */
+export class Ground {
+  constructor(scene, w, groundY) {
+    this.w = w;
+    this.tex = scene.textures.createCanvas('bloodied', w, 5);
+    scene.add.image(0, groundY - 1, 'bloodied').setOrigin(0);
+  }
+
+  drop(x, spread = 0) {
+    const px = Math.round(x + (Math.random() - 0.5) * 2 * spread);
+    const c = this.tex.getContext();
+    c.fillStyle = REDS[Math.floor(Math.random() * 3)];
+    c.fillRect(px, Math.floor(Math.random() * Math.random() * 5), 1 + Math.round(Math.random()), 1);
+    this.dirty = true;
+  }
+
+  splash(x, n, spread) {
+    for (let i = 0; i < n; i++) this.drop(x, spread * Math.random());
+  }
+
+  clear() {
+    this.tex.getContext().clearRect(0, 0, this.w, 5);
+    this.dirty = true;
+  }
+
+  flush() {
+    if (this.dirty) this.tex.refresh();
+    this.dirty = false;
+  }
+}

@@ -1,0 +1,602 @@
+import Phaser from 'phaser';
+import { Duel, TUNE, aimAngle, crippled, throwVelocity } from './combat.js';
+import { Controls } from './input.js';
+import { Knight } from './knight.js';
+import { Sfx } from './sfx.js';
+import { paintBackdrop } from './backdrop.js';
+import { Ground } from './gore.js';
+import { ACTS, Act } from './demo.js';
+import { STYLES, atLevel, makeBot } from './bots.js';
+import { Recorder } from './recorder.js';
+
+const W = 320;
+const GROUND = 150;
+const TICK = 1000 / 60;
+const NAMES = ['Red', 'Blue'];
+
+// Who you face: a bot, or a friend at the same keyboard.
+const FOES = ['easy', 'medium', 'hard', null];
+const FOE_TEXT = ['1 player, easy', '1 player, medium', '1 player, hard', '2 players'];
+const MANNER = { balanced: 'a steady', aggressive: 'an aggressive', defensive: 'a defensive', patient: 'a patient' };
+
+/** Files packed into the page by scripts/build_single.js, if this is the single-file version. */
+const PACKED = globalThis.HEART_OF_HONOR_FILES;
+const file = (name) => PACKED?.[name] ?? name;
+const COLORS = [0xff5050, 0x6f9bff];
+
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+// On a spear's point: a star as a thrust begins, fading to a cross; later a fleck as its height locks.
+const GLEAM = [
+  ['...#...', '...#...', '..###..', '#######', '..###..', '...#...', '...#...'],
+  ['..#..', '..#..', '#####', '..#..', '..#..'],
+];
+const GLINT = ['.#.', '###', '.#.'];
+
+export class DuelScene extends Phaser.Scene {
+  constructor() { super('duel'); }
+
+  preload() {
+    this.load.setPath('assets/');
+    for (const key of ['red', 'blue']) {
+      this.load.spritesheet(key, file(`${key}.png`), { frameWidth: 32, frameHeight: 32 });
+      this.load.spritesheet(`${key}_moves`, file(`${key}_moves.png`), { frameWidth: 64, frameHeight: 44 });
+    }
+    for (const kind of ['mid', 'low']) {
+      for (let i = 0; i < 3; i++) this.load.spritesheet(`stain_${kind}_${i}`, file(`stain_${kind}_${i}.png`), { frameWidth: 64, frameHeight: 44 });
+    }
+    this.load.json('moves', file('moves.json'));
+    this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
+    this.load.image('spear', file('spear.png'));
+    this.load.bitmapFont('font', file('font.png'), file('font.xml'));
+    for (const key of ['battle', 'death', 'hit', 'die']) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]);
+  }
+
+  create() {
+    this.stamp('px', ['#']);
+    this.stamp('heart', HEART);
+    this.stamp('glint', GLINT);
+    GLEAM.forEach((rows, i) => this.stamp(`gleam_${i}`, rows));
+    paintBackdrop(this, W, GROUND);
+
+    this.add.image(0, 0, 'backdrop').setOrigin(0);
+    this.knights = [new Knight(this, 0, GROUND), new Knight(this, 1, GROUND)];
+    this.loose = [0, 1].map((i) => this.add.image(0, 0, 'spear').setFlipX(i === 1).setVisible(false)); // thrown spears
+    for (let x = -32; x < W + 32; x += 32) {
+      this.add.image(x, GROUND, 'ground', 2).setOrigin(0);
+      this.add.image(x, GROUND - 31, 'ground', 1).setOrigin(0);
+    }
+
+    this.ground = new Ground(this, W, GROUND);
+
+    this.blood = this.add.particles(0, 0, 'px', {
+      speed: { min: 20, max: 110 }, angle: { min: 200, max: 340 }, gravityY: 260, lifespan: 900,
+      scale: { start: 2, end: 1 }, tint: [0xff2a2a, 0xb81c1c, 0x7d1010], emitting: false,
+    });
+    this.sparks = this.add.particles(0, 0, 'px', {
+      speed: { min: 30, max: 130 }, lifespan: 260, tint: [0xffffff, 0xffe9a0, 0xffb050], emitting: false,
+    });
+    this.drips = this.add.particles(0, 0, 'px', {
+      speedX: { min: -8, max: 8 }, speedY: { min: 0, max: 15 }, gravityY: 260, lifespan: 300, tint: 0xc41f1f, emitting: false,
+    });
+    this.dust = this.add.particles(0, 0, 'px', {
+      speed: { min: 8, max: 30 }, angle: { min: 200, max: 340 }, lifespan: 380, tint: [0xb79a7a, 0x8a6a50], emitting: false,
+    });
+
+    this.buildHud();
+    this.controls = new Controls();
+    this.sfx = new Sfx(this.sound);
+    this.music = null;
+    this.wounds = true;
+    this.foe = 1;          // index into FOES
+    this.bot = null;
+    this.remember();
+    this.act = null;       // the demo act being shown
+    this.actIndex = 0;
+    this.recorder = null;
+    this.acc = 0;
+    this.slow = 0;
+    this.toTitle();
+  }
+
+  /** Turns a little character drawing into a white texture. */
+  stamp(key, rows) {
+    const tex = this.textures.createCanvas(key, rows[0].length, rows.length);
+    const c = tex.getContext();
+    c.fillStyle = '#ffffff';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && c.fillRect(x, y, 1, 1)));
+    tex.refresh();
+  }
+
+  text(x, y, str = '', { size = 8, color = 0xffffff, ox = 0.5 } = {}) {
+    const t = this.add.bitmapText(x, y, 'font', str, size).setOrigin(ox, 0).setTint(color);
+    t.setDropShadow?.(size / 8, size / 8, 0x000000, 0.8);
+    return t;
+  }
+
+  buildHud() {
+    this.hud = [0, 1].map((side) => {
+      const s = side === 0 ? 1 : -1;
+      const edge = side === 0 ? 8 : W - 8;
+      const heart = this.add.image(edge + s * 5, 14, 'heart').setTint(0xff3b3b);
+      const bpm = this.text(edge + s * 13, 10, '', { ox: side === 0 ? 0 : 1 });
+      const note = this.text(edge, 32, '', { ox: side === 0 ? 0 : 1, color: 0xffb050 });
+      const pips = Array.from({ length: TUNE.winsNeeded }, (_, i) => this.add.image(W / 2 + s * -1 * (18 + i * 10), 14, 'heart'));
+      return { side, s, edge, heart, bpm, note, pips, phase: 0, trace: new Array(48).fill(0) };
+    });
+    this.ecg = this.add.graphics();
+    this.meter = this.add.graphics();
+    this.tapText = [0, 1].map((i) => this.text(0, 0, ['C', 'M'][i], { color: COLORS[i] }).setVisible(false));
+    this.roundText = this.text(W / 2, 10, '');
+    this.big = this.text(W / 2, 48, '', { size: 24 });
+    this.sub = this.text(W / 2, 76, '');
+
+    this.titleUi = [
+      this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 }),
+      (this.tagline = this.text(W / 2, 48)),
+      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'W S  spear height', 'C  thrust', 'V  dodge', 'C + V  throw']),
+      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'M  thrust', 'N  dodge', 'M + N  throw'])),
+      this.text(W / 2, 84, 'Match their height to block.', { color: 0xe8c9a0 }),
+      this.text(W / 2, 93, 'Match it late to parry.', { color: 0xe8c9a0 }),
+      this.text(W / 2, 102, 'Walk in together to bind.', { color: 0xe8c9a0 }),
+    ];
+    this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
+    this.note = this.text(W / 2, 171, '');
+    this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10);
+    this.demoText = this.text(W / 2, 171, '1  watch the demo     2  record it to a video');
+    this.prompt = this.text(W / 2, 153, 'Press Enter');
+    this.modeText = this.text(W / 2, 162, '', { color: 0xffe9a0 });
+    this.credits = [
+      this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
+      this.text(W / 2, 101, 'Design & code  Gabe Marshall', { color: 0xe8c9a0 }),
+      this.text(W / 2, 110, 'Music  Stephen Baker', { color: 0xe8c9a0 }),
+    ];
+  }
+
+  column(x, color, lines) {
+    return lines.map((line, i) => this.text(x, 66 + i * 9, line, { ox: 0, color: i ? 0xffffff : color }));
+  }
+
+  // ---- screens ----
+
+  toTitle() {
+    this.mode = 'title';
+    this.act = null;
+    this.music?.stop();
+    this.duel = new Duel();
+    this.ground.clear();
+    this.knights.forEach((k) => { k.reset(); k.celebrate(true); });
+    this.duel.fighters[0].x = 84;
+    this.duel.fighters[1].x = 236;
+    this.show();
+  }
+
+  startMatch() {
+    this.mode = 'play';
+    this.duel = new Duel({ wounds: this.wounds });
+    this.ground.clear();
+    this.knights.forEach((k) => k.reset());
+    this.manner = FOES[this.foe] && Phaser.Utils.Array.GetRandom(Object.keys(STYLES));
+    this.newBot();
+    this.playMusic('battle');
+    this.sfx.start();
+    this.show();
+  }
+
+  /** A fresh mind each round, but the same temperament all match. */
+  newBot() {
+    const level = FOES[this.foe];
+    this.bot = level ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), this.manner, atLevel(this.manner, level)) : null;
+  }
+
+  /** Both players' buttons. Alone, you may use either side of the keyboard. */
+  buttons() {
+    const [a, b] = [this.controls.take(0), this.controls.take(1)];
+    if (!this.bot) return [a, b];
+    const you = {};
+    for (const k of Object.keys(a)) you[k] = k === 'attack' ? a.attack + b.attack : a[k] || b[k];
+    return [you, this.duel.phase === 'fight' ? this.bot(this.duel) : {}];
+  }
+
+  /** Keeps the menu choices between visits, where the browser allows it. */
+  remember(save) {
+    try {
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ wounds: this.wounds, foe: this.foe }));
+      else {
+        const { wounds, foe } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        if (typeof wounds === 'boolean') this.wounds = wounds;
+        if (foe in FOES) this.foe = foe;
+      }
+    } catch { /* private browsing, or opened from disk */ }
+  }
+
+  // ---- demo ----
+
+  startDemo(record) {
+    this.controls.takeSystem();
+    if (record) this.recorder = new Recorder(this.game, this.sfx);
+    this.ground.clear();
+    this.playMusic('battle');
+    this.playAct(0);
+  }
+
+  playAct(index) {
+    if (index >= ACTS.length) {
+      if (this.recorder) { this.endDemo(true); return; }
+      this.ground.clear();
+      index = 0; // loop until someone presses a key
+    }
+    const spec = ACTS[index];
+    this.actIndex = index;
+    this.act = new Act(spec);
+    this.duel = this.act.duel;
+    this.mode = 'play';
+    this.slow = 0;
+    this.knights.forEach((k) => { k.reset(); if (spec.card) k.celebrate(true); });
+    this.show();
+    this.tweens.add({ targets: this.curtain, alpha: { from: 1, to: 0 }, duration: 260 });
+  }
+
+  endDemo(finished) {
+    this.recorder?.stop(finished);
+    this.recorder = null;
+    this.toTitle();
+  }
+
+  show() {
+    const title = this.mode === 'title' || !!this.act?.spec.card;
+    this.titleUi.forEach((t, i) => t.setVisible(title && (!this.act || i === 0)));
+    this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
+    this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
+    this.note.setText(this.act?.spec.note ?? '');
+    this.hud.forEach((h) => [h.heart, h.bpm, h.note, ...h.pips].forEach((o) => o.setVisible(!title)));
+    this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && i < this.duel.winsNeeded)));
+    this.ecg.setVisible(!title);
+    this.roundText.setVisible(!title);
+    this.big.setText('');
+    this.sub.setText('');
+    this.showMode();
+  }
+
+  showMode() {
+    this.demoText.setVisible(this.mode === 'title' || this.mode === 'match');
+    this.modeText.setVisible(this.mode === 'title' || this.mode === 'match')
+      .setText(`A D  ${FOE_TEXT[this.foe]}        W S  ${this.wounds ? 'Wounds' : 'One hit'}`);
+    this.blueKeys[0].setText(FOES[this.foe] ? 'OR' : 'BLUE').setTint(COLORS[FOES[this.foe] ? 0 : 1]);
+    this.tagline.setText(this.wounds
+      ? 'High kills. Mid bleeds. Low cripples. First to three.'
+      : 'One thrust. One death. First to five.');
+  }
+
+  playMusic(key) {
+    if (this.music?.key === key && this.music.isPlaying) return;
+    this.music?.destroy();
+    this.music = this.sound.add(key, { loop: true, volume: 0.35 });
+    this.music.play();
+  }
+
+  // ---- loop ----
+
+  update(_time, delta) {
+    this.controls.pollPads();
+    const sys = this.controls.takeSystem();
+    if (sys.has('mute')) this.sound.mute = !this.sound.mute;
+
+    if (this.act) {
+      [0, 1].forEach((i) => this.controls.take(i));
+      if (sys.has('start') || sys.has('pause')) this.endDemo(false);
+    } else if (this.mode === 'play' || this.mode === 'paused') {
+      const pause = sys.has('pause') || (this.mode === 'paused' && sys.has('start'));
+      if (pause) this.mode = this.mode === 'play' ? 'paused' : 'play';
+      else if (sys.has('blur')) this.mode = 'paused';
+    } else {
+      const ready = this.mode === 'title' || this.duel.t > 60;
+      const ins = [0, 1].map((i) => this.controls.take(i));
+      const side = (sys.has('right') ? 1 : 0) - (sys.has('left') ? 1 : 0);
+      if (ins.some((n) => n.up || n.down)) this.wounds = !this.wounds;
+      if (side) this.foe = Phaser.Math.Wrap(this.foe + side, 0, FOES.length);
+      if (side || ins.some((n) => n.up || n.down)) {
+        this.showMode();
+        this.remember(true);
+      }
+      const go = ins.some((n) => n.attack > 0) || sys.has('start');
+      if (sys.has('demo') || sys.has('record')) this.startDemo(sys.has('record'));
+      else if (go && ready) this.startMatch();
+    }
+
+    let ticks = 0;
+    if (this.mode === 'paused') {
+      [0, 1].forEach((i) => this.controls.take(i));
+      this.acc = 0;
+    } else {
+      this.slow = Math.max(0, this.slow - delta);
+      this.acc += Math.min(delta, 100) * (this.slow > 0 ? 0.3 : 1);
+      while (this.acc >= TICK) {
+        this.acc -= TICK;
+        ticks++;
+        if (this.mode === 'title') continue;
+        const frozen = this.duel.freeze > 0;
+        const ins = this.act ? this.act.next() : this.buttons();
+        if (!ins) {
+          this.playAct(this.actIndex + 1);
+          break;
+        }
+        for (const e of this.duel.step(...ins)) this.react(e);
+        if (frozen) ticks--;
+      }
+    }
+
+    const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
+    this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
+    this.drawBind(lead, ticks);
+    this.drawThrown();
+    this.trail(ticks);
+    this.bleed(ticks);
+    this.ground.flush();
+    this.drawHud(ticks);
+  }
+
+  /** Wounded knights drip, and leave a trail. */
+  bleed(ticks) {
+    if (this.mode !== 'play') return;
+    this.duel.fighters.forEach((f) => {
+      if (!f.wound || f.state === 'dead') return;
+      const perTick = (f.body ? 0.09 : 0) + f.legs * 0.05;
+      if (Math.random() > perTick * ticks) return;
+      this.drips.explode(1, f.x, GROUND - (f.body && (!f.legs || Math.random() < 0.6) ? 14 : 7));
+      this.ground.drop(f.x, 2);
+    });
+  }
+
+  /** The tug-of-war meter, and which key to hammer. */
+  drawBind(lead, ticks) {
+    const { bind, fighters } = this.duel;
+    this.meter.clear();
+    // After a bind the winner's key stays up, doubled, while a leap is on offer.
+    this.tapText.forEach((t, i) => {
+      const f = fighters[i];
+      const offer = f.leap > 0 && f.state === 'guard' && this.duel.phase === 'fight';
+      t.setText(['C', 'M'][i].repeat(offer ? 2 : 1)).setVisible((!!bind || offer) && !(i === 1 && this.bot && !this.act));
+      if (offer) t.setPosition(Math.round(f.x) - f.dir * 20, GROUND - 38 + Math.floor(this.time.now / 90) % 2);
+    });
+    if (!bind) return;
+    const mid = Math.round((fighters[0].x + fighters[1].x) / 2);
+    const x = Phaser.Math.Clamp(mid, 34, W - 34);
+    const y = GROUND - 50;
+    const split = Math.round(Phaser.Math.Clamp(lead, -1, 1) * 28);
+    this.meter.fillStyle(0x000000, 0.8).fillRect(x - 30, y - 1, 60, 6);
+    this.meter.fillStyle(COLORS[0]).fillRect(x - 29, y, 29 + split, 4);
+    this.meter.fillStyle(COLORS[1]).fillRect(x + split, y, 29 - split, 4);
+    // Each end is a brink: when you are pushed into yours it flashes, and dodge slips you.
+    const brink = Math.round((1 - TUNE.slipZone / TUNE.bindLead) * 28) + 1;
+    fighters.forEach((f, i) => {
+      const live = this.duel.canSlip(f);
+      const lit = live && Math.floor(this.time.now / 50) % 2 === 0;
+      this.meter.fillStyle(lit ? 0xffffff : 0xffd75e, live ? 1 : 0.55).fillRect(i ? x + 29 - brink : x - 29, y, brink, 4);
+    });
+    this.meter.fillStyle(0xffffff).fillRect(x + split - 1, y - 2, 2, 8);
+    const left = Math.round(58 * (1 - bind.t / TUNE.bindTicks));
+    this.meter.fillStyle(0xe8c9a0).fillRect(x - (left >> 1), y + 6, left, 1);
+    this.tapText.forEach((t, i) => {
+      const down = fighters[i].tapAge < 4 || Math.floor(this.time.now / 90) % 2;
+      t.setPosition(x + (i ? 38 : -38), y - 2 + (down ? 1 : 0));
+    });
+    if (ticks && Math.random() < 0.35) this.sparks.explode(1 + Math.round(Math.abs(lead) * 2), mid, GROUND - 24);
+  }
+
+  /** Spears that have left the hand, and the line of the next throw. */
+  drawThrown() {
+    this.loose.forEach((img, side) => {
+      const s = this.duel.spears.find((sp) => sp.side === side);
+      img.setVisible(!!s);
+      if (!s) return;
+      img.setPosition(s.x, GROUND - s.y).setAngle(s.a * s.dir);
+      if (s.y > GROUND + 4) { // over the top of the screen: point at it
+        this.meter.fillStyle(COLORS[side]).fillTriangle(s.x - 4, 6, s.x + 4, 6, s.x, 1);
+      }
+    });
+    this.duel.fighters.forEach((f) => {
+      if (f.state !== 'throw') return;
+      const [forward, upward] = throwVelocity(aimAngle(f.t));
+      for (let t = 9; t <= 21; t += 3) {
+        const x = f.x + f.dir * (6 + forward * t);
+        const y = GROUND - 28 - upward * t + TUNE.throwGravity * t * t / 2;
+        if (y > GROUND) break;
+        this.meter.fillStyle(0xffe9a0, f.t < TUNE.throwReady ? 0.2 : 0.9).fillRect(Math.round(x), Math.round(y), 2, 2);
+      }
+    });
+  }
+
+  /** Afterimages behind a dodging knight. */
+  trail(ticks) {
+    if (!ticks) return;
+    this.duel.fighters.forEach((f, i) => {
+      if (f.state !== 'dodge' || f.t > 12 || f.t % 3) return;
+      const b = this.knights[i].body;
+      const ghost = this.add.sprite(b.x, b.y, b.texture.key, b.frame.name).setOrigin(0.5, 1).setAngle(b.angle).setAlpha(0.35);
+      this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+    });
+  }
+
+  react(e) {
+    const cam = this.cameras.main;
+    const spotY = GROUND - [9, 17, 25][e.height ?? 1];
+    switch (e.type) {
+      case 'fight':
+        this.big.setText('Fight!');
+        this.time.delayedCall(500, () => this.duel.phase === 'fight' && this.big.setText(''));
+        break;
+      case 'strike':
+        this.sfx.thrust();
+        this.dust.explode(4, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'tooclose':
+        this.callout(e.who, 'Too close!');
+        break;
+      case 'throw':
+        this.sfx.hurl();
+        this.dust.explode(10, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'stick':
+        this.sfx.stick();
+        this.dust.explode(14, e.x, GROUND - 1);
+        cam.shake(70, 0.004);
+        break;
+      case 'deflect':
+        this.knights[e.who].show(e.clean ? 'parry' : 'block');
+        this.sound.play('hit', { volume: 0.8 });
+        if (e.clean) this.sfx.parry();
+        this.sparks.explode(16, e.x, spotY - 4);
+        cam.shake(90, 0.005);
+        this.callout(e.who, e.clean ? 'Swatted!' : 'Knocked away!');
+        break;
+      case 'pickup':
+        this.sfx.lift();
+        this.callout(e.who, 'Got it!');
+        break;
+      case 'leap':
+        this.sfx.dodge();
+        this.dust.explode(12, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'dodge':
+        this.sfx.dodge();
+        this.dust.explode(8, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'block':
+        this.knights[e.who].show('block');
+      // falls through
+      case 'clash':
+        this.sound.play('hit', { volume: 0.7 });
+        this.sparks.explode(8, e.x, spotY);
+        cam.shake(80, 0.004);
+        break;
+      case 'bind':
+        this.sound.play('hit', { volume: 0.7 });
+        this.sfx.lock();
+        this.sparks.explode(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
+        cam.shake(90, 0.005);
+        this.big.setText('');
+        break;
+      case 'push':
+        this.sfx.push(Math.min(1, Math.abs(this.duel.bind?.push ?? 0) / TUNE.bindLead));
+        this.dust.explode(2, this.duel.fighters[e.who].x, GROUND - 1);
+        cam.shake(40, 0.002);
+        break;
+      case 'shove':
+        this.sound.play('hit', { volume: 0.8 });
+        this.sfx.shove();
+        this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
+        cam.shake(130, 0.008);
+        this.callout(e.who, e.caught ? 'Caught!' : 'Shove!');
+        break;
+      case 'part':
+        this.sound.play('hit', { volume: 0.5 });
+        break;
+      case 'slip':
+        this.sfx.dodge();
+        this.sfx.parry();
+        this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
+        cam.shake(120, 0.006);
+        this.slow = 160;
+        this.callout(e.who, 'Slip!');
+        break;
+      case 'parry':
+        this.knights[e.who].show('parry');
+        this.sound.play('hit', { volume: 0.9 });
+        this.sfx.parry();
+        this.sparks.explode(26, e.x, spotY);
+        cam.shake(120, 0.008);
+        this.callout(e.who, 'Parry!');
+        break;
+      case 'wound':
+        this.blood.explode(12, e.x, spotY);
+        this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 6, 10);
+        this.sound.play('hit', { volume: 0.5 });
+        this.sfx.wound();
+        cam.shake(150, 0.009);
+        this.slow = 180;
+        this.callout(e.who, e.crippled && e.kind === 'low' ? 'Crippled!' : e.kind === 'low' ? 'Leg wound!' : 'Bleeding!', 0xff6a5a);
+        break;
+      case 'hit':
+        this.blood.explode(34, e.x, spotY);
+        this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
+        this.sound.play('die', { volume: 0.8 });
+        cam.shake(220, 0.014);
+        cam.flash(90, 255, 230, 220);
+        this.slow = 650;
+        break;
+      case 'over':
+        this.big.setText(e.who === 'both' ? 'Both have fallen' : `${NAMES[1 - e.who]} falls`);
+        if (e.who !== 'both') this.big.setTint(COLORS[1 - e.who]);
+        this.sub.setText(e.who === 'both' ? 'No honor is won' : { sky: 'Struck from the sky', thrown: 'Run through from afar', own: 'By their own spear' }[e.how] ?? '');
+        break;
+      case 'ready':
+        this.knights.forEach((k) => k.reset());
+        this.newBot();
+        this.big.setText('').setTint(0xffffff);
+        this.sub.setText('');
+        this.sfx.start();
+        break;
+      case 'match':
+        this.mode = 'match';
+        this.playMusic('death');
+        this.show();
+        this.big.setText(`${NAMES[e.who]} is victorious`).setTint(COLORS[e.who]);
+        this.sub.setText(!this.bot ? `${NAMES[1 - e.who]}, thou hast died...`
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${MANNER[this.manner]} knight`);
+        break;
+    }
+  }
+
+  callout(side, str, color = 0xffe9a0) {
+    const t = this.text(this.duel.fighters[side].x, GROUND - 46, str, { color });
+    this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, delay: 250, duration: 450, onComplete: () => t.destroy() });
+  }
+
+  drawHud(ticks) {
+    const { duel } = this;
+    this.prompt.setVisible(this.mode !== 'play' && this.time.now % 1000 < 650);
+    this.prompt.setText(this.mode === 'match' ? 'Enter for a rematch' : this.mode === 'paused' ? 'Paused' : 'Press Enter');
+    if (this.mode === 'title' || this.act?.spec.card) return;
+
+    if (duel.phase === 'ready' && duel.freeze === 0) {
+      const point = duel.fighters.some((f) => f.wins === duel.winsNeeded - 1);
+      this.big.setText(point ? 'Final blow' : `Round ${duel.round}`).setTint(0xffffff);
+    }
+    if (duel.phase === 'over' && duel.t > 45 && duel.winner !== 'both') this.knights[duel.winner].celebrate();
+    this.roundText.setText(String(duel.round));
+
+    this.ecg.clear();
+    this.hud.forEach((h) => {
+      const f = duel.fighters[h.side];
+      const dead = f.state === 'dead';
+      for (let i = 0; i < ticks; i++) {
+        const before = h.phase;
+        h.phase = (h.phase + f.bpm / 3600) % 1;
+        if (!dead && h.phase < before && this.mode === 'play' && f.bpm > 120) this.sfx.beat(f.winded ? 0.5 : 0.22);
+        h.trace.shift();
+        h.trace.push(dead ? 0 : pulse(h.phase));
+      }
+      h.heart.setScale(!dead && h.phase < 0.18 ? 1.5 : 1).setTint(dead ? 0x553344 : f.winded ? 0xffb050 : 0xff3b3b);
+      h.bpm.setText(dead ? '--' : String(Math.round(f.bpm)));
+      h.note.setText(dead ? '' : [f.body && 'BLEEDING', crippled(f) ? 'CRIPPLED' : f.legs && 'LEG WOUND', f.winded && !crippled(f) && 'WINDED'].filter(Boolean).join('  '))
+        .setTint(f.wound ? 0xff6a5a : 0xffb050);
+      h.pips.forEach((p, i) => p.setTint(i < f.wins ? COLORS[h.side] : 0x3a2a4a));
+
+      const x0 = h.side === 0 ? h.edge : h.edge - 48;
+      this.ecg.fillStyle(dead ? 0x775566 : f.winded ? 0xffb050 : 0x9bff9b, 1);
+      for (let i = 0; i < 48; i++) {
+        const y = 26 - h.trace[i];
+        const prev = i ? 26 - h.trace[i - 1] : y;
+        this.ecg.fillRect(x0 + i, Math.min(y, prev), 1, Math.max(1, Math.abs(y - prev)));
+      }
+    });
+  }
+}
+
+/** One heartbeat on the monitor, as a height in pixels. */
+function pulse(p) {
+  if (p < 0.05) return 5;
+  if (p < 0.1) return -3;
+  if (p > 0.25 && p < 0.35) return 1;
+  return 0;
+}

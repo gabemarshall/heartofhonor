@@ -1,0 +1,218 @@
+import { ARENA, TUNE, aimAngle, crippled, landsAfter, throwVelocity } from './combat.js';
+
+// Computer fighters. A bot only presses the buttons a player could, reacts no
+// faster than a person (REACT, in ticks), and has its own repeatable luck. Styles differ in taste, not in rules.
+
+const REACT = [10, 17];   // 170 to 280ms
+export const NERVE = [12, 24];   // from the brink lighting up to pressing dodge
+
+// leap: how often winning a bind is followed up with the double-tap lunge.
+export const STYLES = {
+  balanced: { range: [50, 84], attack: 0.05, calm: 145, match: 0.45, dodge: 0.2, tap: [6, 11], slip: 0.35, bait: 0.15, meet: 0.6, seek: 0.3, stop: 0.08, leap: 0.6 },
+  // Crowds you, forces binds, taps fast, spends its breath freely.
+  aggressive: { range: [44, 62], attack: 0.085, calm: 158, match: 0.55, dodge: 0.08, tap: [6, 8], slip: 0.1, bait: 0.45, meet: 1, seek: 0.65, stop: 0.1, leap: 0.9 },
+  // Holds its ground, blocks and parries, slips at the brink, then punishes.
+  defensive: { range: [56, 72], attack: 0.02, calm: 138, match: 0.55, dodge: 0.12, tap: [8, 12], slip: 0.45, bait: 0.1, meet: 0.75, seek: 0.2, stop: 0.1, leap: 0.3 },
+  // Stays out of reach with a slow heart, and pounces when you are spent.
+  patient: { range: [66, 88], attack: 0.03, calm: 132, match: 0.42, dodge: 0.35, tap: [7, 11], slip: 0.35, bait: 0.1, meet: 0.25, seek: 0.05, stop: 0.12, leap: 0.4, pounce: 125 },
+};
+
+// How good a one-player opponent is: slower or quicker to react, and likelier to do the right thing.
+export const LEVELS = {
+  easy: { react: [20, 32], nerve: [22, 40], defend: 0.5, attack: 0.55, tap: 1.45, slip: 0.3, leap: 0.4 },
+  medium: { react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
+  hard: { react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
+};
+
+/** A style played at a level, as the `extra` for makeBot. */
+export function atLevel(style, level) {
+  const t = STYLES[style];
+  const l = LEVELS[level];
+  return {
+    react: l.react, nerve: l.nerve,
+    match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),
+    attack: t.attack * l.attack, stop: t.stop * l.attack,
+    tap: t.tap.map((n) => n * l.tap), slip: t.slip * l.slip, leap: Math.min(1, t.leap * l.leap),
+  };
+}
+
+/** Returns a function: duel in, this tick's buttons out. */
+export function makeBot(side, seed, style = 'balanced', extra = {}) {
+  const taste = { react: REACT, nerve: NERVE, ...STYLES[style], ...extra };
+  let s = (seed * 7919 + side * 104729 + 1) % 2147483647;
+  const luck = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const between = ([a, b]) => a + luck() * (b - a);
+  luck(); luck();
+  let near = between(taste.range);
+  let plan = null;     // answer to the thrust coming in
+  let bind = null;     // plan for the current bind
+  let punish = false;
+  let react = between(taste.react);
+  let seeking = luck() < taste.seek;   // wants a bind rather than a thrust
+  let meets = luck() < taste.meet;     // will step in to one
+  let was = 'guard';
+  let leap = null;                     // plan for the lunge after a won bind
+  let rise = null;                     // height to come up to after losing a bind
+  let lob = null;                      // aiming a desperate throw: when to let go
+  let sky = null;                      // what to do about a spear coming down
+  let ready = false;                   // slipped late on purpose, thrust already in mind
+
+  return (duel) => {
+    const me = duel.fighters[side];
+    const foe = duel.fighters[1 - side];
+    const fwd = side === 0 ? 'right' : 'left';
+    const away = side === 0 ? 'left' : 'right';
+    const { gap } = duel;
+    const out = {};
+    const spentMe = me.winded && !crippled(me);     // worth waiting to recover; a cripple has nothing to wait for
+    const nerve = crippled(me) ? 0 : me.bpm;
+    const aim = (h) => { if (h > me.guard) out.up = true; else if (h < me.guard) out.down = true; };
+
+    if (duel.bind) {
+      // Waiting for the brink takes nerve: some go early, some answer too late.
+      bind ??= { next: 10 + luck() * 8, slipAt: luck() < taste.slip ? (luck() < 0.2 ? TUNE.slipZone - 1 : TUNE.slipZone) : null, seen: 0, delay: between(taste.nerve), bait: luck() < taste.bait ? between([4, 7]) : null };
+      const { t } = duel.bind;
+      const lead = duel.bind.push * me.dir;
+      if (bind.bait !== null && lead >= bind.bait) { bind.next = t + 36; bind.bait = null; } // hold still, hope they slip
+      if (t >= bind.next && bind.slipAt === null) { // a slipper goes quiet and lets them rush in
+        out.attack = 1;
+        bind.next = t + between(taste.tap);
+      }
+      if (bind.slipAt !== null && -lead >= bind.slipAt && ++bind.seen > bind.delay) {
+        out.dodge = true;
+        bind.slipAt = null;
+        ready = true;
+      }
+      return out;
+    }
+    bind = null;
+
+    // Won the bind: double-tap, switching height early or late in the air. Rarely low: their spear is already there.
+    if (me.leap > 0 && me.leap === TUNE.leapWindow - 1) leap = luck() < taste.leap ? { at: TUNE.leapWindow - between([15, 24]), to: luck() < 0.15 ? 0 : luck() < 0.5 ? 1 : 2, turn: 1 + luck() * 9 } : null;
+    if (leap && me.state === 'guard' && me.leap <= leap.at) out.attack = 1;
+    if (leap && me.state === 'windup' && me.t > 5) out.attack = 1;
+    if (leap && me.state === 'leap' && me.t > leap.turn) aim(leap.to);
+    if (me.state === 'strike' || me.leap === 0 && me.state === 'guard') leap = null;
+    if (leap) return out;
+
+    // Lost the bind, spear beaten down: some wait to see the leap, others guess early.
+    if (me.state === 'shoved' && me.t === 1) rise = luck() < 0.5 ? { at: 8 + luck() * 24, to: Math.floor(luck() * 3) } : null;
+    if (rise && foe.leap === 0 && foe.state === 'guard') rise = null;
+    if (rise && me.t >= rise.at) { aim(rise.to); if (me.guard === rise.to) rise = null; }
+
+    // A spear in the sky: most people step out from under it, some raise a guard, some just stare.
+    const above = duel.spears.find((sp) => sp.side !== side && sp.state === 'air');
+    if (above) {
+      const lands = landing(above);
+      if (!sky) { const r = luck(); sky = { at: 25 + luck() * 35, how: r < 0.5 ? 'step' : r < 0.7 ? 'raise' : 'stare' }; }
+      const flat = Math.abs(above.vx) > 3.8;
+      if (flat && above.t > 12 && me.state === 'guard' && me.armed && sky.how !== 'stare') { aim(above.y > 24 ? 2 : above.y > 14 ? 1 : 0); return out; }
+      if (above.t > sky.at && Math.abs(lands - me.x) < 16 && me.state === 'guard') {
+        if (sky.how === 'step') { out[(lands - me.x) * me.dir > 0 ? away : fwd] = true; return out; }
+        if (sky.how === 'raise' && me.armed) { aim(2); return out; }
+      }
+    } else sky = null;
+
+    if (!me.armed) return scramble(duel, me, foe, out, fwd, away, luck);
+
+    // The last resort: hurt or spent, with room to try it.
+    const desperate = taste.throws ?? (me.wound || me.winded ? 0.02 : 0);
+    if (me.state === 'throw') {
+      lob ??= goodRelease(me, foe, luck);
+      if (gap > 66 || foe.state === 'throw') { out.throw = me.t < lob; return out; }
+      return out;                                   // they are on us: give it up
+    }
+    lob = null;
+    if (me.state === 'guard' && gap > TUNE.throwGap + 8 && luck() < desperate) { out.throw = true; return out; }
+
+    if (foe.state !== was) { was = foe.state; react = between(taste.react); }
+    const noticed = foe.t >= react || (ready && foe.state === 'stumble')
+      || (foe.state === 'recoil' && foe.t >= react - 8); // you feel a block land, so you answer sooner
+    if (ready && foe.state === 'guard') ready = false;
+    if (plan === null && noticed && (foe.state === 'windup' || foe.state === 'leap') && gap < (foe.state === 'leap' ? 120 : 78)) {
+      const r = luck();
+      plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : 'miss';
+    }
+    if (!['windup', 'leap', 'strike'].includes(foe.state)) plan = null;
+    if (plan === 'match') aim(foe.guard);
+    if (plan === 'dodge') { out.dodge = true; plan = 'miss'; }
+
+    // Openings: they are off balance for long enough to matter.
+    const open = ['stagger', 'stumble', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    if (!open) punish = false;
+    else if (noticed) punish = true;
+    if (punish && gap < 68 && !spentMe) {
+      // Pick a height they are not holding before the thrust, low if that is quicker.
+      const side = duel.wounds && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
+      if (!['stagger', 'stumble'].includes(foe.state) && me.guard === foe.guard) aim(side);
+      if (me.state === 'guard') out.attack = 1;
+      return out;
+    }
+    if (me.state !== 'guard' || plan) return out;
+
+    if (luck() < 0.02) {
+      near = between(taste.range);
+      seeking = luck() < taste.seek;
+      meets = luck() < taste.meet;
+    }
+    const spent = foe.winded || foe.bpm > (taste.pounce ?? 999);
+    // With a wall close behind, stop giving ground and fight for the middle.
+    const room = side === 0 ? me.x - ARENA.left : ARENA.right - me.x;
+    const want = room < 45 ? 56 : spentMe ? 90 : spent ? 58 : near;
+    const offered = gap < 80 && foe.advancing && foe.guard === me.guard && !spentMe;
+    if (offered) {
+      if (meets || room < 45) out[fwd] = true;
+      else {
+        out[away] = true;
+        if (luck() < 0.1) aim(me.guard === 1 ? (luck() < 0.5 ? 0 : 2) : 1); // break the match: no bind, and a target
+      }
+    }
+    else if (seeking && !spentMe) {
+      // Follow their height at a human pace, and never mid-thrust: that would be a parry by luck.
+      out[fwd] = true;
+      if (foe.state === 'guard' && luck() < 0.05) aim(foe.guard);
+      return out;
+    }
+    else if (gap > want + 2) out[fwd] = true;
+    else if (gap < want - 4) out[away] = true;
+    if (luck() < 0.03) aim(Math.floor(luck() * 3));
+
+    const urge = spent ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;
+    if (gap < 66 && (me.guard !== foe.guard || !foe.armed) && !spentMe && nerve < taste.calm && luck() < urge) out.attack = 1;
+    return out;
+  };
+}
+
+/** Where a flying spear's point will come down. */
+function landing(sp) {
+  let { x, y, vy } = sp;
+  while (y > 14 || vy > 0) { vy -= TUNE.throwGravity; x += sp.vx; y += vy; }
+  return x + sp.dir * 14;
+}
+
+/** When to let go to land it on them if they keep doing what they are doing, give or take a human's timing. */
+function goodRelease(me, foe, luck) {
+  const gap = Math.abs(foe.x - me.x);
+  const pace = foe.advancing || foe.state !== 'guard' ? TUNE.walkForward * (0.6 + luck() * 0.5) : TUNE.walkForward * luck() * 0.6;
+  // Lob it or throw it flat, whichever is in reach and comes to mind first.
+  const from = luck() < 0.5 ? TUNE.throwReady : 32;
+  let best = from;
+  let miss = 999;
+  for (let t = from; t < TUNE.throwSwing * 2; t++) {
+    const [forward, rise] = throwVelocity(aimAngle(t));
+    const range = landsAfter(forward, rise);
+    const air = (range - 26) / Math.max(0.5, forward);
+    const off = Math.abs(range - (gap - pace * (t + air))) + t * 0.1;
+    if (off < miss) { miss = off; best = t; }
+  }
+  return best + (luck() - 0.5) * 8;
+}
+
+/** No spear: fetch one if the way is clear, otherwise keep away and dodge. */
+function scramble(duel, me, foe, out, fwd, away, luck) {
+  const lying = duel.spears.find((sp) => ['flat', 'stuck'].includes(sp.state) && (foe.x - sp.at) * me.dir > 20);
+  if (['windup', 'leap'].includes(foe.state) && duel.gap < 80 && luck() < 0.06) out.dodge = true;
+  else if (lying) out[(lying.at - me.x) * me.dir > 0 ? fwd : away] = true;
+  else if (duel.gap < 120) out[away] = true;
+  return out;
+}

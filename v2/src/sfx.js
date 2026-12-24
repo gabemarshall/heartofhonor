@@ -1,0 +1,65 @@
+// Small synthesised sounds for moves the original game had no audio for.
+
+export class Sfx {
+  constructor(sound) {
+    this.sound = sound;
+    if (!sound.context) return;
+    this.bus = sound.context.createGain(); // one place to listen in, for recording
+    this.bus.connect(sound.context.destination);
+  }
+
+  get ctx() {
+    const c = this.sound.context;
+    return c && c.state === 'running' && !this.sound.mute ? c : null;
+  }
+
+  tone(type, from, to, dur, vol, delay = 0) {
+    const c = this.ctx;
+    if (!c) return;
+    const at = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + dur);
+    gain.gain.setValueAtTime(vol, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    osc.connect(gain).connect(this.bus);
+    osc.start(at);
+    osc.stop(at + dur);
+  }
+
+  noise(freq, dur, vol) {
+    const c = this.ctx;
+    if (!c) return;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = c.createBufferSource();
+    const filter = c.createBiquadFilter();
+    const gain = c.createGain();
+    src.buffer = buf;
+    filter.type = 'bandpass';
+    filter.frequency.value = freq;
+    gain.gain.value = vol;
+    src.connect(filter).connect(gain).connect(this.bus);
+    src.start();
+  }
+
+  thrust() { this.noise(1800, 0.12, 0.35); }
+  dodge() { this.noise(600, 0.16, 0.4); }
+  parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
+  lock() { this.noise(3200, 0.3, 0.4); this.tone('sawtooth', 420, 260, 0.25, 0.05); }
+  push(ahead) { this.noise(2600, 0.06, 0.25); this.tone('square', 240 + ahead * 160, 200 + ahead * 140, 0.05, 0.05); }
+  shove() { this.noise(300, 0.22, 0.7); }
+  wound() { this.noise(900, 0.14, 0.7); this.tone('sawtooth', 190, 70, 0.18, 0.12); }
+  hurl() { // off it goes, with a cartoon whistle up and down
+    this.noise(900, 0.2, 0.5);
+    this.tone('sine', 600, 1500, 0.8, 0.09, 0.05);
+    this.tone('sine', 1500, 420, 0.95, 0.12, 0.7);
+  }
+  stick() { this.noise(260, 0.12, 0.7); this.tone('triangle', 210, 160, 0.3, 0.12); }
+  lift() { this.noise(1500, 0.06, 0.2); this.tone('triangle', 390, 520, 0.12, 0.12); }
+  start() { this.tone('triangle', 330, 325, 0.3, 0.2); this.tone('triangle', 495, 490, 0.4, 0.2, 0.12); }
+  beat(vol) { this.tone('sine', 75, 40, 0.12, vol); this.tone('sine', 60, 35, 0.12, vol * 0.7, 0.14); }
+}

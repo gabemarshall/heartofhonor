@@ -1,0 +1,113 @@
+// A scripted showcase. Each act presses buttons in a real duel, so what you see
+// is the actual game; nothing is faked. Acts may also be a bot-versus-bot round.
+
+import { Duel } from './combat.js';
+import { makeBot } from './bots.js';
+
+const A = { attack: 1 };
+const UP = { up: true };
+const DOWN = { down: true };
+const IN = [{ right: true }, { left: true }];
+const OUT = [{ left: true }, { right: true }];
+
+/** Merges { tick: input } presses with inputs held between ticks. */
+const play = (presses, holds = []) => (t) => Object.assign({}, presses[t], ...holds.filter(([a, b]) => t >= a && t < b).map((h) => h[2]));
+const every = (n, from, to) => (t) => (t >= from && t < to && (t - from) % n === 0 ? A : {});
+const both = (...fns) => (t, duel) => Object.assign({}, ...fns.map((fn) => fn(t, duel)));
+const nothing = () => ({});
+
+export const ACTS = [
+  { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
+  {
+    title: 'One clean thrust ends it', note: 'Strike where they are not guarding', gap: 62, ticks: 230,
+    red: play({ 25: UP, 45: A }), blue: nothing, expect: ['hit'],
+  },
+  {
+    title: 'Block', note: 'Hold the same height', gap: 60, ticks: 120,
+    red: play({ 25: A }), blue: nothing, expect: ['block'],
+  },
+  {
+    title: 'Parry', note: 'Match their height at the last moment', gap: 60, ticks: 270,
+    red: play({ 25: UP, 35: A }), blue: play({ 43: UP, 78: A }), expect: ['parry', 'hit'],
+  },
+  {
+    title: 'Dodge', note: 'A quick step back, briefly untouchable', gap: 60, ticks: 130,
+    red: play({ 25: UP, 35: A }), blue: play({ 47: { dodge: true } }), expect: ['dodge'],
+  },
+  {
+    title: 'The bind', note: 'Spears lock: tap to push', gap: 96, ticks: 190,
+    red: both(play({}, [[10, 40, IN[0]]]), every(7, 40, 118)),
+    blue: both(play({}, [[10, 40, IN[1]]]), every(12, 42, 108)), expect: ['bind', 'shove'], never: 'hit',
+  },
+  {
+    title: 'Win it, then leap', note: 'Double-tap thrust. Their spear is down', gap: 96, ticks: 330,
+    red: both(play({}, [[10, 40, IN[0]]]), every(7, 40, 97), play({ 122: A, 127: A, 133: UP })),
+    blue: play({}, [[10, 40, IN[1]]]), expect: ['bind', 'shove', 'leap', 'hit'],
+  },
+  {
+    title: 'Answer the leap', note: 'The loser starts low. Rise to meet it', gap: 96, ticks: 330,
+    red: both(play({}, [[10, 40, IN[0]]]), every(7, 40, 97), play({ 122: A, 127: A })),
+    blue: play({ 141: UP, 172: A }, [[10, 40, IN[1]]]), expect: ['bind', 'shove', 'leap', 'parry', 'hit'],
+  },
+  {
+    title: 'Slip', note: 'Dodge at the very brink, and they fall past you', gap: 96, ticks: 330,
+    red: both(play({}, [[10, 40, IN[0]]]), every(9, 40, 110)),
+    blue: play({ 100: { dodge: true }, 118: A }, [[10, 40, IN[1]]]), expect: ['bind', 'slip', 'hit'],
+  },
+  {
+    title: 'Too early', note: 'Lose your nerve and you are caught', gap: 96, ticks: 330,
+    red: both(play({}, [[10, 40, IN[0]]]), every(9, 40, 70), play({ 90: A, 95: A })),
+    blue: play({ 68: { dodge: true } }, [[10, 40, IN[1]]]), expect: ['bind', 'shove', 'leap', 'hit'],
+  },
+  {
+    title: 'Go low', note: 'Fast. Once is a limp, twice and they are crippled', wounds: true, gap: 60, ticks: 330,
+    red: play({ 20: DOWN, 35: A, 128: A }, [[84, 118, IN[0]]]), blue: play({}, [[76, 100, OUT[1]], [165, 320, OUT[1]]]), expect: ['wound', 'winded', 'wound'], never: 'hit',
+  },
+  {
+    title: 'Go for the body', note: 'Bleeding keeps the heart racing', wounds: true, gap: 60, ticks: 230,
+    red: play({ 15: DOWN }, [[80, 130, OUT[0]], [150, 200, IN[0]]]), blue: play({ 35: A }), expect: ['wound'],
+  },
+  {
+    title: 'Mind your heart', note: 'Swing too much and you are winded', wounds: true, gap: 100, bpm: [118, 70], ticks: 420,
+    red: every(48, 15, 150), blue: play({ 178: UP, 215: A }, [[165, 212, IN[1]]]), expect: ['winded', 'hit'],
+  },
+  {
+    title: 'The last resort', note: 'Hold thrust and dodge to aim. Let go. Pray', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 520,
+    red: (t) => ({ throw: t >= 15 && t < 191 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
+  },
+  {
+    title: 'It rarely works', note: 'And now you have no spear', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 520,
+    red: both((t) => ({ throw: t >= 15 && t < 39 }), play({ 232: { dodge: true } }, [[150, 330, OUT[0]]])),
+    blue: both(play({}, [[40, 420, IN[1]]]), (t, duel) => (duel.gap < 64 && !duel.fighters[0].armed && t % 20 === 0 ? A : {})), expect: ['throw', 'stick', 'hit'],
+  },
+  {
+    title: 'Mind the angle', note: 'What goes up...', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 560,
+    red: (t) => ({ throw: t >= 10 && t < 210 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
+  },
+  { title: 'Put it all together', bots: 1086, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'hit'] },
+  { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
+];
+
+/** Runs one act: next() gives this tick's two inputs, or null when it is finished. */
+export class Act {
+  constructor(spec) {
+    this.spec = spec;
+    this.t = 0;
+    this.duel = new Duel({ wounds: spec.wounds });
+    const [a, b] = this.duel.fighters;
+    const gap = spec.gap ?? 60;
+    a.x = 160 - gap / 2;
+    b.x = 160 + gap / 2;
+    (spec.bpm ?? []).forEach((bpm, i) => { this.duel.fighters[i].bpm = bpm; });
+    (spec.hurt ?? []).forEach((wound, i) => { if (wound) Object.assign(this.duel.fighters[i], { wound, [wound === 'mid' ? 'body' : 'legs']: 1 }); });
+    this.duel.setPhase('fight');
+    this.bots = spec.bots ? [0, 1].map((side) => makeBot(side, spec.bots, spec.styles[side])) : null;
+  }
+
+  next() {
+    const t = this.t++;
+    if (t >= this.spec.ticks || (this.duel.phase === 'over' && this.duel.t > 150)) return null;
+    if (this.spec.card) return [{}, {}];
+    return this.bots ? this.bots.map((bot) => bot(this.duel)) : [this.spec.red(t, this.duel), this.spec.blue(t, this.duel)];
+  }
+}

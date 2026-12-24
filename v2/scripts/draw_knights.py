@@ -1,0 +1,552 @@
+"""Draws the combat animations by posing a pixel puppet made from the original knight.
+
+    python3 v2/scripts/draw_knights.py            writes red_moves.png, blue_moves.png, stains, moves.json
+    python3 v2/scripts/draw_knights.py --review F H  also writes an enlarged sheet to F at height H (0-2)
+
+Coordinates are those of the original 32x32 frames: body centre x=16, soles on row 31, facing right.
+Each frame also records where the spear sits, so the hands and the shaft always agree.
+"""
+import json, math, sys
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+OUT = Path(__file__).resolve().parents[1] / "public/assets"
+W, H, OX, OY = 64, 44, 16, 12          # frame size, and where the original 32x32 sits in it
+COLS = 12
+ANGLE = [11, 0, -11]                   # guard angle for low / mid / high; + points the tip down
+
+RED = dict(a="e84e48", b="ea6b67", c="262626", d="a5f788", e="f7c28c", f="434343", g="f1fcb4",
+           h="e63830", i="535353", j="311f08", k="6d5529", s="c41f1f", t="a01616")
+BLUE = {**RED, "a": "5f87fa", "b": "b3c6fc", "d": "b2c5fc", "g": "3b6dfa", "h": "ffffff"}
+
+# Rows of the original sprite, columns 14-17 (the tunic) and the head.
+HEAD = {8: "cccc", 9: "cded", 10: "ccec", 11: "ccec", 12: ".ff."}
+PLUME = {4: ".a..", 5: "aba.", 6: "b.a.", 7: "..a."}
+TORSO = {13: "gggg", 14: "gghg", 15: "ghhh", 16: "gghg", 17: "gghg", 18: "gghg", 19: "gghg", 20: "jjkj"}
+SKIRT = {21: "gghg", 22: "gghg", 23: ".ghg", 24: ".ghg", 25: ".ggg", 26: ".ggg", 27: ".ggg", 28: "..gg", 29: "..gg"}
+STAIN = {
+    "mid": [[(15, 16), (16, 16), (15, 17)],
+            [(14, 17), (16, 17), (15, 18), (16, 18), (15, 19)],
+            [(14, 16), (14, 18), (14, 19), (16, 19), (15, 21), (14, 21), (15, 22), (15, 23)]],
+    "low": [[(15, 23), (15, 24), (16, 24)],
+            [(15, 25), (16, 25), (16, 26), (15, 26)],
+            [(16, 27), (15, 27), (16, 28), (16, 29), (17, 26), (17, 27)]],
+}
+
+REST = dict(
+    hip=0, sink=0, up=0,           # hips forward, crouch, whole body off the ground
+    lean=0, chest=0,               # shoulders forward of the hips; 1 = breathed out
+    head=(0, 0), plume=0,          # plume > 0 streams backwards
+    skirt=0,                       # hem swing
+    back=(10, 31), front=(20, 31), # feet
+    kb=0, kf=0,                    # how far each knee bends forward
+    px=0, py=0, a=0,               # spear: slide along the shaft, lift, angle added to the guard
+    flat=1.0,                      # how much of the guard angle survives
+    rh=0, fh=9,                    # where each hand grips, along the shaft from its balance point
+    rfree=None, ffree=None,        # or a free hand, at a point relative to the shoulders
+)
+
+
+class Canvas(dict):
+    def put(self, x, y, c):
+        self[(int(round(x)), int(round(y)))] = c
+
+
+def line(p, q):
+    n = max(1, int(max(abs(q[0] - p[0]), abs(q[1] - p[1])) + 0.5))
+    return [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n + 1)]
+
+
+def elbow(s, h, l1, l2, down=1):
+    dx, dy = h[0] - s[0], h[1] - s[1]
+    d = math.hypot(dx, dy) or 0.01
+    if d < 5:                          # hand close in: tuck the elbow instead of flinging it out
+        l1 = l2 = d / 2 + 1.2
+    if d >= l1 + l2:
+        k = l1 / d
+        return s[0] + dx * k, s[1] + dy * k
+    d2 = max(d, abs(l1 - l2) + 0.01)
+    along = (l1 * l1 - l2 * l2 + d2 * d2) / (2 * d2)
+    off = math.sqrt(max(0, l1 * l1 - along * along))
+    ux, uy = dx / d, dy / d
+    nx, ny = -uy, ux
+    if ny * down < 0:
+        nx, ny = -nx, -ny
+    return s[0] + ux * along + nx * off, s[1] + uy * along + ny * off
+
+
+def leg(cv, hip, foot, bend, colour=None):
+    knee = ((hip[0] + foot[0]) / 2 + bend, (hip[1] + foot[1]) / 2)
+    seen = []
+    for p in line(hip, knee) + line(knee, foot)[1:]:
+        q = (round(p[0]), round(p[1]))
+        if q not in seen:
+            seen.append(q)
+    for i, q in enumerate(seen):
+        left = len(seen) - 1 - i
+        cv.put(*q, "j" if left < 3 else "k" if left == 3 else "c")
+
+
+def arm(cv, shoulder, hand, l1, l2):
+    e = elbow(shoulder, hand, l1, l2)
+    up, fore = line(shoulder, e), line(e, hand)
+    for x, y in up:
+        cv.put(x, y, "f"); cv.put(x, y + 1, "f")
+    for i, (x, y) in enumerate(fore):
+        cv.put(x, y, "i")
+        if 0 < i < len(fore) - 1:
+            cv.put(x, y + 1, "i")
+    cv.put(*hand, "f")
+
+
+def render(pose, height, stain=None):
+    """Returns (pixels, spear) for one frame. `stain` is (kind, stage)."""
+    p = {**REST, **pose}
+    cv = Canvas()
+    hip, sink, lean = p["hip"], p["sink"], p["lean"]
+    up = p["up"]
+    stained = {}
+    if stain:
+        for stage in STAIN[stain[0]][: stain[1] + 1]:
+            for n, xy in enumerate(stage):
+                stained[xy] = "t" if n % 3 == 2 else "s"
+
+    def lean_at(row):
+        return hip + round(lean * (20 - row) / 7)
+
+    def cloth(row, text, dx, y):
+        for i, ch in enumerate(text):
+            if ch != ".":
+                cv.put(14 + i + dx, y, stained.get((14 + i, row), ch))
+
+    # legs, then the skirt over them
+    hy = 22 + sink
+    leg(cv, (15 + hip, hy), (p["back"][0], p["back"][1]), p["kb"])
+    leg(cv, (16.6 + hip, hy), (p["front"][0], p["front"][1]), p["kf"])
+    rows = list(SKIRT)
+    for _ in range(min(sink, 6)):
+        rows.pop(len(rows) // 2)       # crouching folds the cloth in the middle
+    for n, row in enumerate(rows):
+        k = (n + 1) / len(rows)
+        cloth(row, SKIRT[row], round(hip * (1 - k * 0.5) + p["skirt"] * k), 21 + sink + n)
+
+    chest = p["chest"]
+    for row, text in reversed(TORSO.items()):
+        cloth(row, text, lean_at(row), row + sink + (chest if row < 17 else 0))
+
+    sx, sy = lean_at(13), 13 + sink + chest
+    hx, hyy = sx + p["head"][0], sink + chest + p["head"][1]
+    for row, text in HEAD.items():
+        for i, ch in enumerate(text):
+            if ch != ".":
+                cv.put(14 + i + (sx if row == 12 else hx), row + hyy, ch)
+    for row, text in PLUME.items():
+        for i, ch in enumerate(text):
+            if ch != ".":
+                cv.put(14 + i + hx - round(p["plume"] * (8 - row) / 4), row + hyy, ch)
+
+    # spear, then the arms that hold it
+    ang = ANGLE[height] * p["flat"] + p["a"]
+    lowest = math.degrees(math.asin(min(1, (30 - 15 - p["py"]) / (41 + p["px"]))))
+    ang = min(ang, lowest)             # keep the point out of the ground
+    ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    gx, gy = 16 + p["px"] * ca, 15 + p["py"] + p["px"] * sa
+    grip = lambda s: (gx + s * ca, gy + s * sa + (1 if abs(ang) < 50 else 0))
+
+    for x in (12, 13, 18, 19):
+        cv.put(x + sx, sy, "c")
+    for x in (13, 18):
+        cv.put(x + sx, sy + 1, "c")
+    rs, fs = (12 + sx, sy + 1), (19 + sx, sy + 1)
+    free = lambda s, v: (s[0] + v[0], s[1] + v[1])
+    arm(cv, fs, free(fs, p["ffree"]) if p["ffree"] else grip(p["fh"]), 4, 6)
+    arm(cv, rs, free(rs, p["rfree"]) if p["rfree"] else grip(p["rh"]), 4, 6)
+
+    if up:
+        cv = {(x, y - up): c for (x, y), c in cv.items()}
+        gy -= up
+    return cv, dict(x=round(gx - 16, 2), y=round(gy - 32, 2), a=round(ang, 2))
+
+
+# ---------------------------------------------------------------------------
+# The moves: (ticks, pose). Heights share poses unless a function is given.
+# ---------------------------------------------------------------------------
+
+def P(**kw):
+    return kw
+
+
+def idle(h):
+    return [(26, P(plume=0)), (10, P(chest=0, plume=1)), (26, P(chest=1, py=1, plume=1)), (10, P(chest=1, py=1))]
+
+
+def winded(h):
+    b = dict(lean=3, hip=-1, sink=2, head=(1, 1), kf=1, kb=1, front=(20, 31), back=(9, 31), a=4, py=3)
+    return [(10, {**b}), (8, {**b, "chest": 1, "py": 4}), (12, {**b, "chest": 1, "py": 4, "head": (1, 2), "plume": -1}),
+            (8, {**b, "head": (2, 1), "plume": -1})]
+
+
+HOLD = dict(rfree=(4, 5), fh=6)        # one hand on the wound, one on the spear
+
+
+def bleed(h):
+    b = dict(lean=2, hip=-1, sink=1, head=(1, 0), kf=1, a=2, py=2, **HOLD)
+    return [(18, {**b}), (10, {**b, "chest": 1, "py": 3}), (18, {**b, "chest": 1, "py": 3, "head": (1, 1)}), (10, {**b, "head": (1, 1)})]
+
+
+def lame(h):
+    b = dict(lean=1, hip=-2, sink=1, back=(11, 31), kb=-1, front=(19, 30), kf=2, py=1)
+    return [(22, {**b}), (10, {**b, "chest": 1, "py": 2}), (22, {**b, "chest": 1, "py": 2, "front": (19, 31)}), (10, {**b, "front": (19, 31)})]
+
+
+def bleed_walk(h):
+    out = []
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        s, c = math.sin(a), math.cos(a)
+        out.append((3, dict(lean=2, hip=0, sink=1 + (abs(c) > 0.8), head=(1, 0), plume=1, py=2, a=2, skirt=round(-s),
+                            back=(16 - round(5 * c), 31 - round(2.4 * max(0, -s))), front=(16 + round(5 * c), 31 - round(2.4 * max(0, s))),
+                            kb=1, kf=1, **HOLD)))
+    return out
+
+
+def limp(h):
+    # The good (rear) leg steps; the bad one is dragged after it as the body dips.
+    return [(3, dict(d, py=d["sink"], plume=1)) for d in [
+        P(lean=1, sink=0, back=(11, 31), front=(20, 31), kf=1),
+        P(lean=2, sink=1, back=(13, 29), front=(18, 31), kf=2, kb=1),
+        P(lean=3, sink=3, back=(17, 29), front=(16, 31), kf=3, kb=2),
+        P(lean=4, sink=4, back=(21, 31), front=(14, 31), kf=3, kb=2, head=(1, 1)),
+        P(lean=2, sink=2, back=(19, 31), front=(12, 31), kf=1, kb=1),
+        P(lean=1, sink=1, back=(17, 31), front=(12, 31), kf=1),
+        P(lean=0, sink=0, back=(14, 31), front=(14, 31), kf=1),
+        P(lean=0, sink=0, back=(12, 31), front=(17, 31), kf=1),
+    ]]
+
+
+def windup(h):
+    if h == 2:
+        # The killing thrust announces itself: coil right back, tip to the sky, then level off as it commits.
+        return [
+            (2, P(a=-10, px=-4, lean=-2, hip=-1, sink=1, py=1, rh=1, fh=9, back=(9, 31), kf=1, plume=-2)),
+            (4, P(a=-21, px=-8, lean=-4, hip=-2, sink=2, py=1, rh=0, fh=10, front=(20, 29), back=(8, 31), kf=3, kb=-1, head=(-1, 0), plume=-3, skirt=2)),
+            (4, P(a=-26, px=-10, lean=-5, hip=-3, sink=3, py=1, rh=0, fh=11, front=(19, 27), back=(8, 31), kf=4, kb=-1, head=(-1, 0), plume=-2, skirt=2)),
+            (4, P(a=-6, px=-9, lean=-2, hip=-2, sink=3, py=1, rh=1, fh=11, front=(20, 30), back=(8, 31), kf=3, kb=-1, plume=2)),
+        ]
+    low = [2, 0, 0][h]
+    return [
+        (2, P(px=-3, lean=-1, sink=1 + low, py=1 + low, rh=1, fh=9, kf=1, plume=-1)),
+        (4, P(px=-7, lean=-2, hip=-1, sink=2 + low, py=1 + low, rh=1, fh=10, front=(20, 30), back=(9, 31), kf=2, kb=-1, plume=-1)),
+        (4, P(px=-9, lean=-3, hip=-2, sink=2 + low, py=1 + low, rh=1, fh=11, front=(19, 29), back=(9, 31), kf=3, kb=-1)),
+        (4, P(px=-9, lean=-2, hip=-2, sink=3 + low, py=2 + low, rh=1, fh=11, front=(20, 30), back=(8, 31), kf=3, kb=-1, plume=1)),
+    ]
+
+
+def strike(h):
+    low, high = [2, 0, 0][h], [0, 0, 1][h]
+    full = P(px=14, lean=4, hip=3, sink=3 + low - high, py=1 + low, rh=-9, fh=-1, back=(6, 31), front=(25, 31), kf=2, plume=3, skirt=-2, head=(1, 0))
+    return [
+        (1, P(px=5, lean=2, hip=1, sink=2 + low, py=1 + low, rh=-3, fh=5, back=(7, 31), front=(23, 29), kf=2, plume=2, skirt=-1)),
+        (1, P(px=10, lean=3, hip=2, sink=3 + low - high, py=1 + low, rh=-6, fh=2, back=(6, 31), front=(25, 30), kf=2, plume=3, skirt=-2)),
+        (3, full),
+        (9, {**full, "plume": 2, "skirt": -1, "back": (7, 31)}),
+    ]
+
+
+def leap(h):
+    """The winner of a bind springs after them, spear drawn back, both feet off the ground."""
+    low = [2, 0, 0][h]
+    return [
+        (3, P(sink=5, py=4, lean=3, hip=0, px=-3, rh=1, back=(8, 31), front=(20, 31), kf=4, kb=1, plume=1, skirt=-1)),
+        (4, P(up=6, sink=1, lean=3, hip=1, px=-6, py=low, rh=3, back=(5, 28), front=(22, 28), kf=3, kb=1, plume=-3, skirt=-2, head=(1, 0))),
+        (6, P(up=9, sink=1, lean=4, hip=2, px=-7, py=low, rh=4, back=(4, 27), front=(24, 27), kf=4, kb=2, plume=-4, skirt=-3, head=(1, 0))),
+        (3, P(up=5, sink=1, lean=4, hip=2, px=-5, py=1 + low, rh=2, back=(5, 28), front=(25, 29), kf=3, kb=1, plume=-5, skirt=-3, head=(1, 0))),
+        (2, P(sink=3, lean=3, hip=2, px=0, py=1 + low, back=(6, 31), front=(25, 31), kf=3, plume=-2, skirt=-2, head=(1, 0))),
+    ]
+
+
+def recover(h):
+    low = [2, 0, 0][h]
+    return [
+        (4, P(px=12, lean=4, hip=3, sink=3 + low, py=1 + low, rh=-8, fh=0, back=(7, 31), front=(25, 31), kf=2, plume=1, a=2)),
+        (5, P(px=8, lean=3, hip=2, sink=3 + low, py=2 + low, rh=-5, fh=3, back=(8, 31), front=(24, 31), kf=2, a=7)),
+        (5, P(px=4, lean=2, hip=1, sink=2, py=2, rh=-2, fh=6, back=(9, 31), front=(22, 30), kf=2, a=7)),
+        (6, P(px=1, lean=1, sink=1, py=1, fh=8, back=(10, 31), front=(21, 31), kf=1, a=3)),
+    ]
+
+
+def recoil(h):
+    return [
+        (4, P(a=-26, lean=-3, hip=-1, sink=1, px=-3, back=(8, 31), front=(20, 28), kf=2, head=(-1, 0), plume=-3, fh=8)),
+        (7, P(a=-20, lean=-3, hip=-2, sink=2, px=-4, back=(7, 31), front=(19, 30), kf=2, kb=-1, plume=-1, fh=8)),
+        (7, P(a=-11, lean=-1, hip=-1, sink=2, px=-2, py=1, back=(8, 31), front=(19, 31), kf=1, kb=-1)),
+        (6, P(a=-4, sink=1, py=1, back=(9, 31), front=(20, 31), kf=1)),
+    ]
+
+
+def stagger(h):
+    b = dict(flat=0.3, rh=-1, fh=6)
+    return [
+        (3, P(a=-34, lean=-3, hip=0, px=0, back=(9, 31), front=(20, 29), kf=2, head=(-1, 0), plume=-3, **b)),
+        (7, P(a=-64, lean=-5, hip=-1, py=-1, back=(8, 31), front=(20, 26), kf=3, head=(-1, 1), plume=-3, skirt=2, **b)),
+        (8, P(a=-72, lean=-5, hip=-2, sink=1, back=(6, 31), front=(16, 30), kf=2, kb=-1, head=(-1, 1), plume=-1, skirt=1, **b)),
+        (8, P(a=-60, lean=-2, hip=-3, sink=3, py=2, back=(6, 31), front=(15, 31), kf=3, kb=-1, head=(0, 1), plume=1, **b)),
+        (8, P(a=-66, lean=-4, hip=-2, sink=2, py=1, back=(7, 31), front=(18, 30), kf=2, kb=-1, head=(-1, 0), plume=-1, **b)),
+        (6, P(a=-38, lean=-1, hip=-1, sink=2, py=1, back=(8, 31), front=(19, 31), kf=1, **b)),
+        (6, P(a=-14, sink=1, py=1, back=(9, 31), front=(20, 31), kf=1, flat=0.7, fh=8)),
+    ]
+
+
+def dodge(h):
+    return [
+        (2, P(sink=4, py=3, lean=1, back=(10, 31), front=(19, 31), kf=3, kb=2, a=-4)),
+        (3, P(up=3, lean=-2, hip=-1, py=0, a=-12, back=(12, 31), front=(23, 29), kf=1, plume=-4, skirt=3, px=-2)),
+        (5, P(up=5, sink=2, lean=-3, hip=-1, py=1, a=-14, back=(13, 29), front=(21, 28), kf=3, kb=2, plume=-4, skirt=3, px=-3)),
+        (3, P(up=1, sink=2, lean=-2, hip=-1, py=1, a=-8, back=(8, 31), front=(20, 30), kf=2, plume=-1, skirt=1, px=-2)),
+        (4, P(sink=5, py=4, lean=2, hip=-1, a=2, back=(7, 31), front=(20, 31), kf=4, kb=1, plume=2, skirt=-1)),
+        (4, P(sink=2, py=2, lean=1, back=(9, 31), front=(20, 31), kf=2, kb=0)),
+    ]
+
+
+def bind(h):
+    # 0-1 straining, 2 heave, 3-4 losing, 5 slipping free
+    b = dict(flat=0.4, rh=-1, fh=7)
+    return [
+        (4, P(a=-12, lean=3, hip=1, sink=2, py=1, px=1, back=(7, 31), front=(22, 31), kf=2, **b)),
+        (4, P(a=-14, lean=3, hip=1, sink=2, py=1, px=0, back=(7, 31), front=(22, 31), kf=2, head=(1, 0), plume=1, **b)),
+        (5, P(a=-16, lean=5, hip=2, sink=3, py=1, px=4, back=(6, 31), front=(23, 31), kf=3, head=(1, 1), plume=2, skirt=-1, flat=0.4, rh=-4, fh=4)),
+        (4, P(a=-13, lean=-2, hip=-1, sink=3, py=2, px=-2, back=(7, 31), front=(21, 31), kf=3, kb=-1, head=(-1, 0), plume=-1, **b)),
+        (4, P(a=-10, lean=-3, hip=-1, sink=3, py=2, px=-3, back=(7, 31), front=(21, 31), kf=3, kb=-1, plume=-1, **b)),
+        (8, P(a=6, lean=-2, hip=-1, sink=3, py=3, px=-4, back=(8, 31), front=(20, 31), kf=3, plume=-1, flat=0.6, fh=8)),
+    ]
+
+
+def shoved(h):
+    # Driven back with the spear beaten down to the grass.
+    return [
+        (4, P(a=20, flat=0.8, lean=-5, hip=-1, back=(9, 31), front=(21, 27), kf=2, head=(-1, 1), plume=-4, skirt=3, fh=7)),
+        (5, P(a=17, flat=0.8, lean=-4, hip=-3, sink=2, py=1, back=(5, 31), front=(18, 29), kf=2, kb=-2, head=(-1, 0), plume=-2, skirt=2, fh=7)),
+        (7, P(a=13, lean=1, hip=-3, sink=4, py=3, back=(5, 31), front=(18, 31), kf=3, kb=-2, head=(1, 1), plume=1, fh=8)),
+        (6, P(a=5, lean=1, hip=-1, sink=2, py=2, back=(8, 31), front=(19, 31), kf=2)),
+    ]
+
+
+def stumble(h):
+    return [
+        (3, P(a=14, lean=5, hip=1, sink=1, py=2, px=3, back=(8, 29), front=(22, 31), kf=2, head=(1, 1), plume=3, skirt=-2, rh=-3, fh=5)),
+        (4, P(a=24, lean=6, hip=2, sink=3, py=4, px=3, back=(9, 28), front=(24, 31), kf=3, head=(2, 2), plume=3, skirt=-3, rh=-3, fh=5)),
+        (5, P(a=10, lean=3, hip=1, sink=3, py=3, px=1, back=(11, 31), front=(22, 31), kf=3, plume=-1, head=(1, 0), fh=7)),
+    ]
+
+
+def slip(h):
+    """Duck under the locked spears and come up inside their guard."""
+    return [
+        (3, P(a=6, lean=5, hip=1, sink=7, py=6, px=1, back=(7, 31), front=(22, 31), kf=4, head=(2, 3), plume=-4, skirt=2, fh=4)),
+        (4, P(a=2, lean=6, hip=2, sink=8, py=7, px=2, back=(8, 30), front=(25, 31), kf=5, head=(3, 3), plume=-5, skirt=3, fh=4)),
+        (3, P(a=0, lean=4, hip=1, sink=5, py=4, px=1, back=(8, 31), front=(23, 31), kf=3, head=(2, 1), plume=-3, skirt=2, fh=5)),
+        (2, P(lean=2, sink=2, py=2, back=(9, 31), front=(21, 31), kf=2, head=(1, 0), plume=-1, fh=6)),
+    ]
+
+
+def throw(h):
+    """Spear cocked over the shoulder: one frame per ten degrees, from straight up to straight down."""
+    out = []
+    for up in range(90, -91, -10):
+        s, c = math.sin(math.radians(up)), math.cos(math.radians(up))
+        hand = 9 - 2 * c + (4 * s if s > 0 else 0)                 # overhead when level or pointing down
+        cy = min(hand, 29 + 41 * s) if s < 0 else hand             # pointing down, the shaft rides up through the hand
+        grip = (hand - cy) / -s if s < -0.1 else -1
+        out.append((1, P(flat=0, a=-up, py=round(cy - 15, 1), px=0, rh=round(grip, 1), lean=round(-1 - 3 * s) if s > 0 else round(-1 - 4 * s),
+                         hip=-1 if s > 0 else 0, sink=1 + (s < -0.5) * 2, ffree=(round(3 + 4 * c), round(1 - 6 * s)),
+                         back=(8, 31), front=(21, 31), kf=1 + (s < -0.5), kb=-1 if s > 0 else 0, head=(-1 if s > 0.5 else 1 if s < -0.5 else 0, 0), plume=1, skirt=1 if s > 0 else -1)))
+    return out
+
+
+# From here on the spear has gone, and the arms are free.
+def thrown(h):
+    return [
+        (4, P(lean=5, hip=2, sink=2, rfree=(12, -5), ffree=(1, 7), back=(6, 31), front=(24, 31), kf=3, head=(1, 0), plume=4, skirt=-3)),
+        (6, P(lean=6, hip=3, sink=3, rfree=(11, 1), ffree=(0, 7), back=(6, 30), front=(25, 31), kf=3, head=(1, 1), plume=2, skirt=-2)),
+        (9, P(lean=2, hip=0, sink=1, rfree=(3, 7), ffree=(4, 7), back=(9, 31), front=(21, 31), kf=1, head=(1, -1), plume=-1)),
+        (7, P(lean=0, rfree=(1, 8), ffree=(5, -4), back=(10, 31), front=(20, 31), head=(0, -1))),   # shading the eyes to watch it
+    ]
+
+
+def bare_idle(h):
+    b = dict(lean=1, sink=1, back=(9, 31), front=(20, 31), kf=1, kb=1)
+    return [(12, P(**b, rfree=(4, 5), ffree=(5, 3))), (12, P(**b, chest=1, rfree=(4, 4), ffree=(5, 2), plume=1))]
+
+
+def bare_run(h):
+    out = []
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        s, c = math.sin(a), math.cos(a)
+        out.append((3, dict(lean=3, hip=1, sink=1 + (abs(c) > 0.8), head=(1, 0), plume=3, skirt=-1 - round(s),
+                            back=(16 - round(7 * c), 31 - round(4 * max(0, -s))), front=(16 + round(7 * c), 31 - round(4 * max(0, s))),
+                            kb=2, kf=2, rfree=(round(1 + 5 * c), 6 - round(abs(c))), ffree=(round(-5 * c), 6 - round(abs(c))))))
+    return out
+
+
+def bare_dodge(h):
+    return [(t, {**p, "rfree": (1, 5), "ffree": (5, 0)}) for t, p in dodge(h)]
+
+
+def bare_win(h):
+    return [
+        (10, P(rfree=(1, 8), ffree=(1, 8), head=(0, -1))),
+        (8, P(sink=3, lean=1, kf=2, kb=2, rfree=(-2, 6), ffree=(4, 6))),
+        (8, P(up=4, rfree=(-3, -8), ffree=(4, -8), back=(11, 30), front=(20, 30), plume=-3)),
+        (8, P(sink=1, rfree=(-3, -7), ffree=(4, -7), plume=2)),
+        (99, P(rfree=(-3, -8), ffree=(4, -8))),
+    ]
+
+
+def pickup(h):
+    return [
+        (6, P(lean=6, hip=-1, sink=8, py=13, flat=0, a=0, rh=0, fh=8, back=(8, 31), front=(22, 31), kf=5, kb=-1, head=(2, 3), plume=2)),
+        (5, P(lean=4, hip=-1, sink=5, py=8, flat=0, a=4, back=(8, 31), front=(21, 31), kf=3, head=(1, 1))),
+        (5, P(lean=2, sink=2, py=3, back=(9, 31), front=(20, 31), kf=2)),
+    ]
+
+
+def hurt_mid(h):
+    return [
+        (3, P(a=-16, lean=-2, hip=-2, back=(9, 31), front=(20, 29), kf=1, head=(-1, 0), plume=-4, skirt=3, fh=7)),
+        (7, P(a=14, lean=4, hip=-4, sink=2, py=3, back=(7, 31), front=(18, 31), kf=1, head=(2, 2), plume=2, skirt=3, rfree=(5, 5), fh=5)),
+        (8, P(a=16, lean=4, hip=-3, sink=4, py=5, back=(7, 31), front=(18, 31), kf=3, head=(1, 2), plume=-1, rfree=(5, 5), fh=5)),
+        (6, P(a=7, lean=3, hip=-2, sink=2, py=3, back=(8, 31), front=(19, 31), kf=2, head=(1, 1), rfree=(4, 5), fh=6)),
+    ]
+
+
+def hurt_low(h):
+    return [
+        (3, P(a=10, lean=2, hip=0, sink=2, py=2, back=(10, 31), front=(16, 29), kf=3, head=(1, 1), plume=2, skirt=-2)),
+        (7, P(a=22, lean=5, hip=0, sink=6, py=6, back=(7, 31), front=(15, 31), kf=5, kb=2, head=(1, 1), plume=-2, fh=6)),
+        (8, P(a=18, lean=3, hip=-1, sink=6, py=6, back=(7, 31), front=(15, 31), kf=5, kb=2, head=(1, 0), fh=7)),
+        (6, P(a=8, lean=2, hip=-1, sink=3, py=3, back=(9, 31), front=(17, 31), kf=3, kb=1)),
+    ]
+
+
+def block(h):
+    return [
+        (3, P(a=-8, lean=-2, hip=-1, sink=1, px=-2, back=(8, 31), front=(20, 30), kf=2, plume=-2)),
+        (5, P(a=-5, lean=0, hip=-1, sink=3, py=2, px=-1, back=(8, 31), front=(20, 31), kf=3, kb=-1, plume=1)),
+        (5, P(a=-1, sink=1, py=1, back=(9, 31), front=(20, 31), kf=1)),
+    ]
+
+
+def parry(h):
+    return [
+        (3, P(a=10, lean=1, sink=2, py=2, front=(21, 30), kf=2, fh=7)),
+        (4, P(a=-26, lean=3, hip=1, sink=1, back=(8, 31), front=(23, 31), kf=2, plume=2, skirt=-2, fh=6)),
+        (6, P(a=-30, lean=3, hip=1, sink=1, back=(8, 31), front=(23, 31), kf=2, plume=0, fh=6)),
+        (5, P(a=-10, lean=1, sink=1, py=1, back=(9, 31), front=(21, 31), kf=1)),
+    ]
+
+
+def victory(h):
+    # Raise it to the sky, then plant it: the last frame is the original title pose.
+    still = dict(back=(14, 31), front=(17, 31), flat=0)
+    hang = (-1, 7)
+    return [
+        (6, dict(still, a=-40, rh=0, fh=6, back=(12, 31), front=(18, 31))),
+        (6, dict(still, a=-90, px=0, py=-6, fh=2, rfree=(0, 7), head=(0, -1), shift=5)),
+        (22, dict(still, a=-90, px=0, py=-11, fh=1, rfree=(0, 7), head=(0, -1), plume=1, shift=6)),
+        (6, dict(still, a=-90, px=0, py=-5, fh=0, rfree=hang, shift=7)),
+        (10, dict(still, a=-90, px=0, py=0, fh=-1, rfree=hang, shift=9)),
+    ]
+
+
+MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
+             recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
+             stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
+             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory)
+
+
+BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win")   # no spear in hand
+
+
+def draw(pose, height, stain=None):
+    pose = dict(pose)
+    shift = pose.pop("shift", None)
+    if shift is None:
+        return render(pose, height, stain)
+    # Upright spear held out in front: move the shaft, and send the hand to it.
+    p = {**REST, **pose}
+    y = 15 + p["py"]
+    pose["ffree"] = (16 + shift - 19, y - p["fh"] - 14 - p["sink"])
+    cv, sp = render(pose, height, stain)
+    sp["x"] = float(shift)
+    return cv, sp
+
+
+def paint(cv, pal, mirror=False):
+    im = Image.new("RGBA", (W, H))
+    for (x, y), c in cv.items():
+        X, Y = x + OX, y + OY
+        assert 0 <= X < W and 0 <= Y < H, f"pixel outside the frame: {x},{y}"
+        im.putpixel((X, Y), tuple(bytes.fromhex(pal[c])) + (255,))
+    return im.transpose(Image.FLIP_LEFT_RIGHT) if mirror else im
+
+
+def main():
+    frames, moves, spears = [], {}, []
+    for name, fn in MOVES.items():
+        moves[name] = dict(start=len(frames), ticks=[t for t, _ in fn(1)])
+        for h in range(3):
+            for _, pose in fn(h):
+                frames.append((pose, h))
+    rows = -(-len(frames) // COLS)
+    size = (W * COLS, H * rows)
+    sheets = {k: Image.new("RGBA", size) for k in ("red_moves", "blue_moves")}
+    stains = {f"stain_{k}_{s}": Image.new("RGBA", size) for k in STAIN for s in range(3)}
+    for i, (pose, h) in enumerate(frames):
+        at = (i % COLS * W, i // COLS * H)
+        cv, spear = draw(pose, h)
+        spears.append([spear["x"], spear["y"], spear["a"]])
+        sheets["red_moves"].paste(paint(cv, RED), at)
+        sheets["blue_moves"].paste(paint(cv, BLUE, True), at)
+        for key, sheet in stains.items():
+            _, kind, stage = key.split("_")
+            wet, _ = draw(pose, h, (kind, int(stage)))
+            sheet.paste(paint({q: c for q, c in wet.items() if c in "st"}, RED), at)
+    for name, im in {**sheets, **stains}.items():
+        im.save(OUT / f"{name}.png", optimize=True)
+    (OUT / "moves.json").write_text(json.dumps(dict(width=W, height=H, moves=moves, spears=spears), separators=(",", ":")))
+    print(len(frames), "frames", size)
+    if "--review" in sys.argv:
+        path, height = sys.argv[sys.argv.index("--review") + 1:][:2]
+        review(path, int(height))
+
+
+def review(path, height=1, blue=False):
+    spear = Image.open(OUT / "spear.png").convert("RGBA")
+    Z = 3
+    names = list(MOVES)
+    cw, ch = 84, 62
+    img = Image.new("RGB", (cw * 8 * Z * -(-len(names) // 10), ch * 10 * Z), "#44283f")
+    d = ImageDraw.Draw(img)
+    for n, name in enumerate(names):
+        ox, oy = (n // 10) * cw * 8 * Z, (n % 10) * ch * Z
+        for i, (t, pose) in enumerate(MOVES[name](height)):
+            cv, sp = draw(pose, height)
+            cell = Image.new("RGBA", (cw, ch))
+            cell.paste(paint(cv, RED), (0, ch - H - 2))
+            if name in BARE:
+                img.paste(Image.alpha_composite(Image.new("RGBA", cell.size, "#44283f"), cell).resize((cw * Z, ch * Z), 0).convert("RGB"), (ox + i * cw * Z, oy))
+                continue
+            piv = (OX + 16 + sp["x"], ch - 2 + sp["y"])
+            layer = Image.new("RGBA", (140, 140))
+            layer.paste(spear, (70 - 16, 69))
+            layer = layer.rotate(-sp["a"], center=(70.5, 70.5))
+            cell.alpha_composite(layer.crop((int(70 - piv[0]), int(70 - piv[1]), int(70 - piv[0]) + cw, int(70 - piv[1]) + ch)))
+            big = cell.resize((cw * Z, ch * Z), Image.NEAREST)
+            img.paste(big, (ox + i * cw * Z, oy), big)
+            d.line([(ox + i * cw * Z, oy + (ch - 2) * Z), (ox + (i + 1) * cw * Z, oy + (ch - 2) * Z)], fill="#7bbf7b")
+        d.text((ox + 4, oy + 2), name, fill="white")
+    img.save(path)
+
+
+main()

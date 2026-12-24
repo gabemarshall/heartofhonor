@@ -1,0 +1,167 @@
+// Draws one fighter from its combat state, using the frames made by
+// scripts/draw_knights.py. Each of those frames says where its spear sits.
+// A healthy knight's walk and death are the original 2013 frames.
+
+import { TUNE, aimAngle, dodgeSafe } from './combat.js';
+
+const DEG = Math.PI / 180;
+const GRIP = 17;                      // spear height above the ground when on guard
+const TILT = [11, 0, -11];            // spear angle for low / mid / high
+const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
+const sum = (ns) => ns.reduce((a, b) => a + b, 0);
+
+export class Knight {
+  constructor(scene, side, groundY) {
+    this.data = scene.cache.json.get('moves');
+    this.side = side;
+    this.dir = side === 0 ? 1 : -1;
+    this.groundY = groundY;
+    this.key = side === 0 ? 'red' : 'blue';
+
+    this.shadow = scene.add.rectangle(0, groundY, 18, 2, 0x000000, 0.35);
+    this.body = scene.add.sprite(0, groundY, `${this.key}_moves`, 0).setOrigin(0.5, 1);
+    this.stains = ['mid', 'low'].map((kind) => ({
+      kind, age: 0, sprite: scene.add.sprite(0, groundY, `stain_${kind}_0`, 0).setOrigin(0.5, 1).setFlipX(side === 1).setVisible(false),
+    }));
+    this.spear = scene.add.image(0, 0, 'spear').setFlipX(side === 1).setOrigin(side === 0 ? 16.5 / 57 : 40.5 / 57, 0.5);
+    this.glint = scene.add.image(0, 0, 'glint').setVisible(false).setDepth(5);
+    this.gleam = scene.add.image(0, 0, 'gleam_0').setVisible(false).setDepth(5);
+    this.reset();
+  }
+
+  reset() {
+    this.tilt = 0;
+    this.drop = 0;
+    this.clock = 0;
+    this.movedAt = -99;
+    this.lastWalked = undefined;
+    this.wonAt = null;    // when the victory pose began
+    this.flourish = null; // a block or parry being shown
+    this.stains.forEach((s) => { s.age = 0; }); // ticks since each wound
+  }
+
+  /** Strike the victory pose; `settled` skips straight to the end of it. */
+  celebrate(settled = false) {
+    if (this.wonAt === null) this.wonAt = settled ? -9999 : this.clock;
+  }
+
+  /** Play a block or parry over the guard stance. */
+  show(move) {
+    this.flourish = { move, at: this.clock };
+  }
+
+  /** Where the spear tip is, for sparks and glints. */
+  tip() {
+    const { x, y, rotation } = this.spear;
+    return { x: x + Math.cos(rotation) * 40 * this.dir, y: y + Math.sin(rotation) * 40 * this.dir };
+  }
+
+  /** Frame of `move` at time t; `len` stretches the move to fit a state's length. */
+  at(move, t, { len, loop } = {}) {
+    const { ticks } = this.data.moves[move];
+    const total = sum(ticks);
+    let left = len ? (t / len) * total : loop ? t % total : t;
+    let i = 0;
+    while (i < ticks.length - 1 && left >= ticks[i]) left -= ticks[i++];
+    return [move, i];
+  }
+
+  /** [move, frame], or null for the original walk cycle. */
+  pick(f, lead) {
+    const { state, t } = f;
+    const { clock } = this;
+    const walking = clock - this.movedAt < 5;
+    const beat = Math.floor(clock / 5) % 2;
+
+    if (this.wonAt !== null) return this.at(f.armed ? 'victory' : 'bare_win', clock - this.wonAt);
+    switch (state) {
+      case 'throw': {
+        return ['throw', Math.round((90 - aimAngle(t)) / 10)];
+      }
+      case 'calloff': return ['idle', 0];
+      case 'dodge': return this.at(f.armed ? 'dodge' : 'bare_dodge', t, { len: f.len });
+      case 'guard': {
+        const cycle = (step) => ((Math.floor(f.walked / step) % 8) + 8) % 8;
+        if (!f.armed) return walking ? ['bare_run', cycle(3)] : this.at('bare_idle', clock, { loop: true });
+        if (walking) {
+          if (f.legs) return ['limp', cycle(2)];
+          return f.body ? ['bleed_walk', cycle(2.5)] : null;
+        }
+        if (this.flourish && clock - this.flourish.at < sum(this.data.moves[this.flourish.move].ticks)) {
+          return this.at(this.flourish.move, clock - this.flourish.at);
+        }
+        const stance = f.winded ? 'winded' : f.body ? 'bleed' : f.legs ? 'lame' : 'idle';
+        return this.at(stance, clock, { loop: true });
+      }
+      case 'strike': return this.at('strike', t);
+      case 'hurt': return this.at(`hurt_${f.wound}`, t, { len: f.len });
+      case 'bind':
+        if (f.tapAge < 5) return ['bind', 2];
+        return ['bind', (lead < -0.3 ? 3 : 0) + beat];
+      default: return this.at(state, t, { len: f.len });
+    }
+  }
+
+  /** `lead` is how far ahead this knight is in a bind, from -1 to 1. */
+  draw(f, ticks, lead = 0) {
+    this.clock += ticks;
+    if (this.lastWalked !== undefined && Math.abs(f.walked - this.lastWalked) > 0.01 && f.state === 'guard') this.movedAt = this.clock;
+    this.lastWalked = f.walked;
+    if (f.state !== 'guard') { this.movedAt = -99; this.flourish = null; }
+
+    const x = Math.round(f.x);
+    const ghostly = f.state === 'dodge' && f.t <= dodgeSafe(f);
+    this.shadow.setPosition(x, this.groundY);
+    this.body.setPosition(x, this.groundY).setAlpha(ghostly ? 0.55 : 1)
+      .setTint(f.state === 'hurt' && f.t < 8 ? 0xff8080 : 0xffffff);
+
+    this.stains.forEach((s) => { if (s.kind === 'mid' ? f.body : f.legs) s.age += ticks; });
+    this.spear.setVisible(f.armed);
+    if (f.state === 'dead') this.drawDead(x, ticks);
+    else this.drawAlive(f, x, ticks, lead);
+
+    // A gleam on the point says a thrust has begun: brightest at once, then gone.
+    const tip = this.tip();
+    const begun = f.state === 'windup' && f.t < GLEAM;
+    this.gleam.setVisible(begun).setPosition(tip.x, tip.y);
+    if (begun) this.gleam.setTexture(`gleam_${f.t < 4 ? 0 : 1}`);
+
+    // The smaller glint marks the moment a wind-up commits to its height.
+    const lock = f.state === 'windup' || f.state === 'leap' ? f.t - (f.len - TUNE.windupLock) : -1;
+    this.glint.setVisible(!begun && lock >= 0 && lock < 5).setPosition(tip.x, tip.y);
+  }
+
+  drawAlive(f, x, ticks, lead) {
+    const picked = this.pick(f, lead);
+    let spear = [0, -GRIP, TILT[f.guard]];
+    if (picked) {
+      const [move, i] = picked;
+      const { start, ticks: lengths } = this.data.moves[move];
+      const frame = start + f.guard * lengths.length + i;
+      spear = this.data.spears[frame];
+      this.body.setTexture(`${this.key}_moves`, frame);
+      for (const s of this.stains) {
+        const stage = s.age < 40 ? 0 : s.age < 180 ? 1 : 2;
+        s.sprite.setTexture(`stain_${s.kind}_${stage}`, frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
+      }
+    } else {
+      const step = ((Math.floor(f.walked / 1.3) % 20) + 20) % 20;
+      this.body.setTexture(this.key, f.guard * 20 + step);
+    }
+    this.stains.forEach((s) => s.sprite.setVisible(s.age > 0 && !!picked));
+
+    // Glide between guard heights; every other pose is snapped to.
+    const glide = f.state === 'guard' && this.wonAt === null;
+    this.tilt += (spear[2] - this.tilt) * (glide ? 1 - Math.pow(0.6, ticks) : 1);
+    this.spear.setPosition(x + spear[0] * this.dir, this.groundY + spear[1]).setRotation(this.tilt * DEG * this.dir);
+  }
+
+  drawDead(x, ticks) {
+    this.body.setTexture(this.key, 120 + Math.min(19, Math.floor(this.drop / 5)));
+    this.stains.forEach((s) => s.sprite.setVisible(false));
+    this.drop += ticks;
+    const fall = Math.min(1, this.drop / 30);
+    this.spear.setPosition(x - this.dir * 6 * fall, this.groundY - GRIP + (GRIP - 2) * fall * fall)
+      .setRotation(this.tilt * (1 - fall) * DEG * this.dir);
+  }
+}

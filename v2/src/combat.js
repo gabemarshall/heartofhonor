@@ -1,0 +1,713 @@
+// The rules of the duel. No Phaser in here: step() advances the fight by exactly
+// one 60Hz tick, and reports what happened in `events` for the scene to draw.
+//
+// Speeds are multiples of 1/8 so both sides get exactly the same arithmetic.
+
+export const ARENA = { left: 14, right: 306, startGap: 110 };
+export const HEIGHTS = ['low', 'mid', 'high'];
+
+// ---- Tuning (ticks are 1/60s, distances are pixels) ----
+export const TUNE = {
+  walkForward: 0.875,
+  walkBack: 0.75,
+  minGap: 46,          // a levelled spear keeps the other knight this far away
+  spearReach: 41,      // body centre to spear tip while on guard
+  strikeReach: 18,     // extra reach at full extension, plus the target's body
+  lunge: 2,            // forward step per tick...
+  lungeTicks: 4,       // ...for this many ticks of the strike
+
+  windup: 14,
+  windupLock: 7,       // height is locked for the last N ticks of the wind-up
+  strike: 7,
+  recover: 20,
+  recoil: 24,          // attacker, after being blocked
+  clash: 16,           // both, after spears meet
+  stagger: 46,         // attacker, after being parried
+
+  parryWindow: 14,     // move INTO the matching height this recently = parry
+  parryRest: 18,       // hold still this long to earn another parry window
+
+  dodge: 20,
+  dodgeSafe: 11,
+  dodgeCooldown: 40,
+
+  // The bind: both walk in at the same height and the spears lock.
+  bindGap: 64,         // knights this close (and both advancing) lock spears
+  bindTicks: 120,      // longest a bind can last
+  bindLead: 9,         // this many taps ahead wins it outright
+  bindTap: 2,          // heart rate per tap
+  bindRest: 75,        // no new bind for this long afterwards
+  slipZone: 7,         // a slip only works this many taps behind (too early = caught)...
+  slipCatch: 14,       // ...and only if they tapped this recently (waiting beats a slip)
+  slip: 12,            // ducking forward under their spear
+  slipCost: 15,        // heart rate to slip
+  slipPunish: 30,      // heart rate jump for the pusher who fell for it
+  stumble: 50,         // ...who is then wide open for this long
+  shoved: 30,          // loser of the push
+  caught: 42,          // pressed dodge too early: helpless long enough for a quick leap to land
+  bindLoss: 30,        // heart rate jump for the loser
+  bindNoDodge: 60,     // loser cannot dodge for this long
+  leapWindow: 60,      // the winner has this long to double-tap a leaping lunge
+  leapTap: 12,         // the second tap must come this soon after the first
+  leap: 16,            // time in the air; height locks for the last windupLock ticks
+  leapTicks: 14,       // moving forward for this much of it...
+  leapSpeed: 2.5,      // ...this fast
+  leapCost: 20,        // on top of the thrust
+  bindMute: 14,        // ignore leftover tapping so it can't become a thrust
+
+  // Wounds mode: high kills. Mid bleeds, and finishes anyone already wounded.
+  // Low goes for the legs: once is a limp, twice cripples, and only the third kills.
+  woundWindup: [15, 18, 24],   // low is quick; high kills, so it is slow and easy to read
+  hurt: 24,            // reeling (and untouchable) after a wound
+  shock: 15,           // heart rate jump when wounded
+  bleedRest: 105,      // mid wound: heart rate never settles below this
+  legsToCripple: 2,    // leg wounds that leave you winded for the rest of the round...
+  legsToKill: 3,       // ...and that finish you
+  limp: 0.625,         // low wound: walking speed
+  limpDodge: 0.5,      // low wound: dodge distance...
+  limpDodgeSafe: 7,    // ...and how long it is safe
+
+  // Throwing the spear, a last resort: hold thrust and dodge to aim, let go to lob it.
+  throwGap: 140,       // needs more room than a round starts with
+  throwJoin: 8,        // the two buttons may land this many ticks apart
+  throwReady: 12,      // letting go before this calls it off
+  throwSwing: 100,     // the spear swings from straight up to straight down in this long, then back
+  throwSpeed: 7.25,     // straight up...
+  throwFlat: 4,        // ...and level or below, so nothing flies like a bullet
+  
+  throwGravity: 0.16,
+  throwCost: 30,
+  thrown: 26,          // off balance after letting go
+  calledOff: 10,
+  bodyHeight: 28,      // it hits if the point comes down inside this box...
+  bodyWidth: 7,        // ...(half its width)
+  bareSpeed: 1.25,     // an unarmed knight runs
+  pickup: 16,
+  pickupReach: 14,
+
+  buffer: 8,           // early presses are remembered this long
+
+  bpmRest: 70,
+  bpmMax: 180,
+  winded: 165,         // at this heart rate you are winded...
+  recovered: 125,      // ...until it falls to this
+  costThrust: 20,
+  costDodge: 14,
+  costParried: 15,
+  costBlock: 6,
+  calmStill: 0.25,
+  calmBusy: 0.0625,
+  windedWindup: 6,
+  windedRecover: 8,
+
+  winsNeeded: 5,
+  winsNeededWounds: 3,
+  readyTicks: 75,
+  overTicks: 190,
+};
+
+export const NO_INPUT = Object.freeze({});
+
+function makeFighter(side) {
+  return { side, dir: side === 0 ? 1 : -1, wins: 0, ...freshState(side) };
+}
+
+/** Degrees above level that a throw would leave at, `t` ticks into aiming.
+ *  Slow near the ends, quickest through level, so a flat throw is the hardest to time. */
+export const aimAngle = (t) => 90 * Math.cos(Math.PI * t / TUNE.throwSwing);
+
+/** How fast a throw leaves at `deg` above level: [forwards, upwards]. */
+export function throwVelocity(deg) {
+  const up = deg * Math.PI / 180;
+  const speed = TUNE.throwFlat + (TUNE.throwSpeed - TUNE.throwFlat) * Math.max(0, Math.sin(up));
+  return [speed * Math.cos(up), speed * Math.sin(up)];
+}
+
+/** How far ahead of the thrower the point comes down. */
+export function landsAfter(vx, vy) {
+  let x = 6;
+  let y = 28;
+  for (;;) {
+    vy -= TUNE.throwGravity;
+    x += vx;
+    y += vy;
+    const slope = Math.atan2(-vy, vx);
+    if (vy < 0 && y - Math.sin(slope) * 28 <= 0) return x + Math.cos(slope) * 28;
+  }
+}
+
+export const crippled = (f) => f.legs >= TUNE.legsToCripple;
+
+/** The heart never settles below this. A cripple's stays too fast to ever catch their breath. */
+function restingRate(f) {
+  if (crippled(f)) return TUNE.winded;
+  return f.body ? TUNE.bleedRest : TUNE.bpmRest;
+}
+
+/** Ticks of a dodge during which nothing can hit. */
+export const dodgeSafe = (f) => (f.legs ? TUNE.limpDodgeSafe : TUNE.dodgeSafe);
+
+function freshState(side) {
+  const mid = (ARENA.left + ARENA.right) / 2;
+  return {
+    x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
+    guard: 1,
+    state: 'guard',     // guard windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup dead
+    t: 0,               // ticks spent in this state
+    len: 0,             // how long this state lasts
+    spent: false,       // this strike has already connected
+    sinceMove: 999,     // ticks since the guard last changed
+    parryAge: 999,      // ticks since the current parry window opened
+    dodgeCd: 0,
+    bufAttack: 0,
+    bufDodge: 0,
+    bpm: TUNE.bpmRest,
+    winded: false,
+    body: 0,            // body wounds, in wounds mode
+    legs: 0,            // leg wounds
+    wound: null,        // the latest: 'mid' or 'low'
+    advancing: false,   // walking forward this tick
+    taps: 0,            // pushes not yet applied in a bind
+    tapAge: 999,        // ticks since the last push in a bind
+    wantSlip: false,
+    leap: 0,            // ticks left in which a double tap becomes a leap
+    mute: 0,            // ticks left of ignoring thrust presses
+    walked: 0,          // drives the walk cycle
+    armed: true,        // false once the spear is thrown
+    paid: 0,            // heart rate already spent on the press a throw took over
+  };
+}
+
+export class Duel {
+  constructor({ wounds = false } = {}) {
+    this.wounds = wounds;
+    this.winsNeeded = wounds ? TUNE.winsNeededWounds : TUNE.winsNeeded;
+    this.fighters = [makeFighter(0), makeFighter(1)];
+    this.round = 1;
+    this.phase = 'ready';   // ready -> fight -> over -> (ready | match)
+    this.t = 0;
+    this.freeze = 0;        // hit-stop
+    this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
+    this.bindCd = 0;
+    this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
+    this.winner = null;     // 0, 1 or 'both' once a round is decided
+    this.events = [];
+  }
+
+  get gap() { return this.fighters[1].x - this.fighters[0].x; }
+
+  /** Inputs: left/right are held; `throw` is true while thrust and
+   *  dodge are both held; up/down/dodge are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
+  step(in0 = NO_INPUT, in1 = NO_INPUT) {
+    this.events = [];
+    const inputs = [in0, in1];
+    const fs = this.fighters;
+
+    // Remember presses even during hit-stop, so nothing feels dropped.
+    if (this.phase === 'fight') {
+      fs.forEach((f, i) => {
+        if (f.state === 'bind') { // every tap counts, even during hit-stop
+          f.taps += Number(inputs[i].attack ?? 0);
+          if (inputs[i].dodge) f.wantSlip = true;
+          return;
+        }
+        if (inputs[i].attack && f.mute === 0) f.bufAttack = TUNE.buffer;
+        if (inputs[i].dodge) f.bufDodge = TUNE.buffer;
+      });
+    }
+    if (this.freeze > 0) {
+      if (this.phase === 'fight') fs.forEach((f, i) => this.moveGuard(f, inputs[i]));
+      this.freeze--;
+      return this.events;
+    }
+
+    this.t++;
+    if (this.phase === 'ready' && this.t >= TUNE.readyTicks) {
+      this.setPhase('fight');
+      this.emit('fight');
+    } else if (this.phase === 'over' && this.t >= TUNE.overTicks) {
+      if (fs.some((f) => f.wins >= this.winsNeeded)) {
+        this.setPhase('match');
+        this.emit('match', { who: this.winner });
+      } else {
+        this.nextRound();
+      }
+      return this.events;
+    }
+
+    const live = this.phase === 'fight';
+    const moves = fs.map((f, i) => this.act(f, live ? inputs[i] : NO_INPUT));
+    this.moveBoth(moves);
+    if (this.bindCd > 0) this.bindCd--;
+    this.stepThrown();
+    if (live) {
+      if (this.bind) this.stepBind();
+      else if (this.shouldBind()) this.startBind();
+      else if (this.phase === 'fight') this.resolveSpears();
+    }
+    return this.events;
+  }
+
+  // ---- one fighter ----
+
+  act(f, input) {
+    f.t++;
+    f.sinceMove++;
+    f.parryAge++;
+    if (f.dodgeCd > 0) f.dodgeCd--;
+    if (f.mute > 0) f.mute--;
+    f.advancing = false;
+    this.moveGuard(f, input);
+
+    let move = 0;
+    if (input.throw && this.takeThrow(f)) {
+      // winding up from here on
+    } else if (f.state === 'throw') {
+      if (!input.throw && f.t < TUNE.throwReady) this.enter(f, 'calloff', TUNE.calledOff);
+      else if (!input.throw) this.letFly(f);
+    } else if (f.state === 'guard' && !f.armed && this.takeUp(f)) {
+      // bending to the spear
+    } else if (f.state === 'guard') {
+      if (f.bufDodge > 0 && f.dodgeCd === 0 && !f.winded) {
+        f.bufDodge = 0;
+        this.enter(f, 'dodge', TUNE.dodge);
+        f.dodgeCd = TUNE.dodge + TUNE.dodgeCooldown;
+        this.strain(f, TUNE.costDodge);
+        this.emit('dodge', { who: f.side });
+      } else if (f.bufAttack > 0 && f.armed) {
+        f.bufAttack = 0;
+        this.enter(f, 'windup', this.windupFor(f));
+        this.strain(f, TUNE.costThrust);
+        this.emit('windup', { who: f.side });
+      } else {
+        const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        if (want !== 0) {
+          const speed = want === f.dir ? TUNE.walkForward : TUNE.walkBack;
+          move = want * speed * (f.winded ? 0.5 : 1) * (f.legs ? TUNE.limp : 1) * (f.armed ? 1 : TUNE.bareSpeed);
+          f.advancing = want === f.dir;
+        }
+      }
+    } else if (f.state === 'windup' && f.leap > 0 && f.bufAttack > 0 && f.t <= TUNE.leapTap) {
+      f.bufAttack = 0;
+      f.leap = 0;
+      this.enter(f, 'leap', TUNE.leap);
+      this.strain(f, TUNE.leapCost);
+      this.emit('leap', { who: f.side });
+    } else if ((f.state === 'windup' || f.state === 'leap') && f.t > f.len) {
+      this.enter(f, 'strike', TUNE.strike);
+      f.spent = false;
+      this.emit('strike', { who: f.side });
+    } else if (f.state === 'strike' && f.t > f.len) {
+      this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0));
+    } else if (['recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup'].includes(f.state) && f.t > f.len) {
+      this.enter(f, 'guard', 0);
+    }
+
+    if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * TUNE.lunge;
+    if (f.state === 'leap' && f.t < TUNE.leapTicks) move = f.dir * TUNE.leapSpeed;
+    if (f.state === 'dodge') move = -f.dir * (f.t < 4 ? 3 : f.t < 10 ? 2 : 0.5) * (f.legs ? TUNE.limpDodge : 1);
+    if (f.state === 'recoil' && f.t < 6) move = -f.dir;
+    if (f.state === 'shoved' && f.t < 8) move = -f.dir * 2;
+    if (f.state === 'hurt' && f.t < 8) move = -f.dir * 1.5;
+    if (f.state === 'stumble' && f.t < 7) move = f.dir * 2;
+    if (f.state === 'slip' && f.t < 9) move = f.dir * 2;
+
+    if (f.bufAttack > 0 && f.state !== 'slip') f.bufAttack--; // a thrust asked for mid-slip always comes
+    if (f.bufDodge > 0) f.bufDodge--;
+    if (f.leap > 0) f.leap--;
+
+    const still = f.state === 'guard' && move === 0;
+    f.bpm = Math.max(restingRate(f), f.bpm - (still ? TUNE.calmStill : TUNE.calmBusy));
+    if (f.winded && f.bpm <= TUNE.recovered) {
+      f.winded = false;
+      this.emit('recovered', { who: f.side });
+    }
+    return move;
+  }
+
+  moveGuard(f, input) {
+    const want = (input.up ? 1 : 0) - (input.down ? 1 : 0);
+    if (want === 0 || !f.armed) return;
+    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind'
+      || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
+    const next = f.guard + want;
+    if (locked || next < 0 || next > 2) return;
+    // Only a change made from rest opens a parry window, so mashing up/down can't parry.
+    if (f.sinceMove >= TUNE.parryRest) f.parryAge = 0;
+    f.sinceMove = 0;
+    f.guard = next;
+    // A feint takes as long as the thrust it turns into.
+    if (this.wounds && f.state === 'windup') f.len = Math.max(this.windupFor(f), f.t + TUNE.windupLock);
+  }
+
+  // ---- throwing ----
+
+  /** Both buttons are down: start the wind-up, if this knight can. */
+  takeThrow(f) {
+    const pressing = (f.state === 'windup' || f.state === 'dodge') && f.t <= TUNE.throwJoin;
+    if (!f.armed || !(f.state === 'guard' || pressing)) return false;
+    if (this.gap < TUNE.throwGap) {
+      if (f.state === 'guard' && f.t > 0 && f.bufAttack + f.bufDodge > 0) this.emit('tooclose', { who: f.side });
+      return false;
+    }
+    f.paid = f.state === 'windup' ? TUNE.costThrust : f.state === 'dodge' ? TUNE.costDodge : 0;
+    if (f.state === 'dodge') f.dodgeCd = 0;
+    f.bufAttack = 0;
+    f.bufDodge = 0;
+    this.enter(f, 'throw', 0);
+    this.emit('throwing', { who: f.side });
+    return true;
+  }
+
+  letFly(f) {
+    const [forward, upward] = throwVelocity(aimAngle(f.t));
+    const exact = (n) => Math.round(n * 64) / 64; // so both sides fly identically
+    // Never out of the arena: an overshoot comes down at the far edge, where someone can still reach it.
+    const vy = exact(upward);
+    const room = (f.side === 0 ? ARENA.right - f.x : f.x - ARENA.left) + 12;
+    let vx = exact(forward);
+    while (vx > 0 && landsAfter(vx, vy) > room) vx -= 1 / 64;
+    f.armed = false;
+    this.enter(f, 'thrown', TUNE.thrown);
+    this.strain(f, TUNE.throwCost - f.paid);
+    this.spears.push({
+      side: f.side, dir: f.dir, state: 'air', x: f.x + f.dir * 6, y: 28, t: 0, passed: false,
+      vx: f.dir * vx, vy, a: -aimAngle(f.t),
+    });
+    this.emit('throw', { who: f.side });
+  }
+
+  takeUp(f) {
+    const i = this.spears.findIndex((s) => (s.state === 'flat' || s.state === 'stuck') && Math.abs(s.at - f.x) <= TUNE.pickupReach);
+    if (i < 0) return false;
+    this.spears.splice(i, 1);
+    f.armed = true;
+    f.guard = 0;
+    f.sinceMove = f.parryAge = 999;
+    f.bufAttack = 0;
+    this.enter(f, 'pickup', TUNE.pickup);
+    this.emit('pickup', { who: f.side });
+    return true;
+  }
+
+  stepThrown() {
+    for (const s of this.spears) {
+      s.t++;
+      if (s.state === 'air') this.fly(s);
+      else if (s.state === 'fall') {
+        // Knocked down: tumbles to where it was sent.
+        const k = Math.min(1, s.t / 26);
+        s.x = s.from + (s.at - s.from) * k;
+        s.y = s.top * (1 - k) + 60 * k * (1 - k);
+        s.a = -360 * k;
+        if (k === 1) Object.assign(s, { state: 'flat', y: 1, a: 0 });
+      } else if (s.state === 'lodged' && s.t > 22) {
+        s.y = Math.max(1, s.y - 1.5);
+        s.a *= 0.85;
+      }
+    }
+  }
+
+  fly(s) {
+    s.vy -= TUNE.throwGravity;
+    s.x += s.vx;
+    s.y += s.vy;
+    const slope = Math.atan2(-s.vy, Math.abs(s.vx));
+    s.a = slope * 180 / Math.PI;
+    // Kept in 1/64ths, like the speed.
+    const tip = s.x + s.dir * Math.round(Math.cos(slope) * 28 * 64) / 64;
+    const high = s.y - Math.sin(slope) * 28;
+    const inside = (f) => f.state !== 'dead' && high <= TUNE.bodyHeight && high > 0 && Math.abs(tip - f.x) <= TUNE.bodyWidth;
+    const def = this.fighters[1 - s.side];
+    if (!s.passed && inside(def)) {
+      this.meet(s, def, high);
+      if (s.state !== 'air') return;
+    }
+    // Straight up comes straight down.
+    const own = this.fighters[s.side];
+    if (s.vy < 0 && s.t > 30 && this.phase === 'fight' && inside(own)) {
+      Object.assign(s, { state: 'lodged', t: 0, at: own.x });
+      this.endRound([own], 2, 'own');
+      return;
+    }
+    if (high <= 0 && s.vy < 0) {
+      Object.assign(s, { state: 'stuck', at: tip });
+      this.emit('stick', { x: tip });
+    }
+  }
+
+  /** The point has reached the other knight. Steep throws need a raised spear; flat ones, a matching height. */
+  meet(s, def, high) {
+    s.passed = true;
+    const height = high > 20 ? 2 : high > 11 ? 1 : 0;
+    const guard = s.a > 45 ? 2 : height;
+    if (def.state === 'hurt' || (def.state === 'dodge' && def.t <= dodgeSafe(def))) {
+      this.emit('whoosh', { who: def.side });
+    } else if (def.armed && def.state === 'guard' && def.guard === guard) {
+      // Turned aside, to land between you. Met just in time, it goes behind the defender.
+      const clean = def.parryAge <= TUNE.parryWindow;
+      const to = clean ? def.x + s.dir * 40 : (this.fighters[s.side].x + def.x) / 2;
+      Object.assign(s, { state: 'fall', t: 0, from: s.x, top: s.y, at: Math.max(ARENA.left + 4, Math.min(ARENA.right - 4, to)) });
+      this.strain(def, TUNE.costBlock);
+      this.freeze = 5;
+      this.emit('deflect', { who: def.side, x: def.x, height: guard, clean });
+    } else {
+      Object.assign(s, { state: 'lodged', t: 0, at: def.x });
+      if (this.winner === def.side) def.wins--; // the thrower died while it was in the air
+      this.endRound([def], height, s.a > 45 ? 'sky' : 'thrown');
+    }
+  }
+
+  windupFor(f) {
+    return (this.wounds ? TUNE.woundWindup[f.guard] : TUNE.windup) + (f.winded ? TUNE.windedWindup : 0);
+  }
+
+  enter(f, state, len) {
+    f.state = state;
+    f.t = 0;
+    f.len = len;
+  }
+
+  strain(f, amount) {
+    f.bpm = Math.min(TUNE.bpmMax, f.bpm + amount);
+    if (!f.winded && f.bpm >= TUNE.winded) {
+      f.winded = true;
+      this.emit('winded', { who: f.side });
+    }
+  }
+
+  // ---- both fighters ----
+
+  moveBoth(moves) {
+    const [a, b] = this.fighters;
+    const from = [a.x, b.x];
+    a.x = Math.max(ARENA.left, a.x + moves[0]);
+    b.x = Math.min(ARENA.right, b.x + moves[1]);
+
+    // Spears hold the knights apart: whoever stepped in gives the ground back.
+    const over = TUNE.minGap - this.gap;
+    if (over > 0) {
+      const inA = Math.max(0, a.x - from[0]);
+      const inB = Math.max(0, from[1] - b.x);
+      let backA = Math.min(inA, over / 2);
+      const backB = Math.min(inB, over - backA);
+      backA = Math.min(inA, over - backB);
+      a.x -= backA;
+      b.x += backB;
+    }
+    a.walked += (a.x - from[0]) * a.dir;
+    b.walked += (b.x - from[1]) * b.dir;
+  }
+
+  // ---- the bind ----
+
+  shouldBind() {
+    const [a, b] = this.fighters;
+    return this.bindCd === 0 && a.armed && b.armed && a.advancing && b.advancing
+      && a.guard === b.guard && this.gap <= TUNE.bindGap;
+  }
+
+  startBind() {
+    this.bind = { t: 0, push: 0 };
+    for (const f of this.fighters) {
+      this.enter(f, 'bind', TUNE.bindTicks);
+      f.taps = 0;
+      f.tapAge = 999;
+      f.wantSlip = false;
+      f.bufAttack = 0;
+      f.bufDodge = 0;
+    }
+    this.freeze = 4;
+    this.emit('bind', { height: this.fighters[0].guard });
+  }
+
+  stepBind() {
+    const { bind, fighters: fs } = this;
+    const [a, b] = fs;
+    bind.t++;
+
+    fs.forEach((f) => {
+      f.tapAge++;
+      for (; f.taps > 0; f.taps--) {
+        f.tapAge = 0;
+        bind.push += f.dir * (f.winded ? 0.5 : 1);
+        this.strain(f, TUNE.bindTap);
+        this.emit('push', { who: f.side });
+      }
+    });
+
+    // Slip at the brink and they fall past you. Any earlier and you are caught.
+    const [tryA, tryB] = fs.map((f) => f.wantSlip && !f.winded);
+    for (const f of fs) {
+      if (f.wantSlip && f.winded) this.emit('noslip', { who: f.side });
+      f.wantSlip = false;
+    }
+    if (tryA || tryB) {
+      const free = fs.find((f, i) => [tryA, tryB][i] && this.canSlip(f));
+      if (free) this.slipFree(free, fs[1 - free.side]);
+      else if (tryA && tryB) this.endBind(null);
+      else this.endBind(tryA ? b : a, TUNE.caught);
+      return;
+    }
+    if (Math.abs(bind.push) >= TUNE.bindLead || bind.t >= TUNE.bindTicks) {
+      this.endBind(Math.abs(bind.push) < 1 ? null : bind.push > 0 ? a : b);
+      return;
+    }
+
+    // Ease out to spear's length, then slide towards whoever is losing.
+    if (this.gap < TUNE.bindGap) {
+      a.x = Math.max(ARENA.left, a.x - 1);
+      b.x = Math.min(ARENA.right, b.x + 1);
+    }
+    const slide = Math.max(-0.5, Math.min(0.5, bind.push * 0.125));
+    const room = slide > 0 ? ARENA.right - b.x : a.x - ARENA.left;
+    const by = Math.sign(slide) * Math.min(Math.abs(slide), room);
+    a.x += by;
+    b.x += by;
+  }
+
+  /** `winner` shoves the other back; null means they break apart evenly. */
+  endBind(winner, length = TUNE.shoved) {
+    this.closeBind();
+    for (const f of this.fighters) {
+      f.mute = TUNE.bindMute;
+      if (!winner) this.enter(f, 'recoil', TUNE.clash);
+      else if (f === winner) {
+        this.enter(f, 'guard', 0);
+        f.leap = TUNE.leapWindow;
+      } else {
+        this.enter(f, 'shoved', length);
+        // Spear beaten down. Counts as rest, so coming up in time is a parry.
+        f.guard = 0;
+        f.sinceMove = f.parryAge = 999;
+        this.strain(f, TUNE.bindLoss);
+        f.dodgeCd = Math.max(f.dodgeCd, TUNE.bindNoDodge);
+      }
+    }
+    this.freeze = 5;
+    this.emit(winner ? 'shove' : 'part', { who: winner?.side, caught: length === TUNE.caught });
+  }
+
+  /** `f` ducks under and in; `other` lurches past, open to a killing thrust. */
+  slipFree(f, other) {
+    this.closeBind();
+    this.strain(f, TUNE.slipCost);
+    this.enter(f, 'slip', TUNE.slip);
+    other.mute = TUNE.bindMute;
+    this.enter(other, 'stumble', TUNE.stumble);
+    this.strain(other, TUNE.slipPunish);
+    this.freeze = 7;
+    this.emit('slip', { who: f.side });
+  }
+
+  /** True while pressing dodge would slip `f` out of the bind. */
+  canSlip(f) {
+    const other = this.fighters[1 - f.side];
+    return !!this.bind && !f.winded && -this.bind.push * f.dir >= TUNE.slipZone && other.tapAge <= TUNE.slipCatch;
+  }
+
+  closeBind() {
+    this.bind = null;
+    this.bindCd = TUNE.bindRest;
+  }
+
+  resolveSpears() {
+    const [a, b] = this.fighters;
+    const striking = (f) => f.state === 'strike' && !f.spent;
+
+    if (striking(a) && striking(b) && a.guard === b.guard) {
+      for (const f of [a, b]) {
+        f.spent = true;
+        this.enter(f, 'recoil', TUNE.clash);
+      }
+      this.freeze = 5;
+      this.emit('clash', { x: (a.x + b.x) / 2, height: a.guard });
+      return;
+    }
+
+    // Decide both outcomes before applying either, so neither side has priority.
+    const results = [[a, b], [b, a]].map(([atk, def]) => (striking(atk) ? this.outcome(atk, def) : null));
+    const dead = [];
+    const wounded = [];
+    results.forEach((res, i) => {
+      if (!res) return;
+      const atk = this.fighters[i];
+      const def = this.fighters[1 - i];
+      const x = def.x + def.dir * 6;
+      atk.spent = true;
+      if (res === 'hit') {
+        (this.lethal(atk, def) ? dead : wounded).push(def);
+      } else if (res === 'parry') {
+        this.enter(atk, 'stagger', TUNE.stagger);
+        this.strain(atk, TUNE.costParried);
+        this.freeze = 9;
+        this.emit('parry', { who: def.side, x: x + def.dir * 14, height: def.guard });
+      } else {
+        this.enter(atk, 'recoil', TUNE.recoil);
+        this.strain(def, TUNE.costBlock);
+        this.freeze = 4;
+        this.emit('block', { who: def.side, x: x + def.dir * 14, height: def.guard });
+      }
+    });
+    for (const f of wounded) this.applyWound(f, this.fighters[1 - f.side].guard === 0 ? 'low' : 'mid');
+    if (dead.length) this.endRound(dead);
+  }
+
+  lethal(atk, def) {
+    if (!this.wounds || atk.guard === 2 || def.state === 'stagger' || def.state === 'stumble') return true;
+    return atk.guard === 0 ? def.legs + 1 >= TUNE.legsToKill : def.body + def.legs > 0;
+  }
+
+  applyWound(f, kind) {
+    f.wound = kind;
+    if (kind === 'low') f.legs++;
+    else f.body++;
+    this.enter(f, 'hurt', TUNE.hurt);
+    f.bufAttack = 0;
+    f.bufDodge = 0;
+    this.strain(f, crippled(f) ? TUNE.winded : TUNE.shock);
+    this.freeze = 8;
+    this.emit('wound', { who: f.side, kind, crippled: crippled(f), x: f.x, height: kind === 'low' ? 0 : 1 });
+  }
+
+  outcome(atk, def) {
+    if (this.gap > TUNE.spearReach + TUNE.strikeReach) return null;
+    if (def.state === 'hurt') return null;
+    if (def.state === 'dodge' && def.t <= dodgeSafe(def)) return null;
+    if (def.state === 'guard' && def.armed && def.guard === atk.guard) {
+      return def.parryAge <= TUNE.parryWindow ? 'parry' : 'block';
+    }
+    return 'hit';
+  }
+
+  endRound(dead, height, how = 'thrust') {
+    for (const f of dead) {
+      this.emit('hit', { who: f.side, x: f.x, height: height ?? this.fighters[1 - f.side].guard, how });
+      this.enter(f, 'dead', 0);
+    }
+    this.winner = this.fighters.every((f) => f.state === 'dead') ? 'both' : 1 - dead[0].side;
+    if (this.winner !== 'both') this.fighters[this.winner].wins++;
+    this.freeze = 12;
+    this.setPhase('over');
+    this.emit('over', { who: this.winner, how });
+  }
+
+  nextRound() {
+    this.round++;
+    this.winner = null;
+    this.bindCd = 0;
+    this.spears = [];
+    this.fighters.forEach((f) => Object.assign(f, freshState(f.side)));
+    this.setPhase('ready');
+    this.emit('ready');
+  }
+
+  setPhase(phase) {
+    this.phase = phase;
+    this.t = 0;
+  }
+
+  emit(type, data = {}) {
+    this.events.push({ type, ...data });
+  }
+}
