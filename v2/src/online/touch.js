@@ -1,5 +1,7 @@
-// On-screen buttons for phones. They press the game's own keys. Menus are tapped
-// directly, so the buttons step aside for those.
+// What a phone has in place of keys: a stick for the left thumb and buttons for the right. They press the game's own keys.
+// Menus are tapped directly, so all of it steps aside for those.
+import { STICK, Stick } from './stick.js';
+
 const CSS = `
 #touch{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   font:bold 13px ui-monospace,Menlo,monospace;color:#fff}
@@ -8,10 +10,11 @@ const CSS = `
 #touch.away{display:none}
 #touch>*{position:absolute;pointer-events:auto;box-sizing:border-box;display:grid;place-items:center;background:#2b1b4299;border:2px solid #e8c9a080;touch-action:none}
 #touch .down{background:#a01616cc;border-color:#ffe9a0}
-#touch .pad{left:max(12px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:136px;height:64px;grid-template-columns:1fr 1fr;font-size:22px}
-#touch .up,#touch .low{left:max(12px,env(safe-area-inset-left));width:64px;height:56px;font-size:20px}
-#touch .up{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 72px);margin-left:72px}
-#touch .low{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 72px)}
+#touch .zone{left:0;top:var(--hud,0px);bottom:0;width:48%;background:none;border:0}
+#touch .base,#touch .knob{pointer-events:none;border-radius:50%;left:0;top:0;transition:opacity .25s}
+#touch .base{width:${STICK.reach * 2 + 34}px;height:${STICK.reach * 2 + 34}px;margin:${-STICK.reach - 17}px;background:#2b1b4255;opacity:.45}
+#touch .knob{width:54px;height:54px;margin:-27px;background:#e8c9a0aa;border-color:#ffe9a0;opacity:.45}
+#touch .held{opacity:1}
 #touch .r{right:max(12px,env(safe-area-inset-right));border-radius:50%}
 #touch .thrust{width:84px;height:84px;bottom:max(16px,env(safe-area-inset-bottom))}
 #touch .dodge{width:68px;height:68px;bottom:max(16px,env(safe-area-inset-bottom));margin-right:92px}
@@ -44,23 +47,45 @@ export function addTouch(scene) {
     return n;
   };
 
-  // Left and right share one pad, so a thumb can slide between them.
-  const pad = add('pad', '<span>&#9664;</span><span>&#9654;</span>');
-  let held = null;
-  const hold = (code) => {
-    if (code === held) return;
-    if (held) press('keyup', held);
-    held = code;
-    if (held) press('keydown', held);
-    [...pad.children].forEach((s, i) => { s.style.color = held === ['KeyA', 'KeyD'][i] ? '#ffe9a0' : ''; });
+  // The stick waits, faintly, where a thumb is likely to land, and comes to wherever it does.
+  const zone = add('zone', ''), base = add('base', ''), knob = add('knob', '');
+  const stick = new Stick(), KEYS = { x: { '-1': 'KeyA', 1: 'KeyD' }, y: { '-1': 'KeyW', 1: 'KeyS' } };
+  let thumb = null, was = stick.idle;
+  const place = () => {
+    const rest = { x: 92, y: window.innerHeight - 88 };
+    const [c, k] = stick.on ? [{ x: stick.cx, y: stick.cy }, stick] : [rest, rest];
+    base.style.transform = `translate(${c.x}px,${c.y}px)`;
+    knob.style.transform = `translate(${k.x}px,${k.y}px)`;
+    for (const n of [base, knob]) n.classList.toggle('held', stick.on);
   };
-  const aim = (e) => { const b = pad.getBoundingClientRect(); hold(e.clientX < b.left + b.width / 2 ? 'KeyA' : 'KeyD'); };
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); aim(e); });
-  pad.addEventListener('pointermove', (e) => held && aim(e));
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, () => hold(null));
+  const steer = (now) => {
+    for (const way of ['x', 'y']) {
+      if (now[way] === was[way]) continue;
+      if (was[way]) press('keyup', KEYS[way][was[way]]);
+      if (now[way]) press('keydown', KEYS[way][now[way]]);
+      if (way === 'y' && now.y) navigator.vibrate?.(8); // a notch, where the phone can
+    }
+    if (now.flick) scene.controls.dash(0, now.flick);
+    was = now;
+    place();
+  };
+  const letGo = (e) => {
+    if (thumb === null || (e && e.pointerId !== thumb)) return;
+    thumb = null;
+    steer(stick.up(e?.timeStamp ?? 0));
+  };
+  zone.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (thumb !== null) return;
+    thumb = e.pointerId;
+    try { zone.setPointerCapture(thumb); } catch { /* already gone */ }
+    steer(stick.down(e.clientX, e.clientY, e.timeStamp));
+  });
+  zone.addEventListener('pointermove', (e) => e.pointerId === thumb && steer(stick.move(e.clientX, e.clientY, e.timeStamp)));
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, letGo);
+  window.addEventListener('resize', place);
+  place();
 
-  add('low', '&#9660;', ['KeyS']);
-  add('up', '&#9650;', ['KeyW']);
   const thrust = add('r thrust', 'THRUST', ['KeyC']);
   add('r dodge', 'DODGE', ['KeyV']);
   add('r cry', '!', ['KeyF']);
@@ -80,6 +105,7 @@ export function addTouch(scene) {
   scene.events.on('update', () => {
     root.classList.toggle('watch', scene.online?.seat === null);
     root.classList.toggle('away', !!scene.page);
+    if (scene.page || scene.talker.isOpen) letGo();
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;

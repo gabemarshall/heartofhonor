@@ -43,6 +43,6 @@ test('back leaves, where there is somewhere to go', () => {
 });
 
 test('there is a help page for each way of playing', () => {
-  assert.deepEqual(HELP.map((p) => p.device), ['keys', 'pad', 'touch']);
+  assert.deepEqual(HELP.map((p) => p.device).filter(Boolean), ['keys', 'pad', 'touch']);
   for (const p of HELP) assert.ok(p.lines.length <= 9, `${p.name} is too long for the screen`);
 });

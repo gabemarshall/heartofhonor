@@ -30,7 +30,20 @@ export const HELP = [
     ],
   },
   {
-    name: 'Fighting', device: 'touch',
+    name: 'Touch', device: 'touch',
+    lines: [
+      ['Move', 'drag your left thumb'],
+      ['Sprint', 'a quick flick'],
+      ['Spear height', 'push up or down'],
+      ['Throw', 'hold up, then THRUST'],
+      ['Hype the crowd', 'the small ! button'],
+      '',
+      'Put your thumb down anywhere on the left.',
+      'One push moves the spear one step.',
+    ],
+  },
+  {
+    name: 'Fighting',
     lines: [
       'High kills. Mid bleeds. Low cripples.',
       'First to three rounds.',

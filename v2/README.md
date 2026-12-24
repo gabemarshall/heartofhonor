@@ -103,7 +103,8 @@ minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc st
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
 **Online:** *Play Online* on the title screen. *Create room* opens a room for up to ten; send people the link. *Tournament* takes two to four
-people, and beginner bots fill the empty places. On phones there are buttons on the screen; tap a direction twice to sprint.
+people, and beginner bots fill the empty places. On phones the left thumb is a joystick, wherever
+it comes down: drag to walk, push up or down to move the spear a step, flick to sprint (`src/online/stick.js`). The right has buttons.
 
 - An open room is like the crowd round an arcade cabinet. The first two there fight, and everyone after them stands in the street and
   watches, in their own colours. People can arrive or leave at any time; whoever comes in the middle of a fight is brought up to date.

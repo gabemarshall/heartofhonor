@@ -64,6 +64,12 @@ export class Controls {
     [0, 1].forEach((i) => this.take(i));
   }
 
+  /** Sprint now, without the double tap: 1 is right, -1 left. */
+  dash(i, way) {
+    this.sprint[i] = way;
+    this.taps[i] = doubleTap(); // so that the push that made it is not half of another
+  }
+
   route(code, fn) {
     let known = code in SYSTEM;
     KEYS.forEach((map, i) => {
