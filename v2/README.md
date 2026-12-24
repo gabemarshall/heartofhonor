@@ -81,6 +81,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/scene.js`: screens, HUD, effects. `src/knight.js`: how each move is drawn.
 - `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind,
   each with their own temper.
+- `src/banter.js`: what wounded knights cry and what the crowd shouts. Add lines freely; keep them short.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
 - `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.
 - `src/light.js`: dusk, and the torches and windows that push it back. It only paints; it never touches the fight.
