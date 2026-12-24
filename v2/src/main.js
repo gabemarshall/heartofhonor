@@ -4,8 +4,11 @@ import { DuelScene } from './scene.js';
 const WIDTH = 320;
 const HEIGHT = 180;
 
-// Whole-number zoom keeps every art pixel the same size.
-const fitZoom = () => Math.max(1, Math.floor(Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT)));
+// A whole number of screen pixels per art pixel keeps them all the same size.
+const fitZoom = () => {
+  const density = Math.max(1, window.devicePixelRatio || 1);
+  return Math.max(1, Math.floor(Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT) * density) / density);
+};
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -22,4 +25,4 @@ const game = new Phaser.Game({
 
 window.addEventListener('resize', () => game.scale.setZoom(fitZoom()));
 
-if (import.meta.env.DEV) window.game = game; // handy in the console
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) window.game = game; // handy in the console

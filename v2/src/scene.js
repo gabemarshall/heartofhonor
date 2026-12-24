@@ -8,6 +8,8 @@ import { Ground } from './gore.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
+import { Lobby } from './online/lobby.js';
+import { addTouch } from './online/touch.js';
 
 const W = 320;
 const GROUND = 150;
@@ -95,7 +97,11 @@ export class DuelScene extends Phaser.Scene {
     this.recorder = null;
     this.acc = 0;
     this.slow = 0;
+    this.online = null;    // an online fight, which then runs the loop (src/online)
+    this.names = [0, 1].map((i) => this.text(W / 2 + (i ? 4 : -4), 23, '', { ox: i ? 0 : 1, color: COLORS[i] }));
     this.toTitle();
+    this.lobby = new Lobby(this);
+    addTouch(this);
   }
 
   /** Turns a little character drawing into a white texture. */
@@ -142,7 +148,7 @@ export class DuelScene extends Phaser.Scene {
     this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
     this.note = this.text(W / 2, 171, '');
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10);
-    this.demoText = this.text(W / 2, 171, '1  watch the demo     2  record it to a video');
+    this.demoText = this.text(W / 2, 171, '1  demo    2  record it    3  new moves    4  play online');
     this.prompt = this.text(W / 2, 153, 'Press Enter');
     this.modeText = this.text(W / 2, 162, '', { color: 0xffe9a0 });
     this.credits = [
@@ -162,6 +168,7 @@ export class DuelScene extends Phaser.Scene {
     this.mode = 'title';
     this.act = null;
     this.music?.stop();
+    this.names.forEach((t) => t.setText(''));
     this.duel = new Duel();
     this.ground.clear();
     this.knights.forEach((k) => { k.reset(); k.celebrate(true); });
@@ -184,7 +191,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
-    const level = FOES[this.foe];
+    const level = this.online ? null : FOES[this.foe];
     this.bot = level ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), this.manner, atLevel(this.manner, level)) : null;
   }
 
@@ -259,8 +266,9 @@ export class DuelScene extends Phaser.Scene {
   }
 
   showMode() {
-    this.demoText.setVisible(this.mode === 'title' || this.mode === 'match');
-    this.modeText.setVisible(this.mode === 'title' || this.mode === 'match')
+    const menu = !this.online && (this.mode === 'title' || this.mode === 'match');
+    this.demoText.setVisible(menu);
+    this.modeText.setVisible(menu)
       .setText(`A D  ${FOE_TEXT[this.foe]}        W S  ${this.wounds ? 'Wounds' : 'One hit'}`);
     this.blueKeys[0].setText(FOES[this.foe] ? 'OR' : 'BLUE').setTint(COLORS[FOES[this.foe] ? 0 : 1]);
     this.tagline.setText(this.wounds
@@ -278,7 +286,9 @@ export class DuelScene extends Phaser.Scene {
   // ---- loop ----
 
   update(_time, delta) {
+    if (this.online) { this.online.update(delta); return; }
     this.controls.pollPads();
+    if (this.lobby.isOpen) { [0, 1].forEach((i) => this.controls.take(i)); this.controls.takeSystem(); }
     const sys = this.controls.takeSystem();
     if (sys.has('mute')) this.sound.mute = !this.sound.mute;
 
@@ -302,6 +312,7 @@ export class DuelScene extends Phaser.Scene {
       const go = ins.some((n) => n.attack > 0) || sys.has('start');
       if (sys.has('demo') || sys.has('record')) this.startDemo(sys.has('record'));
       else if (sys.has('reel')) this.startDemo(false, REEL);
+      else if (sys.has('online')) this.lobby.menu();
       else if (go && ready) this.startMatch();
     }
 
@@ -327,6 +338,11 @@ export class DuelScene extends Phaser.Scene {
       }
     }
 
+    this.drawFight(ticks);
+  }
+
+  /** Everything that follows from the duel's state. `ticks`: how many just passed. */
+  drawFight(ticks) {
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
     this.drawBind(lead, ticks);

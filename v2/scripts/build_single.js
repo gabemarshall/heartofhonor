@@ -28,7 +28,7 @@ const scripts = `<script>globalThis.HEART_OF_HONOR_FILES = ${JSON.stringify(file
 
 const page = output.find((o) => o.fileName === 'index.html').source;
 const bare = page.replace(/<script[^>]*src=[^>]*><\/script>\s*/g, '');
-if (bare === page || /(src|href)="/.test(bare)) throw new Error('the page still points at outside files');
+if (bare === page || /(src|href)="(?!data:)/.test(bare)) throw new Error('the page still points at outside files');
 const html = bare.replace('</body>', () => `${scripts}</body>`);
 
 await mkdir(`${root}dist-single`, { recursive: true });

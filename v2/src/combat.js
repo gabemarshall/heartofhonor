@@ -2,6 +2,10 @@
 // one 60Hz tick, and reports what happened in `events` for the scene to draw.
 //
 // Speeds are multiples of 1/8 so both sides get exactly the same arithmetic.
+// Online, both players' machines run this and must agree to the last bit, so:
+// no Math.random, no clocks, and trig only from trig.js.
+
+import { atan2, cos, sin } from './trig.js';
 
 export const ARENA = { left: 14, right: 306, startGap: 110 };
 export const HEIGHTS = ['low', 'mid', 'high'];
@@ -126,13 +130,13 @@ function makeFighter(side) {
 
 /** Degrees above level that a throw would leave at, `t` ticks into aiming.
  *  Slow near the ends, quickest through level, so a flat throw is the hardest to time. */
-export const aimAngle = (t) => 90 * Math.cos(Math.PI * t / TUNE.throwSwing);
+export const aimAngle = (t) => 90 * cos(Math.PI * t / TUNE.throwSwing);
 
 /** How fast a throw leaves at `deg` above level: [forwards, upwards]. */
 export function throwVelocity(deg) {
   const up = deg * Math.PI / 180;
-  const speed = TUNE.throwFlat + (TUNE.throwSpeed - TUNE.throwFlat) * Math.max(0, Math.sin(up));
-  return [speed * Math.cos(up), speed * Math.sin(up)];
+  const speed = TUNE.throwFlat + (TUNE.throwSpeed - TUNE.throwFlat) * Math.max(0, sin(up));
+  return [speed * cos(up), speed * sin(up)];
 }
 
 /** How far ahead of the thrower the point comes down. */
@@ -143,8 +147,8 @@ export function landsAfter(vx, vy) {
     vy -= TUNE.throwGravity;
     x += vx;
     y += vy;
-    const slope = Math.atan2(-vy, vx);
-    if (vy < 0 && y - Math.sin(slope) * 28 <= 0) return x + Math.cos(slope) * 28;
+    const slope = atan2(-vy, vx);
+    if (vy < 0 && y - sin(slope) * 28 <= 0) return x + cos(slope) * 28;
   }
 }
 
@@ -442,11 +446,11 @@ export class Duel {
     s.vy -= TUNE.throwGravity;
     s.x += s.vx;
     s.y += s.vy;
-    const slope = Math.atan2(-s.vy, Math.abs(s.vx));
+    const slope = atan2(-s.vy, Math.abs(s.vx));
     s.a = slope * 180 / Math.PI;
     // Kept in 1/64ths, like the speed.
-    const tip = s.x + s.dir * Math.round(Math.cos(slope) * 28 * 64) / 64;
-    const high = s.y - Math.sin(slope) * 28;
+    const tip = s.x + s.dir * Math.round(cos(slope) * 28 * 64) / 64;
+    const high = s.y - sin(slope) * 28;
     const inside = (f) => f.state !== 'dead' && high <= TUNE.bodyHeight && high > 0 && Math.abs(tip - f.x) <= TUNE.bodyWidth;
     const def = this.fighters[1 - s.side];
     if (!s.passed && inside(def)) {
