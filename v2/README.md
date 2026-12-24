@@ -50,11 +50,12 @@ spear beaten down low, tires badly and cannot dodge for a second.
 - **Slip:** when you are nearly beaten, your end of the meter flashes. Press dodge then to duck under. They
   stumble past, their heart races, and a thrust kills. Press too early, or while they have paused, and you are caught.
 
-**The last resort:** from well back, hold thrust and dodge together (or a pad's right shoulder) and your spear swings
-from straight up to straight down and back. Let go to throw. High angles hang in the air for over a second and need a
-raised spear to stop; flatter ones are quicker, drop short, and are stopped by matching the height they come in at.
-A hit kills. A miss leaves you unarmed: you can run, dodge and pick up any spear you can reach, and nothing else.
-Letting go very early calls it off. Straight up is a bad idea.
+**Throwing the spear:** hold thrust and dodge together (or a pad's right shoulder), from anywhere, and your spear swings from
+straight up to straight down and back. Let go to throw. It is a heavy thing made for thrusting, so it reaches only about as far
+as a round starts, and less if you are wounded or winded. Nothing stops you trying from too far: it just drops short.
+High angles come down on top of them and need a raised spear to stop; flatter ones are stopped by matching the height they come in at.
+In Wounds it wounds like a thrust would. You cannot block while aiming, and a miss leaves you unarmed: you can run, dodge and pick up
+any spear you can reach, and nothing else. Letting go very early calls it off. Straight up is a bad idea.
 
 **Demo:** on the title screen, 1 plays a scripted showcase and 2 records it to a video file (about a
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.

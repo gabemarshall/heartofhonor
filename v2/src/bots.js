@@ -1,4 +1,4 @@
-import { ARENA, TUNE, aimAngle, crippled, landsAfter, throwVelocity } from './combat.js';
+import { ARENA, TUNE, aimAngle, arm, crippled, landsAfter, throwVelocity } from './combat.js';
 
 // Computer fighters. A bot only presses the buttons a player could, reacts no
 // faster than a person (REACT, in ticks), and has its own repeatable luck. Styles differ in taste, not in rules.
@@ -61,7 +61,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let was = 'guard';
   let leap = null;                     // plan for the lunge after a won bind
   let rise = null;                     // height to come up to after losing a bind
-  let lob = null;                      // aiming a desperate throw: when to let go
+  let wary = null;                     // what to do about someone aiming at us
+  let lob = null;                      // aiming a desperate throw: how they mean to go about it
   let sky = null;                      // what to do about a spear coming down
   let run = null;                      // plan for a charge: when to thrust, if at all
   let braced = null;                   // answer to their charge
@@ -114,9 +115,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     const above = duel.spears.find((sp) => sp.side !== side && sp.state === 'air');
     if (above) {
       const lands = landing(above);
-      if (!sky) { const r = luck(); sky = { at: 25 + luck() * 35, how: r < 0.5 ? 'step' : r < 0.7 ? 'raise' : 'stare' }; }
-      const flat = Math.abs(above.vx) > 3.8;
-      if (flat && above.t > 12 && me.state === 'guard' && me.armed && sky.how !== 'stare') { aim(above.y > 24 ? 2 : above.y > 14 ? 1 : 0); return out; }
+      if (!sky) { const r = luck(); sky = { at: between(taste.react) + luck() * 14, how: r < 0.5 ? 'step' : r < 0.7 ? 'raise' : 'stare' }; }
+      const flat = Math.abs(above.vx) > 3;
+      if (flat && above.t > sky.at && me.state === 'guard' && me.armed && sky.how !== 'stare') { aim(above.y > 24 ? 2 : above.y > 14 ? 1 : 0); return out; }
       if (above.t > sky.at && Math.abs(lands - me.x) < 16 && me.state === 'guard') {
         if (sky.how === 'step') { out[(lands - me.x) * me.dir > 0 ? away : fwd] = true; return out; }
         if (sky.how === 'raise' && me.armed) { aim(2); return out; }
@@ -125,15 +126,29 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
 
     if (!me.armed) return scramble(duel, me, foe, out, fwd, away, luck);
 
-    // The last resort: hurt or spent, with room to try it.
+    // Hurt or spent, and close enough that it might get there.
     const desperate = taste.throws ?? (me.wound || me.winded ? 0.02 : 0);
     if (me.state === 'throw') {
-      lob ??= goodRelease(me, foe, luck);
-      if (gap > 66 || foe.state === 'throw') { out.throw = me.t < lob; return out; }
-      return out;                                   // they are on us: give it up
+      // Skip the lob or wait for it, then let go when it looks right. Nobody holds it for ever.
+      lob ??= { from: luck() < 0.5 ? TUNE.throwReady : 32, late: between([-3, 5]), until: 58 + luck() * 20 };
+      out.throw = me.t < lob.from || (me.t < lob.until && !onTarget(me, foe, lob.late));
+      return out;
     }
     lob = null;
-    if (me.state === 'guard' && gap > TUNE.throwGap + 8 && luck() < desperate) { out.throw = true; return out; }
+    const within = 6 + landsAfter(...throwVelocity(45, arm(me)));
+    if (me.state === 'guard' && gap > 72 && gap < within && foe.state === 'guard' && luck() < desperate) { out.throw = true; return out; }
+
+    // They are aiming, and cannot block. Close by, run them through; further off, few people run at a
+    // raised spear: most get their own up and wait, or back out of range.
+    if (foe.state !== 'throw') wary = null;
+    else if (foe.t >= react && me.state === 'guard') {
+      if (!wary) { const r = luck(); wary = r < 0.25 ? 'rush' : r < 0.25 + taste.match ? 'raise' : r < 0.85 ? 'back' : 'stare'; }
+      if (gap < 70 && !spentMe) out.attack = 1;
+      else if (wary === 'rush' && !spentMe && me.bpm < 135) out.sprint = me.dir;
+      else if (wary === 'raise') { aim(2); if (gap > 78) out[fwd] = foe.t % 3 === 0; }
+      else if (wary === 'back') out[away] = true;
+      return out;
+    }
 
     if (foe.state !== was) { was = foe.state; react = between(taste.react); }
     const noticed = foe.t >= react || (ready && foe.state === 'stumble')
@@ -231,28 +246,21 @@ function landing(sp) {
   return x + sp.dir * 14;
 }
 
-/** When to let go to land it on them if they keep doing what they are doing, give or take a human's timing. */
-function goodRelease(me, foe, luck) {
+/** Would letting go now land it on them, if they keep doing what they are doing? */
+function onTarget(me, foe, late) {
   const gap = Math.abs(foe.x - me.x);
-  const pace = foe.advancing || foe.state !== 'guard' ? TUNE.walkForward * (0.6 + luck() * 0.5) : TUNE.walkForward * luck() * 0.6;
-  // Lob it or throw it flat, whichever is in reach and comes to mind first.
-  const from = luck() < 0.5 ? TUNE.throwReady : 32;
-  let best = from;
-  let miss = 999;
-  for (let t = from; t < TUNE.throwSwing * 2; t++) {
-    const [forward, rise] = throwVelocity(aimAngle(t));
-    const range = landsAfter(forward, rise);
-    const air = (range - 26) / Math.max(0.5, forward);
-    const off = Math.abs(range - (gap - pace * (t + air))) + t * 0.1;
-    if (off < miss) { miss = off; best = t; }
-  }
-  return best + (luck() - 0.5) * 8;
+  const pace = foe.state === 'charge' ? TUNE.chargeSpeed * 0.6 : foe.advancing ? TUNE.walkForward : foe.state === 'retreat' ? -TUNE.retreatSpeed * 0.6 : 0;
+  const [forward, rise] = throwVelocity(aimAngle(me.t + late), arm(me)); // a finger is always a little late
+  const range = 6 + landsAfter(forward, rise);
+  const air = (range - 34) / Math.max(0.5, forward);
+  return Math.abs(range - 12 - (gap - pace * air)) < 7;
 }
 
 /** No spear: fetch one if the way is clear, otherwise keep away and dodge. */
 function scramble(duel, me, foe, out, fwd, away, luck) {
   const lying = duel.spears.find((sp) => ['flat', 'stuck'].includes(sp.state) && (foe.x - sp.at) * me.dir > 20);
   if (['windup', 'leap'].includes(foe.state) && duel.gap < 80 && luck() < 0.06) out.dodge = true;
+  else if (!foe.armed && duel.gap < 34 && luck() < 0.05) out[away] = true; // both after the same spear: someone gives
   else if (lying) out[(lying.at - me.x) * me.dir > 0 ? fwd : away] = true;
   else if (duel.gap < 120) out[away] = true;
   return out;

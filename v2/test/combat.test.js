@@ -455,9 +455,10 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
 
 const HOLD = { throw: true };
 /** Red aims for `hold` ticks and lets go; `blue(t)` is Blue's input t ticks after that. */
-function lob(hold, { gap = 200, options, blue = () => ({}), guard = 1 } = {}) {
+function lob(hold, { gap = 100, options, hurt = {}, blue = () => ({}), guard = 1 } = {}) {
   const d = duel(gap, options);
   d.fighters[1].guard = guard;
+  Object.assign(d.fighters[0], hurt);
   const ev = [];
   for (let i = 0; i < hold + 240; i++) {
     if (d.phase !== 'fight') break;
@@ -465,34 +466,63 @@ function lob(hold, { gap = 200, options, blue = () => ({}), guard = 1 } = {}) {
   }
   return [d, ev];
 }
-/** How long to aim to hit someone standing `gap` away. */
-const aimFor = (gap, options) => {
-  for (let hold = TUNE.throwReady; hold < 40; hold++) if (has(lob(hold, { gap, options })[1], 'hit')) return hold;
+/** How long to aim to kill someone standing `gap` away, or undefined if no throw can. */
+const aimFor = (gap, options, hurt) => {
+  for (let hold = TUNE.throwReady; hold < 60; hold++) if (has(lob(hold, { gap, options, hurt })[1], 'hit')) return hold;
 };
 
-test('a lobbed spear can reach a standing target from anywhere, and kills in either mode', () => {
-  for (const options of [undefined, W]) for (const gap of [145, 170, 200, 250, 290]) assert.ok(aimFor(gap, options), `gap ${gap}`);
+test('a spear can be thrown from anywhere, but only reaches about as far as a round starts', () => {
+  for (const options of [undefined, W]) {
+    for (const gap of [TUNE.minGap, 60, 80, ARENA.startGap]) assert.ok(aimFor(gap, options), `gap ${gap}`);
+    for (const gap of [140, 200, TUNE.maxGap]) {
+      assert.equal(aimFor(gap, options), undefined, `gap ${gap}`);
+      const [d, ev] = lob(38, { gap, options });       // the best arm in the world
+      assert.ok(has(ev, 'throw') && has(ev, 'stick'), 'it is let go, and falls short');
+      assert.ok(d.spears[0].at < d.fighters[1].x);
+    }
+  }
 });
 
-test('lobs hang in the air, flat throws drop short, and most angles miss', () => {
-  for (const gap of [145, 200, 280]) {
+test('wounds and lost breath shorten the throw', () => {
+  const reach = (hurt) => { const [d] = lob(38, { gap: 250, hurt }); return d.spears[0].at - d.fighters[0].x; };
+  const fresh = reach({});
+  const [body, legs, spent] = [reach({ body: 1, wound: 'mid' }), reach({ legs: 1, wound: 'low' }), reach({ winded: true, bpm: 178 })];
+  for (const n of [body, legs, spent]) assert.ok(n < fresh - 8, `${n} of ${fresh}`);
+  assert.ok(reach({ body: 1, wound: 'mid', winded: true, bpm: 178 }) < Math.min(body, spent) - 8);
+  assert.equal(aimFor(ARENA.startGap, W, { body: 1, wound: 'mid' }), undefined);
+});
+
+test('most angles miss, and even up close it is far slower than a thrust', () => {
+  for (const gap of [60, 90, 110]) {
     let hits = 0; let tries = 0;
     for (let hold = TUNE.throwReady; hold < 2 * TUNE.throwSwing; hold++, tries++) {
-      const [, ev] = lob(hold, { gap });
-      const down = ev.find((e) => ['hit', 'stick', 'deflect'].includes(e.type));
-      const up = aimAngle(hold);
-      if (up > 60) assert.ok(down.at > 65, `lobbed at ${up}, down after ${down.at}`);
-      if (Math.abs(up) < 8 && gap >= 200) assert.ok(!has(ev, 'hit'), 'level is not enough from here');
-      hits += has(ev, 'hit');
+      const hit = lob(hold, { gap })[1].find((e) => e.type === 'hit' && e.who === 1);
+      if (!hit) continue;
+      hits++;
+      assert.ok(hold + hit.at > 1.8 * TUNE.woundWindup[2], `lands after ${hold + hit.at}`);
     }
     assert.ok(hits > 0 && hits / tries < 0.3, `gap ${gap}: ${hits} of ${tries}`);
   }
 });
 
+test('in wounds mode a thrown spear wounds like a thrust: only a high one kills outright', () => {
+  const seen = new Set();
+  for (let hold = 20; hold < 60; hold++) {
+    const d = duel(80, W);
+    d.fighters[1].armed = false; // nothing to stop it with
+    const ev = run(d, hold + 90, Object.fromEntries(Array.from({ length: hold }, (_, i) => [i, [HOLD, {}]])));
+    const e = ev.find((x) => (x.type === 'hit' || x.type === 'wound') && x.who === 1);
+    if (!e) continue;
+    seen.add(e.type === 'hit' ? 'kill' : e.kind);
+    if (e.type === 'wound') assert.equal(d.phase, 'fight');
+  }
+  assert.deepEqual([...seen].sort(), ['kill', 'low', 'mid']);
+});
+
 test('a flat throw is met at its own height; a lob needs the spear up', () => {
   const heights = new Set();
-  for (let hold = 30; hold < 58; hold++) {
-    const hit = [0, 1, 2].map((guard) => lob(hold, { gap: 145, guard })[1]);
+  for (let hold = 20; hold < 58; hold++) {
+    const hit = [0, 1, 2].map((guard) => lob(hold, { gap: 80, guard })[1]);
     const stopped = hit.map((ev) => has(ev, 'deflect'));
     if (!hit.some((ev) => has(ev, 'hit'))) continue;
     assert.equal(stopped.filter(Boolean).length, 1, `released at ${hold}`); // exactly one height answers it
@@ -515,7 +545,7 @@ test('straight up comes down on your own head, unless you move; straight down is
 });
 
 test('stepping aside, raising the spear, or a timed dodge all save you', () => {
-  const hold = aimFor(200);
+  const hold = aimFor(100);
   const at = lob(hold)[1].find((e) => e.type === 'hit').at;
   for (const way of ['left', 'right']) assert.ok(!has(lob(hold, { blue: () => ({ [way]: true }) })[1], 'hit'), way);
   const [, held] = lob(hold, { guard: 2 });
@@ -535,7 +565,6 @@ test('every spear comes down where a knight can reach it', () => {
     d.fighters[1].x = foe;
     const still = () => Object.assign(d.fighters[1], { state: 'dodge', len: 999, t: 1, x: foe }); // out of the way, and staying put
     for (let i = 0; i < hold + 150; i++) { still(); d.step(i < hold ? HOLD : {}, {}); }
-    if (gap < TUNE.throwGap) { assert.equal(d.spears.length, 0); continue; }
     if (d.fighters[0].armed) continue;  // planted at their own feet, and picked up again
     assert.equal(d.spears[0].state, 'stuck');
     const { at } = d.spears[0];
@@ -559,10 +588,19 @@ test('nobody can back out of sight, but the fight can go anywhere', () => {
   assert.equal(d.gap, TUNE.minGap);
 });
 
-test('letting go too soon keeps your spear, and it cannot be done up close', () => {
+test('letting go too soon keeps your spear', () => {
   const [d, ev] = lob(TUNE.throwReady - 5);
   assert.ok(has(ev, 'throwing') && !has(ev, 'throw') && d.fighters[0].armed);
-  assert.ok(!has(run(duel(TUNE.throwGap - 1), 60, {}, [HOLD, {}]), 'throwing'));
+});
+
+test('buttons still held after a bind or a slip do not throw the spear away', () => {
+  const d = duel(70);
+  let ev = run(d, 12, {}, [{ right: true }, { left: true }]);
+  assert.ok(has(ev, 'bind'));
+  // Red mashes and wins; Blue, losing, grabs both buttons and never lets go.
+  ev = [];
+  for (let i = 0; i < 160; i++) ev.push(...d.step({ attack: d.bind && i % 5 === 0 }, { throw: i > 20, attack: i === 21, dodge: i === 45 }));
+  assert.ok(!has(ev, 'throwing'), types(ev).join());
 });
 
 test('the two buttons need not land on the same tick, and cost the same either way', () => {
@@ -583,14 +621,14 @@ test('aiming leaves you open to a thrust', () => {
 });
 
 test('without a spear you cannot thrust, block or bind, but can run, dodge and pick it up', () => {
-  const [d] = [duel(200)];
+  const [d] = [duel(100)];
   d.fighters[1].guard = 2;
-  const hold = aimFor(200);
+  const hold = aimFor(100);
   const seen = run(d, hold + 200, Object.fromEntries(Array.from({ length: hold }, (_, i) => [i, [HOLD, {}]])));
   assert.ok(has(seen, 'deflect'));
   const [a, b] = d.fighters;
   assert.equal(d.spears[0].state, 'flat');
-  assert.ok(d.spears[0].at > a.x + 40 && d.spears[0].at < b.x - 40, 'lies between them');
+  assert.ok(d.spears[0].at > a.x + 20 && d.spears[0].at < b.x - 20, 'lies between them');
   assert.ok(!has(run(d, 30, { 0: [A, {}] }), 'windup'));
   assert.ok(has(run(d, 30, { 0: [{ dodge: true }, {}] }), 'dodge'));
   const x = a.x;
@@ -605,14 +643,23 @@ test('without a spear you cannot thrust, block or bind, but can run, dodge and p
 });
 
 test('a spear in the air can still avenge its thrower', () => {
-  const hold = aimFor(200);
-  const d = duel(200);
+  const hold = aimFor(100);
+  const d = duel(100);
   run(d, hold + 5, Object.fromEntries(Array.from({ length: hold }, (_, i) => [i, [HOLD, {}]])));
   d.endRound([d.fighters[0]]);
   assert.equal(d.fighters[1].wins, 1);
   run(d, 150);
   assert.equal(d.winner, 'both');
   assert.deepEqual(d.fighters.map((f) => f.wins), [0, 0]);
+});
+
+test('two unarmed knights can always get at a spear lying between them', () => {
+  for (const at of [150, 157, 163]) {
+    const d = duel(120);
+    for (const f of d.fighters) f.armed = false;
+    d.spears = [0, 1].map((side) => ({ side, dir: side ? -1 : 1, state: 'flat', x: at, y: 1, a: 0, t: 0, at }));
+    assert.ok(has(run(d, 200, {}, [{ right: true }, { left: true }]), 'pickup'), `spear at ${at}`);
+  }
 });
 
 // ---- sprinting ----

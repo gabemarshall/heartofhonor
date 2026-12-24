@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Duel, TUNE, aimAngle, crippled, throwVelocity } from './combat.js';
+import { Duel, TUNE, aimAngle, arm, crippled, throwVelocity } from './combat.js';
 import { Controls } from './input.js';
 import { Knight } from './knight.js';
 import { Sfx } from './sfx.js';
@@ -502,7 +502,7 @@ export class DuelScene extends Phaser.Scene {
     });
     this.duel.fighters.forEach((f) => {
       if (f.state !== 'throw') return;
-      const [forward, upward] = throwVelocity(aimAngle(f.t));
+      const [forward, upward] = throwVelocity(aimAngle(f.t), arm(f));
       for (let t = 9; t <= 21; t += 3) {
         const x = f.x + f.dir * (6 + forward * t);
         const y = GROUND - 28 - upward * t + TUNE.throwGravity * t * t / 2;
@@ -549,9 +549,6 @@ export class DuelScene extends Phaser.Scene {
       case 'strike':
         this.sfx.thrust();
         this.dust.explode(4, this.duel.fighters[e.who].x, GROUND - 1);
-        break;
-      case 'tooclose':
-        this.callout(e.who, 'Too close!');
         break;
       case 'throw':
         this.sfx.hurl();
