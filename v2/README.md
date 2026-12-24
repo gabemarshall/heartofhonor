@@ -6,7 +6,7 @@ A rewrite of the 2013 Global Game Jam game in Phaser 4. One player against a bot
     npm run dev      # play at the printed address
     npm test         # combat rule tests
     npm run build && npm run server   # play online on this machine, at http://localhost:8787
-    npm run deploy   # test, build and publish to Cloudflare (npx wrangler login first)
+    npm run deploy   # test, build and publish by hand (npx wrangler login first); pushing to main does it for you
     npm run build:single   # the whole game in one file: dist-single/heart-of-honor.html
 
 The single file plays when double-clicked, with no server or internet, so it is easy to send to someone.
