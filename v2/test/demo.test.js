@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, REEL, Act } from '../src/demo.js';
+import { ACTS, CROWD, REEL, Act } from '../src/demo.js';
 
-for (const spec of [...ACTS, ...REEL].filter((a) => a.expect)) {
+for (const spec of [...ACTS, ...REEL, ...CROWD].filter((a) => a.expect)) {
   test(`demo act shows what it says: ${spec.title || 'bot duel'}`, () => {
     const act = new Act(spec);
     const seen = [];

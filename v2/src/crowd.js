@@ -1,24 +1,48 @@
-// Knights waiting their turn, standing behind the fight and following it.
+// Knights waiting their turn, standing in the street behind the fight and following it.
 import { outfit } from './livery.js';
+import { STREET } from './village.js';
 
-const SPOTS = [104, 216];
-const SHADE = 0x9a8fb4;       // dusk, so nobody mistakes them for a fighter
-const REST = 4;               // the last victory frame: upright, spear planted
-const CHEER = [1, 2, 2, 1, 2, 2, 1]; // victory frames, for a raised spear
-const BEAT = 7;               // ticks per frame of a cheer
+const SPOTS = [58, 262];      // clear of where the fighters start
+const SHADE = 0xd9cbd6;       // a touch of dusk, so nobody mistakes them for a fighter
+
+// Frames of the `watch` move in scripts/draw_knights.py.
+const [REST, OUT, WIND, GUST, EASE, EASE_AWAY, ASIDE, NOD, LEAN, LEAN_MORE, FLINCH, FIST, FIST_HIGH, TAP, LIFT] = Array(15).keys();
+
+// Each gesture is [frame, ticks] steps.
+const tapping = [[TAP, 7], [REST, 7], [TAP, 7], [REST, 7], [TAP, 7], [REST, 12]];
+const thump = [[LIFT, 9], [REST, 12]];
+export const GESTURES = {
+  ease: [[EASE, 70], [EASE_AWAY, 40], [EASE, 50]],
+  glance: [[ASIDE, 45]],
+  nod: [[NOD, 9], [REST, 7], [NOD, 9]],
+  tap: tapping,
+  thump: [...thump, ...thump],
+  lean: [[LEAN, 60]],
+  // answers to the fight
+  flinch: [[FLINCH, 26], [ASIDE, 14]],
+  fist: [[FIST, 6], [FIST_HIGH, 14], [FIST, 6], [FIST_HIGH, 14], [FIST, 6]],
+};
+const CHEER = [1, 2, 2, 1, 2, 2, 1].map((i) => [i, 7]); // victory frames: spear to the sky
+
+// Everyone waits differently: how long between fidgets, which ones, and what excites them. By place in LIVERIES.
+export const TEMPERS = [
+  { every: [110, 260], fidgets: ['lean', 'tap', 'ease'], pleased: 'fist', bold: 0.9 },      // Red: itching to be in there
+  { every: [380, 800], fidgets: ['nod', 'glance'], pleased: 'nod', bold: 0.35 },            // Blue: made of stone
+  { every: [70, 180], fidgets: ['tap', 'glance', 'ease', 'tap'], pleased: 'fist', bold: 0.7 }, // Green: cannot keep still
+  { every: [180, 420], fidgets: ['thump', 'ease', 'nod'], pleased: 'thump', bold: 1 },      // Gold: likes to be noticed
+];
+const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class Crowd {
   constructor(scene, groundY) {
     const { moves, spears } = scene.cache.json.get('moves');
-    const { start, ticks } = moves.victory;
-    this.frame = (i) => start + ticks.length + i; // at middle height
+    this.frame = (move, i) => moves[move].start + moves[move].ticks.length + i; // at middle height
     this.spears = spears;
-    this.y = groundY - 7;
+    this.y = groundY - STREET;
     this.clock = 0;
-    this.people = SPOTS.map((x) => ({
+    this.people = SPOTS.map((x, i) => ({
       x,
-      cheer: -1, // ticks into a cheer, below zero while waiting to start one
-      cheering: false,
+      phase: i * 37,
       shadow: scene.add.rectangle(x, this.y, 16, 2, 0x000000, 0.3).setVisible(false),
       spear: scene.add.image(0, 0, 'spear').setTint(SHADE).setVisible(false),
       body: scene.add.sprite(x, this.y, 'red_moves', 0).setOrigin(0.5, 1).setTint(SHADE).setVisible(false),
@@ -29,31 +53,63 @@ export class Crowd {
   seat(liveries) {
     this.people.forEach((p, i) => {
       p.livery = liveries[i];
-      p.cheering = false;
+      p.steps = null;    // the gesture under way
       const here = p.livery !== undefined;
       [p.shadow, p.spear, p.body].forEach((o) => o.setVisible(here));
-      if (here) p.body.setTexture(outfit(p.livery, 0).moves);
+      if (!here) return;
+      p.temper = TEMPERS[p.livery % TEMPERS.length];
+      p.next = this.clock + between(p.temper.every);
+      p.body.setTexture(outfit(p.livery, 0).moves);
     });
     this.draw(0, 160);
   }
 
-  /** Something worth shouting about. They do not all shout at once. */
-  cheer() {
+  /** `wait`: ticks before it starts, so they never move as one. */
+  start(p, name, wait = 0) {
+    p.move = name === 'cheer' ? 'victory' : 'watch';
+    p.steps = name === 'cheer' ? CHEER : GESTURES[name];
+    p.big = ['cheer', 'flinch', 'fist'].includes(name);
+    p.t = -wait;
+  }
+
+  /** Something happened in the fight. */
+  react(type) {
     this.people.forEach((p, i) => {
-      if (p.cheering) return;
-      p.cheering = true;
-      p.cheer = -(3 + i * 6 + Math.floor(Math.random() * 8));
+      if (p.livery === undefined || (p.steps && p.big)) return;
+      const wait = 3 + i * 6 + Math.floor(Math.random() * 10);
+      const { bold, pleased } = p.temper;
+      if (type === 'hit') this.start(p, Math.random() < bold + 0.3 ? 'cheer' : pleased, wait);
+      else if (type === 'wound') this.start(p, Math.random() < bold ? 'flinch' : 'nod', wait >> 1);
+      else if (type === 'parry' || type === 'slip') this.start(p, pleased, wait);
+      else if (type === 'throw') this.start(p, 'lean', wait);
     });
   }
 
-  /** `at` is where the fight is, so they can face it. */
-  draw(ticks, at) {
+  /** What they do when nothing is happening: breathe, and let the wind at the plume. */
+  idle(p, tense) {
+    const t = this.clock + p.phase;
+    if (tense) return t % 34 < 17 && p.temper.bold > 0.5 ? LEAN_MORE : LEAN;
+    const out = t % 104 > 58;
+    const gust = Math.sin(this.clock / 97) + Math.sin(this.clock / 41 + p.x / 60); // one wind for all
+    if (gust > 0.9) return Math.floor(t / 9) % 2 ? WIND : GUST;
+    return out ? OUT : REST;
+  }
+
+  /** `at` is where the fight is, so they can face it; `tense` while the spears are locked. */
+  draw(ticks, at, tense = false) {
+    this.clock += ticks;
     for (const p of this.people) {
       if (p.livery === undefined) continue;
-      if (p.cheering) p.cheer += ticks;
-      const step = Math.floor(p.cheer / BEAT);
-      if (step >= CHEER.length) p.cheering = false;
-      const frame = this.frame(p.cheering && step >= 0 ? CHEER[step] : REST);
+      if (!p.steps && this.clock > p.next && !tense) this.start(p, p.temper.fidgets[Math.floor(Math.random() * p.temper.fidgets.length)]);
+      let frame = null;
+      if (p.steps) {
+        p.t += ticks;
+        let left = p.t;
+        const step = left < 0 ? null : p.steps.find(([, len]) => (left -= len) < 0);
+        if (step) frame = this.frame(p.move, step[0]);
+        else if (p.t >= 0) { p.steps = null; p.next = this.clock + between(p.temper.every); }
+      }
+      frame ??= this.frame('watch', this.idle(p, tense));
       if (Math.abs(at - p.x) > 10) p.dir = at > p.x ? 1 : -1; // no dithering when it is right in front
       const { dir = 1 } = p;
       const [sx, sy] = this.spears[frame];

@@ -76,7 +76,9 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 
 - `src/combat.js`: the rules, with no Phaser. All balance numbers are in `TUNE` at the top.
 - `src/scene.js`: screens, HUD, effects. `src/knight.js`: how each move is drawn.
-- `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind.
+- `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind,
+  each with their own temper.
+- `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
