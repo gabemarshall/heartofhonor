@@ -965,7 +965,9 @@ export class DuelScene extends Phaser.Scene {
         for (let i = 0; i < 9 && said.some((o) => Math.abs(o.at - at) < o.half + half && Math.abs(o.y - y) < 10); i++) y -= 5;
         said.push({ at, y, half });
       } else y -= Math.max(0, t) / 14;
-      text.setVisible(t >= 0).setAlpha(Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
+      // Spectators talking are dimmed for the two who have a fight to watch, and for nobody else.
+      const dim = s.real && by && this.online && this.online.seat !== null ? 0.5 : 1;
+      text.setVisible(t >= 0).setAlpha(dim * Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
       return true;
     });
   }
