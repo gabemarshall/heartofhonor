@@ -9,8 +9,12 @@
 const TOP = 72;               // nothing above this is touched: the moon lights the sky
 const DUSK = [0.65, 0.61, 0.78]; // what is left of red, green and blue where no lamp reaches
 const WARM = [255, 150, 70];
+const HOT = [255, 226, 176];   // struck sparks burn whiter than a torch
+const THROW = 78;             // how far a spark's light carries, in pixels
 const STEPS = 14;             // shades between dusk and full light
 const EVERY = 4;              // ticks between repaints
+const FADE = 24;              // ticks for a flash to die away
+const REST = 21;              // fewest ticks from one flash to the next
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16 - 0.5);
 
 /** 1 at the middle, 0 at the rim, with no hard edge at either. */
@@ -52,17 +56,31 @@ export class Light {
     });
     // Dusk gathers towards the ground; the rooftops still have the sky.
     this.depth = Float32Array.from({ length: this.h }, (_, y) => Math.min(1, y / 40));
+    // The light of one spark, to be laid down wherever steel meets steel.
+    this.size = THROW * 2 + 1;
+    this.spark = Float32Array.from({ length: this.size ** 2 }, (_, i) => fall(Math.hypot(i % this.size - THROW, Math.floor(i / this.size) - THROW) / THROW));
+    this.flashes = new Flashes();
+    this.hot = new Float32Array(w * this.h);
     this.sum = new Float32Array(w * this.h);
     this.haze = new Float32Array(w * this.h);
   }
 
+  /** Steel on steel at (x, y). `power`: 0 to 1. */
+  flash(x, y, power) {
+    if (this.flashes.add(x, y, power)) this.clock = EVERY; // show it at once, even while the blow hangs in the air
+  }
+
   draw(ticks) {
     this.clock += ticks;
-    if (this.clock < EVERY) return;
+    const flashing = this.flashes.live.length > 0;
+    this.flashes.step(ticks);
+    if (this.clock < (flashing ? 1 : EVERY)) return;
     this.clock = 0;
-    const { w, sum, haze, depth } = this;
+    const { w, sum, haze, hot, depth } = this;
     sum.fill(0);
     haze.fill(0);
+    hot.fill(0);
+    for (const f of this.flashes.live) this.lay(f);
     this.lamps.forEach(({ level }, n) => {
       if (level < 0.01) return;
       const { cast, bloom } = this.reach[n];
@@ -77,12 +95,44 @@ export class Light {
       const lit = Math.max(0, Math.min(1, Math.round(sum[i] * STEPS + dither) / STEPS));
       const dark = (1 - lit) * depth[y];
       const glow = Math.max(0, Math.round(haze[i] * STEPS * 3 + dither) / (STEPS * 3));
+      const white = hot[i] > 0 ? Math.max(0, Math.round(hot[i] * STEPS * 2 + dither) / (STEPS * 2)) : 0;
       for (let k = 0; k < 3; k++) {
         dusk[i * 4 + k] = 255 * (1 - dark * (1 - DUSK[k]));
-        warm[i * 4 + k] = Math.min(255, WARM[k] * glow);
+        warm[i * 4 + k] = Math.min(255, WARM[k] * glow + HOT[k] * white);
       }
     }
     for (const { tex, c, image } of [this.dusk, this.warm]) { c.putImageData(image, 0, 0); tex.refresh(); }
+  }
+
+  lay({ x, y, level }) {
+    const { w, h, size, spark, sum, hot } = this;
+    const left = Math.round(x) - THROW;
+    const top = Math.round(y) - TOP - THROW;
+    for (let j = Math.max(0, -top); j < size && top + j < h; j++) for (let i = Math.max(0, -left); i < size && left + i < w; i++) {
+      const at = (top + j) * w + left + i;
+      const k = spark[j * size + i] * level;
+      sum[at] += k;
+      hot[at] += k * k * 0.42;
+    }
+  }
+}
+
+/** Flashes of struck steel: full at once, then dying away. Never more than three a second, because faster
+ *  flashing can make people ill. */
+export class Flashes {
+  constructor() { this.live = []; this.since = Infinity; }
+
+  add(x, y, power) {
+    if (this.since < REST) return false;
+    this.since = 0;
+    this.live.push({ x, y, power, age: 0, level: power });
+    return true;
+  }
+
+  step(ticks) {
+    this.since += ticks;
+    for (const f of this.live) { f.age += ticks; f.level = f.power * Math.max(0, 1 - f.age / FADE) ** 2; }
+    this.live = this.live.filter((f) => f.age < FADE);
   }
 }
 

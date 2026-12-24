@@ -489,6 +489,12 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
+  /** Steel on steel: sparks, and the light they throw. A parry is the brightest. */
+  strike(sparks, x, y) {
+    this.sparks.explode(sparks, x, y);
+    this.light.flash(x, y, Math.min(1, 0.3 + sparks / 36));
+  }
+
   react(e) {
     this.crowd.react(e.type);
     const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
@@ -520,7 +526,7 @@ export class DuelScene extends Phaser.Scene {
         this.knights[e.who].show(e.clean ? 'parry' : 'block');
         this.sound.play('hit', { volume: 0.8 });
         if (e.clean) this.sfx.parry();
-        this.sparks.explode(16, e.x, spotY - 4);
+        this.strike(16, e.x, spotY - 4);
         cam.shake(90, 0.005);
         this.callout(e.who, e.clean ? 'Swatted!' : 'Knocked away!');
         break;
@@ -545,13 +551,13 @@ export class DuelScene extends Phaser.Scene {
       // falls through
       case 'clash':
         this.sound.play('hit', { volume: 0.7 });
-        this.sparks.explode(8, e.x, spotY);
+        this.strike(8, e.x, spotY);
         cam.shake(80, 0.004);
         break;
       case 'bind':
         this.sound.play('hit', { volume: 0.7 });
         this.sfx.lock();
-        this.sparks.explode(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
+        this.strike(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
         cam.shake(90, 0.005);
         this.big.setText('');
         break;
@@ -582,7 +588,7 @@ export class DuelScene extends Phaser.Scene {
         this.knights[e.who].show('parry');
         this.sound.play('hit', { volume: 0.9 });
         this.sfx.parry();
-        this.sparks.explode(26, e.x, spotY);
+        this.strike(26, e.x, spotY);
         cam.shake(120, 0.008);
         this.callout(e.who, 'Parry!');
         break;
@@ -600,7 +606,7 @@ export class DuelScene extends Phaser.Scene {
         this.blood.explode(34, e.x, spotY);
         if (e.height === 2) {
           this.sfx.helm();
-          this.sparks.explode(12, e.x, spotY);
+          this.strike(12, e.x, spotY);
           this.ground.splash(e.x - this.duel.fighters[e.who].dir * 14, 14, 20);
         } else this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
         this.sound.play('die', { volume: 0.8 });
