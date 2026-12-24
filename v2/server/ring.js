@@ -1,6 +1,6 @@
 // An open room, like the crowd round an arcade cabinet: two fight, and the rest stand and watch, in any numbers up to MOST.
-// People come and go as they please, in the middle of a fight too. A fighter who leaves or steps down leaves a place open,
-// and whoever steps in first has it.
+// People come and go as they please, in the middle of a fight too. Anyone watching can put a coin down to be next: the winner
+// stays on, the loser makes way. With nobody in line the same two can fight again, and a place left open is for whoever steps in first.
 //
 // The server runs no duel. It keeps every button press of the current fight, so anyone arriving can be brought up to date.
 import { MAX_INPUT, isInt, knightName, parse } from './room.js';
@@ -11,6 +11,13 @@ import { KEPT } from '../src/online/halt.js';
 export const MOST = 10; // there are eleven colours, so everyone gets their own
 export const GRACE = { fight: KEPT, idle: 60000 }; // how long someone who has dropped out keeps their place. Phones sleep.
 
+export const TURN = {
+  won: 5000,    // to enjoy a win before the next fighter comes on
+  late: 1500,   // if they only put their coin down after that
+  left: 2600,   // after a fighter has gone
+  report: 4000, // one of them has said who won, the other has not
+};
+
 const inputs = (v) => Array.isArray(v) && v.length <= 8000 && v.every((x) => isInt(x, MAX_INPUT));
 const match = (m) => isInt(m.m, 1e6);
 const CHECK = {
@@ -20,7 +27,9 @@ const CHECK = {
   q: (m) => Number.isFinite(m.c),
   have: match,
   again: match,
-  up: () => true,   // step in
+  up: () => true,   // put a coin down, or step straight in if there is a place
+  pass: () => true, // take it back
+  result: (m) => match(m) && isInt(m.w, 1),
   down: () => true, // and out, to watch
   bye: () => true,
   ...TALK,
@@ -39,7 +48,14 @@ export class Ring {
     this.log = [[], []];
     this.again = [false, false];
     this.note = '';
+    this.line = [];            // ids of those with a coin down, first come first
+    this.won = null;           // the winner's seat, once a fight is decided
+    this.results = [null, null];
+    this.streak = 0;           // fights won in a row by whoever won the last
   }
+
+  /** Who is next: the first in line who is actually here. */
+  get next() { return this.line.find((id) => this.member(id)?.sock) ?? null; }
 
   get empty() { return this.members.length === 0; }
   member(id) { return this.members.find((x) => x.id === id); }
@@ -51,9 +67,9 @@ export class Ring {
   }
 
   tellAll() {
-    const { code, wounds, m, live, seats, again, note } = this;
+    const { code, wounds, m, live, seats, again, note, line, next, won, streak } = this;
     const people = this.members.map((x) => ({ id: x.id, name: x.name, livery: x.livery, on: !!x.sock }));
-    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, m, live, seats, again, note, people }));
+    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, m, live, seats, again, note, line, next, won, streak, people }));
   }
 
   /** Returns their number, or null when there is no more room. */
@@ -71,6 +87,7 @@ export class Ring {
     x.sock = sock;
     if (old) try { old.close(4000, 'replaced'); } catch { /* gone */ }
     this.begin();
+    if (!this.live || this.won !== null) this.soon(TURN.late); // the one they were waiting for may be back
     this.tellAll();
     if (this.live) this.catchUp(x);
     return x.id;
@@ -80,6 +97,7 @@ export class Ring {
     const seat = this.seats.indexOf(null);
     if (seat < 0 || this.seatOf(x) >= 0) return;
     this.seats[seat] = x.id;
+    this.line = this.line.filter((id) => id !== x.id);
     this.note = '';
   }
 
@@ -94,7 +112,39 @@ export class Ring {
     this.live = true;
     this.log = [[], []];
     this.again = [false, false];
+    this.results = [null, null];
+    this.won = null;
     this.note = '';
+    this.hush();
+  }
+
+  // ---- taking turns ----
+
+  /** In `ms`, bring on whoever is next, if anyone is. */
+  soon(ms) {
+    if (!this.next || this.timer) return;
+    this.timer = setTimeout(() => { this.timer = null; this.turn(); }, ms);
+  }
+  hush() { clearTimeout(this.timer); this.timer = null; }
+
+  turn() {
+    if (!this.next) return;
+    if (this.live && this.won !== null) this.seats[1 - this.won] = null; // the loser makes way
+    else if (this.live) return;
+    this.live = false;
+    while (this.next && this.seats.includes(null)) this.sit(this.member(this.next));
+    this.begin();
+    this.tellAll();
+  }
+
+  decide(w) {
+    if (this.won !== null) return;
+    this.won = w;
+    const id = this.seats[w];
+    this.streak = id === this.champion ? this.streak + 1 : 1;
+    this.champion = id;
+    this.soon(TURN.won);
+    this.tellAll();
   }
 
   /** Everything pressed so far, by both. A fighter is also asked for whatever we have not had from them. */
@@ -115,7 +165,16 @@ export class Ring {
       // Fighters time each other. Everyone else times the server.
       case 'p': return this.live && rival?.sock ? this.send(rival, data) : this.send(x, { t: 'q', c: m.c });
       case 'q': return this.send(rival, data);
-      case 'up': if (!this.live) { this.sit(x); this.begin(); } return this.tellAll();
+      case 'up':
+        if (seat < 0 && !this.line.includes(x.id)) {
+          if (!this.live && !this.next && this.seats.includes(null)) { this.sit(x); this.begin(); }
+          else {
+            this.line.push(x.id);
+            if (this.won !== null) this.soon(TURN.late);
+          }
+        }
+        return this.tellAll();
+      case 'pass': this.line = this.line.filter((id) => id !== x.id); return this.tellAll();
       case 'down': if (seat >= 0) { this.vacate(seat, `${x.name} steps down.`); this.tellAll(); } return;
       case 'say': case 'typing': {
         const out = hears(x, m);
@@ -129,9 +188,16 @@ export class Ring {
     if (m.t === 'i') this.take(x, seat, m);
     if (m.t === 'h') this.send(rival, data);
     if (m.t === 'again') {
+      if (this.next) return; // they have had their turn
       this.again[seat] = true;
       if (this.again.every(Boolean)) this.start();
       this.tellAll();
+    }
+    if (m.t === 'result') {
+      this.results[seat] = m.w;
+      const [a, b] = this.results, { m: fight } = this;
+      if (a !== null && a === b) this.decide(m.w);
+      else setTimeout(() => { if (this.live && this.m === fight) this.decide(m.w); }, TURN.report);
     }
   }
 
@@ -147,7 +213,10 @@ export class Ring {
   vacate(seat, note) {
     this.seats[seat] = null;
     this.live = false;
+    this.won = null;
     this.note = note;
+    this.hush();
+    this.soon(TURN.left);
   }
 
   closed(sock) {
@@ -163,9 +232,10 @@ export class Ring {
     clearTimeout(x.timer);
     const seat = this.seatOf(x);
     this.members = this.members.filter((y) => y !== x);
+    this.line = this.line.filter((id) => id !== x.id);
     if (x.sock) try { x.sock.close(1000, 'bye'); } catch { /* gone */ }
     if (seat >= 0) this.vacate(seat, `${x.name} has left.`);
-    if (this.empty) this.onEmpty();
+    if (this.empty) { this.hush(); this.onEmpty(); }
     else this.tellAll();
   }
 }

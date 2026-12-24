@@ -321,6 +321,7 @@ export class Lobby {
     const cup = online instanceof Cup, watching = online.kind === 'watch';
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
       el('p', { textContent: cup ? 'You forfeit, and a bot takes your place.' : watching ? 'You can come back with the same code.' : 'The fight does not pause.' }),
+      ...(watching && online.coin ? [el('div', { className: 'row' }, this.button(online.inLine < 0 ? 'Put a coin down to be next' : 'Take my coin back', () => { online.coin(); this.close(); }))] : []),
       ...(cup || watching ? [] : [el('div', { className: 'row' }, this.button('Give up my place and watch', () => { online.send({ t: 'down' }); this.close(); }))]),
       el('div', { className: 'row' }, this.button(watching ? 'Keep watching' : 'Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),
       el('div', { className: 'row' }, this.button(this.scene.chatty ? 'Mute the others' : 'Hear the others', () => { this.scene.toggleChat(); this.close(); })));

@@ -53,6 +53,7 @@ const GLEAM = [
   ['...#...', '...#...', '..###..', '#######', '..###..', '...#...', '...#...'],
   ['..#..', '..#..', '#####', '..#..', '..#..'],
 ];
+const COIN = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..'];
 const GLINT = ['.#.', '###', '.#.'];
 
 export class DuelScene extends Phaser.Scene {
@@ -78,6 +79,7 @@ export class DuelScene extends Phaser.Scene {
     this.stamp('px', ['#']);
     this.stamp('heart', HEART);
     this.stamp('glint', GLINT);
+    this.stamp('coin', COIN);
     GLEAM.forEach((rows, i) => this.stamp(`gleam_${i}`, rows));
     dyeKnights(this);
 
@@ -166,6 +168,7 @@ export class DuelScene extends Phaser.Scene {
     this.slow = 0;
     this.online = null;    // an online fight, which then runs the loop (src/online)
     this.names = [0, 1].map((i) => this.text(W / 2 + (i ? 4 : -4), 23, '', { ox: i ? 0 : 1, color: COLORS[i] }));
+    this.coins = [];       // the line for an online fight, as [id, coin, whose, under]
     this.menu = new MenuView(this, W);
     this.toTitle();
     this.lobby = new Lobby(this);
@@ -230,6 +233,7 @@ export class DuelScene extends Phaser.Scene {
   toTitle() {
     this.speech.forEach((line) => { line.t = 9999; });
     this.marshal.dismiss();
+    this.showLine([]);
     this.mode = 'title';
     this.act = null;
     this.music?.stop();
@@ -922,6 +926,23 @@ export class DuelScene extends Phaser.Scene {
   ponder(at, on) {
     if (on) this.chat(at, '...', true);
     else this.speech.forEach((s) => { if (s.dots && (at.by ? s.by === at.by : s.side === at.side)) s.t = 9999; });
+  }
+
+  /** Who is waiting to fight, like coins on the edge of a cabinet: { id, tint }, first in line first. Yours is underlined. */
+  showLine(line, you) {
+    const before = new Set(this.coins.map((c) => c.id));
+    this.coins.forEach((c) => c.parts.forEach((p) => { this.tweens.killTweensOf(p); p.destroy(); }));
+    this.coins = line.map(({ id, tint }, i) => {
+      const x = Math.round(W / 2 + (i - (line.length - 1) / 2) * 10) - 3, y = 35;
+      const parts = [this.add.image(x, y, 'coin').setTint(0xe0a020), this.add.rectangle(x + 2, y + 2, 3, 3, tint)];
+      if (id === you) parts.push(this.add.rectangle(x + 1, y + 8, 5, 1, 0xffffff));
+      parts.forEach((p) => {
+        p.setScrollFactor(0).setOrigin(0);
+        const to = p.y;
+        if (!before.has(id)) this.tweens.add({ targets: p, y: { from: to - 45, to }, duration: 520, ease: 'Bounce.easeOut' });
+      });
+      return { id, parts };
+    });
   }
 
   /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */

@@ -71,8 +71,8 @@ export class Halt {
     while (this.lines.length && this.lasted > this.lines[0][0]) this.lines.shift()[1]();
   }
 
-  /** A fighter has left for good. */
-  farewell() {
+  /** A fighter has left for good. `next` is who will take their place, if anyone is in line. */
+  farewell(next = null) {
     const { scene } = this.online;
     if (!this.on) {
       scene.marshal.halt();
@@ -80,7 +80,7 @@ export class Halt {
     }
     this.on = false;
     this.lines = [];
-    this.gone = FAREWELL;
-    this.shout('Who is next?');
+    this.gone = next ? 6000 : FAREWELL; // whoever is next is on before that
+    this.shout(next ? `${next}, you are up!` : 'Who is next?');
   }
 }

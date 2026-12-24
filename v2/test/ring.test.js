@@ -1,7 +1,7 @@
 // Open rooms, with no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST, Ring } from '../server/ring.js';
+import { MOST, Ring, TURN } from '../server/ring.js';
 
 const rooms = [];
 const open = () => { const r = new Ring('BCDF', true, () => { r.shut = true; }); rooms.push(r); return r; };
@@ -17,7 +17,7 @@ const person = (room, name, want = 0) => {
   return p.come();
 };
 const crowd = (count) => { const room = open(); return [room, Array.from({ length: count }, (_, i) => person(room, 'ABCDEFGHIJKL'[i]))]; };
-test.after(() => rooms.forEach((r) => r.members.forEach((x) => clearTimeout(x.timer))));
+test.after(() => rooms.forEach((r) => { r.hush(); r.members.forEach((x) => clearTimeout(x.timer)); }));
 
 test('the first two fight, in their own names and colours, and everyone after them watches', () => {
   const [room, all] = crowd(MOST);
@@ -57,14 +57,13 @@ test('a rematch takes both, and the watchers come along', () => {
 
 test('when a fighter leaves or steps down, the first to step in has the place, and nobody else can take it', () => {
   const [room, [a, b, c, d]] = crowd(4);
-  c.say({ t: 'up' });
-  assert.deepEqual(room.seats, [a.id, b.id], 'not while they are fighting');
   b.say({ t: 'bye' });
   assert.ok(!room.live && /B has left/.test(c.state.note));
   const e = person(room, 'E');
   assert.ok(!room.live, 'a newcomer does not walk past those already waiting');
   d.say({ t: 'up' }); c.say({ t: 'up' });
   assert.deepEqual([room.seats, room.live, room.m], [[a.id, d.id], true, 2]);
+  c.say({ t: 'pass' }); // too late for that place, so it had become a coin
   a.say({ t: 'down' });
   assert.ok(!room.live && room.member(a.id) && room.seats[0] === null);
   a.say({ t: 'up' });
@@ -109,4 +108,78 @@ test('everyone hears everyone; pings and checks stay between the fighters; nonse
   assert.deepEqual([a.heard('q').length, b.heard('p', 'h').length, c.heard('p', 'h', 'q').length], [1, 2, 1]);
   c.say({ t: 'say', s: 7 });
   assert.equal(c.closed, 4007);
+});
+
+const win = (pair, m, w) => pair.forEach((p) => p.say({ t: 'result', m, w }));
+
+test('coins: the winner stays on, the loser makes way, and the line moves up', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [room, [a, b, c, d, e]] = crowd(5);
+  d.say({ t: 'up' }); c.say({ t: 'up' }); d.say({ t: 'up' }); a.say({ t: 'up' });
+  assert.deepEqual([room.seats, a.state.line], [[a.id, b.id], [d.id, c.id]], 'one coin each, and fighters have no need of one');
+  t.mock.timers.tick(60000);
+  assert.equal(room.m, 1, 'nobody is hurried');
+  win([a, b], 1, 0);
+  assert.deepEqual([e.state.won, e.state.next, e.state.streak, room.live], [0, d.id, 1, true]);
+  a.say({ t: 'again', m: 1 }); b.say({ t: 'again', m: 1 });
+  assert.equal(room.m, 1, 'no rematch with others waiting');
+  t.mock.timers.tick(TURN.won);
+  assert.deepEqual([room.seats, room.line, room.m, room.live], [[a.id, d.id], [c.id], 2, true]);
+  win([a, d], 2, 0);
+  assert.equal(e.state.streak, 2);
+  b.say({ t: 'up' }); // back of the line with you
+  t.mock.timers.tick(TURN.won);
+  assert.deepEqual([room.seats, room.line], [[a.id, c.id], [b.id]]);
+  win([a, c], 3, 1);
+  assert.deepEqual([e.state.won, e.state.streak], [1, 1]);
+  t.mock.timers.tick(TURN.won);
+  assert.deepEqual(room.seats, [b.id, c.id], 'they stay on whichever side they won');
+});
+
+test('coins: taken back, put down late, or belonging to someone who has gone', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [room, [a, b, c, d]] = crowd(4);
+  c.say({ t: 'up' }); c.say({ t: 'pass' });
+  win([a, b], 1, 1);
+  t.mock.timers.tick(60000);
+  assert.equal(room.m, 1);
+  a.say({ t: 'again', m: 1 }); b.say({ t: 'again', m: 1 });
+  assert.equal(room.m, 2, 'with nobody in line they may go again');
+  win([a, b], 2, 1);
+  c.say({ t: 'up' }); d.say({ t: 'up' });
+  c.drop();
+  assert.equal(d.state.next, d.id, 'passed over while away');
+  t.mock.timers.tick(TURN.late);
+  assert.deepEqual([room.seats, room.line], [[d.id, b.id], [c.id]], 'but not forgotten');
+  t.mock.timers.tick(61000);
+  assert.deepEqual(room.line, []);
+});
+
+test('coins: when a fighter leaves, whoever is next steps in after a moment, before anyone else can', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [room, [a, b, c, d]] = crowd(4);
+  c.say({ t: 'up' });
+  a.say({ t: 'down' });
+  assert.deepEqual([room.live, d.state.next, d.state.seats], [false, c.id, [null, b.id]]);
+  d.say({ t: 'up' });
+  assert.deepEqual(room.line, [c.id, d.id], 'no pushing in');
+  t.mock.timers.tick(TURN.left);
+  assert.deepEqual([room.seats, room.live, room.line], [[c.id, b.id], true, [d.id]]);
+  b.say({ t: 'bye' }); c.say({ t: 'bye' });
+  t.mock.timers.tick(TURN.left);
+  assert.deepEqual([room.seats.filter(Boolean), room.live], [[d.id], false], 'the last one waits for company');
+});
+
+test('one report of a win is enough if the other never comes, and an old one counts for nothing', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [room, [a, b, c]] = crowd(3);
+  c.say({ t: 'result', m: 1, w: 0 });
+  a.say({ t: 'result', m: 1, w: 0 });
+  assert.equal(room.won, null);
+  t.mock.timers.tick(TURN.report);
+  assert.equal(room.won, 0);
+  a.say({ t: 'again', m: 1 }); b.say({ t: 'again', m: 1 });
+  b.say({ t: 'result', m: 1, w: 1 });
+  t.mock.timers.tick(TURN.report);
+  assert.deepEqual([room.m, room.won], [2, null]);
 });

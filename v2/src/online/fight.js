@@ -153,6 +153,7 @@ export class Online {
       if (scene.online !== this) return; // they left
     } else if (keys.has('talk')) scene.talker.open();
     else if (keys.has('pause') || keys.has('padstart')) this.ui.leaving();
+    else this.pressed(keys);
     const drawn = this.over ? this.epilogue(dt, keys) : this.play(dt);
     if (scene.online !== this) return;
     this.idled = this.halt.update(dt) ? this.idled + Math.min(dt, 100) / TICK : 0;
@@ -160,6 +161,9 @@ export class Online {
     this.idled -= idle;
     this.draw(drawn, idle);
   }
+
+  /** For keys that mean something to only one kind of room. */
+  pressed() {}
 
   // The match is won. Let the fallen fall, and offer a rematch.
   epilogue(dt, keys) {

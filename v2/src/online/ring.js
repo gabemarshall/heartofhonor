@@ -1,7 +1,9 @@
 // The player's side of an open room: two fight, the rest watch from the street. See server/ring.js.
 import { Table } from './table.js';
-import { KEPT } from './halt.js';
+import { FAREWELL, KEPT } from './halt.js';
+import { LIVERIES } from '../livery.js';
 
+const NTH = ['next', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const LINGER = 3500; // time to enjoy the ending before the room comes up
 
 export class Ring extends Table {
@@ -34,16 +36,18 @@ export class Ring extends Table {
   /** Bring the screen in line with the room, but let an ending play out first. */
   sync() {
     const { state } = this;
+    this.coins();
     if (state.live) {
       if (state.m !== this.match || !this.kind) this.enter();
       else {
         this.theyWant = this.seat === null ? state.again.some(Boolean) : state.again[1 - this.seat];
         this.scene.crowd.seat(this.street(), true);
+        this.boast();
       }
       return;
     }
     if (this.kind) {
-      if (this.over ? performance.now() < this.until : this.parting()) return;
+      if (this.over ? this.state.next || performance.now() < this.until : this.parting()) return;
       this.kind = null;
       this.scene.talker.close();
       this.scene.online = null;
@@ -58,8 +62,9 @@ export class Ring extends Table {
   parting() {
     if (!this.left) {
       this.left = true;
-      this.halt.farewell();
+      this.halt.farewell(this.nextName);
     }
+    if (!this.state.next) this.halt.gone = Math.min(this.halt.gone, FAREWELL); // they thought better of it
     return this.halt.gone > 0;
   }
 
@@ -81,6 +86,33 @@ export class Ring extends Table {
     this.scene.dress(pair.map((x) => x.livery), this.names, this.street());
     this.greet();
     this.flush();
+    this.coins();
+  }
+
+  // ---- the line ----
+
+  get nextName() { return this.person(this.state.next)?.name; }
+
+  /** Show the line as coins. A new one is heard to drop. */
+  coins() {
+    if (this.scene.online !== this) return;
+    const { line, you } = this.state;
+    const more = line.some((id) => !this.lined?.includes(id)) && this.lined;
+    this.lined = line;
+    if (more) this.scene.sfx.coin();
+    this.scene.showLine(line.map((id) => ({ id, tint: LIVERIES[this.person(id).livery].tint })), you);
+  }
+
+  get inLine() { return this.state.line.indexOf(this.state.you); }
+
+  /** Put a coin down to be next, or take it back. */
+  coin() { this.send({ t: this.inLine < 0 ? 'up' : 'pass' }); }
+  pressed(keys) { if (this.kind === 'watch' && keys.has('start')) this.coin(); }
+
+  /** Once a fight is decided: how many that makes. */
+  boast() {
+    const { won, streak } = this.state;
+    if (this.over && won !== null && streak > 1) this.scene.sub.setText(`${this.names[won]}: ${streak} in a row`);
   }
 
   /** What the street wears, spot by spot. Nobody shuffles along when somebody else comes or goes. */
@@ -111,28 +143,38 @@ export class Ring extends Table {
     if (!this.quiet || ['match', 'ready'].includes(e.type)) super.show(e);
     if (!this.over) return;
     this.until = performance.now() + LINGER;
-    if (this.kind === 'duel') { this.flush(); return; }
+    if (this.kind === 'duel') {
+      this.flush();
+      this.send({ t: 'result', m: this.match, w: e.who });
+      return;
+    }
     this.scene.big.setText(`${this.names[e.who]} wins`);
     this.scene.sub.setText(`${this.names[1 - e.who]}, thou hast died...`);
   }
 
   epilogue(dt, keys) {
     if (!this.live && performance.now() > this.until) { this.sync(); return 0; }
-    if (this.kind === 'duel') return super.epilogue(dt, keys);
+    if (this.kind === 'duel' && !this.state.next) return super.epilogue(dt, keys);
     this.buttons();
     return this.idle(dt);
   }
 
   missing() { return this.state.live ? this.state.seats.map((id) => this.person(id)).find((x) => x && !x.on && x.id !== this.state.you) ?? null : null; }
 
-  promptText() { return this.kind === 'duel' ? super.promptText() : this.theyWant ? 'A rematch is offered' : ''; }
+  promptText() {
+    if (this.state.next) return this.state.next === this.me ? 'You are next!' : `${this.nextName} is next`;
+    return this.kind === 'duel' ? super.promptText() : this.theyWant ? 'A rematch is offered' : '';
+  }
 
   statusText() {
     if (this.lostAt != null) return 'Connection lost. Reconnecting...';
     if (!this.live) return this.state.note;
     const out = this.missing();
     if (out) return this.absence(out, KEPT);
-    if (this.kind === 'watch') return `Watching${this.hint}`;
+    if (this.kind === 'watch') {
+      const at = this.inLine, keys = this.hint !== '';
+      return `${at < 0 ? (keys ? 'Enter to put a coin down' : 'Watching') : at ? `You are ${NTH[at]} in line` : 'You are next'}${this.hint}`;
+    }
     return super.statusText();
   }
 }

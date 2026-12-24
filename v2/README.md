@@ -107,7 +107,9 @@ people, and beginner bots fill the empty places. On phones there are buttons on 
 
 - An open room is like the crowd round an arcade cabinet. The first two there fight, and everyone after them stands in the street and
   watches, in their own colours. People can arrive or leave at any time; whoever comes in the middle of a fight is brought up to date.
-  When a fighter leaves, or steps down to watch, the first to press *Step in* has the place. A fighter who drops out keeps it for 15 seconds.
+  Anyone watching can press Enter (or the button on a phone) to put a coin down, like a quarter on the edge of the cabinet. The winner stays
+  on and the next in line replaces the loser; if a fighter leaves, or steps down to watch, the next in line takes the place. With nobody in
+  line the same two can have a rematch, and an empty place goes to the first to press *Step in*. A fighter who drops out keeps it for 15 seconds.
 - When somebody drops out or goes quiet, the fight stops and a marshal runs in: "Hold!" The world carries on around it, people can talk, and
   the villagers explain where the missing knight has got to. Everyone gets a moment after "Fight on!" before it resumes. (`src/online/halt.js`)
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
