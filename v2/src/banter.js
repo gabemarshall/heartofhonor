@@ -14,8 +14,6 @@ const GRUNTS = 0.45;
 export const REMARKS = {
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
-  // Someone has just pulled off a lunge. The game itself never says what it was, or how.
-  lunge: [0.85, ["How'd they do that?!", 'What was THAT?!', 'Teach me that!', 'Did you see that?!', 'Do that again!', 'Is that allowed?', 'By the saints!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
   shove: [0.12, ['Push!', 'Get up!', 'Stay up!']],
   fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
@@ -24,6 +22,25 @@ export const REMARKS = {
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],
 };
+
+// A lunge has landed: the first of a match, the second, and any after that. The game never says what it was, or how.
+export const AWE = [
+  ['What was THAT?!', "How'd they do that?!", 'Did you see that?!', 'Is that allowed?'],
+  ['Impressive!', 'Again? Teach me that!', 'So it was no fluke!', "Now that's a thrust!"],
+  ['Never gets old!', 'Still got it!', 'Watch their feet!', 'Oof, that again!'],
+];
+const AWED = 0.1;                    // chance that anyone still remarks on it by the third
+
+/** How struck they still are by lunges. Start a new one with every match. */
+export class Awe {
+  constructor(luck = Math.random) { this.luck = luck; this.seen = 0; }
+
+  /** Another has landed. Returns what someone says, or null. */
+  line() {
+    const n = Math.min(this.seen++, AWE.length - 1);
+    return n < 2 || this.luck() < AWED ? pick(AWE[n], this.luck()) : null;
+  }
+}
 
 // When nobody has tried anything for a while. The first is the favourite.
 export const BORED = ['Get on with it!', 'Fight already!', 'Hit something!', 'Are they asleep?', 'Is this a dance?', "My supper's cold!", 'I paid for this?', 'Boo!', '*yawn*'];
@@ -133,6 +150,6 @@ export function cry({ x, who, kind, crippled }) {
 
 /** What an onlooker says about it, or null, which is most of the time. */
 export function remark(event, luck = Math.random) {
-  const [chance, lines] = REMARKS[event.surge || event.type === 'smash' ? 'lunge' : event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
+  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
   return luck() < chance ? pick(lines, luck()) : null;
 }

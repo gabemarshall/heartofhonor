@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
+import { Awe, HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -694,7 +694,11 @@ export class DuelScene extends Phaser.Scene {
     const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
     this.patience.saw(e.type);
-    this.heckle(() => remark(e));
+    if (this.awedBy !== this.duel) { // a new match: lunges are news again
+      this.awedBy = this.duel;
+      this.awe = new Awe();
+    }
+    this.heckle(() => (e.surge || e.type === 'smash' ? this.awe.line() : null) ?? remark(e));
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
     switch (e.type) {

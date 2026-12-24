@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BORED, CRIES, FED_UP, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, ROTTEN, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
+import { AWE, Awe, BORED, CRIES, FED_UP, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, ROTTEN, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= (PLEAS.includes(line) ? 26 : 21), line); // nobody is hurrying someone on their knees
     assert.ok([...line].every((c) => known.has(c)), line);
   }
@@ -66,4 +66,15 @@ test('the crowd grumbles only once a round has dragged on, and then more and mor
   assert.equal(count(-1200), 0);
   const [early, later] = [count(0), count(2400)];
   assert.ok(early >= 4 && later > early && later <= 11, `${early} ${later}`);
+});
+
+test('the first two lunges of a match amaze someone; after that it is old news', () => {
+  let later = 0;
+  for (let match = 0; match < 200; match++) {
+    const awe = new Awe();
+    assert.ok(AWE[0].includes(awe.line()));
+    assert.ok(AWE[1].includes(awe.line()));
+    for (let i = 0; i < 10; i++) later += awe.line() !== null;
+  }
+  assert.ok(later > 100 && later < 320, `${later} of 2000`);
 });

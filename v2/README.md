@@ -52,8 +52,8 @@ run, and in plate armour it costs more breath than a thrust: three back, or two 
   carries further, goes straight through a block, and whether it wounds or is blocked it beats their spear down to low, so a quick
   follow-up at mid or high catches anyone who does not raise it again. It takes most of a fresh knight's breath, and if it is
   parried or dodged you are open for a long time. Pressed too early it is a short, clumsy thrust with none of that. The game
-  never explains it: there is a heavier footfall and a glint when the moment comes, and a sound, a streak of light and a stir in
-  the crowd when it lands. Finding out how is up to the players.
+  never explains it: there is a heavier footfall and a glint when the moment comes, and a sound and a streak of light
+  when it lands. Someone in the crowd marvels at the first two of a match, and after that hardly ever. Finding out how is up to the players.
 - **Give ground:** back off fast to get out of reach. It is slower than a charge, so you cannot run for ever.
 
 **The dodge** is a sway: briefly untouchable, but it gives little ground, so there is a chance to strike back at a thrust that misses.
