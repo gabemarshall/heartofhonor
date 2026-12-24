@@ -1072,3 +1072,21 @@ test('knights killed through the body go in many ways, never the same twice runn
   const d = new Duel();
   for (let i = 0; i < 40; i++) { d.fighters[0].armed = false; assert.notEqual(kill(d, 0, 1), 'kneel', 'nothing to lean on'); }
 });
+
+test('a knight with no spear who tries to thrust begs instead, and is never held to it', () => {
+  const d = duel(120, W);
+  const f = d.fighters[0];
+  f.armed = false;
+  const first = run(d, 5, { 0: [A, {}] });
+  assert.equal(first.filter((e) => e.type === 'beg').length, 1);
+  assert.ok(!has(first, 'windup') && f.begging && f.state === 'guard');
+  assert.equal(run(d, 60, {}, [A, {}]).filter((e) => e.type === 'beg').length, 0, 'mashing does not repeat it at once');
+  const x = f.x;
+  run(d, 1, {}, [{ left: true }, {}]);
+  assert.ok(!f.begging && f.x < x, 'any step ends it');
+  run(d, 120);
+  assert.ok(has(run(d, 3, { 0: [A, {}] }), 'beg') && f.begging);
+  assert.ok(has(run(d, 3, { 0: [{ dodge: true }, {}] }), 'dodge') && !f.begging);
+  const armed = duel(120, W);
+  assert.ok(!has(run(armed, 20, { 0: [A, {}] }), 'beg'));
+});

@@ -130,7 +130,10 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       }
     } else sky = null;
 
-    if (!me.armed) return scramble(duel, me, foe, out, fwd, away, luck);
+    if (!me.armed) {
+      if (foe.armed && gap < 90 && me.beg === 0 && vain() < 0.008) out.attack = 1; // no spear: this only begs
+      return scramble(duel, me, foe, out, fwd, away, luck);
+    }
 
     // Aiming: let fly when it looks right, or never meant to.
     if (me.state === 'throw') {

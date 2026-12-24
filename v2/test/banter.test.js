@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BORED, CRIES, FED_UP, HEARD, JEERS, LOVED, Mood, Patience, REMARKS, ROTTEN, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
+import { BORED, CRIES, FED_UP, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, ROTTEN, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...ROTTEN, ...WARCRIES, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= 21, line);
     assert.ok([...line].every((c) => known.has(c)), line);
   }

@@ -112,6 +112,7 @@ export const TUNE = {
   bodyHeight: 28,      // it hits if the point comes down inside this box...
   bodyWidth: 7,        // ...(half its width)
   bareSpeed: 1.25,     // an unarmed knight runs
+  beg: 110,            // ...or, asked to thrust, begs for mercy. It costs nothing, does nothing, and any other move ends it
   pickup: 16,
   pickupReach: 14,
 
@@ -260,6 +261,9 @@ function freshState(side) {
     mute: 0,            // ticks left of ignoring thrust presses
     walked: 0,          // drives the walk cycle
     armed: true,        // false once the spear is thrown
+    beg: 0,             // ticks before they can beg again
+    begging: false,     // down on their knees
+    pleas: 0,           // times they have begged this round
     favor: 0,           // what the crowd thinks of them
     idle: 0,            // ticks since they last tried anything
     pity: 0,            // how much they have had thrown at them for the fight dragging on
@@ -432,6 +436,17 @@ export class Duel {
     } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup', 'splat', 'cry'].includes(f.state) && f.t > f.len) {
       this.enter(f, 'guard', 0);
     }
+
+    if (f.beg > 0) f.beg--;
+    if (f.bufAttack > 0 && f.state === 'guard' && !f.armed && this.phase === 'fight') {
+      f.bufAttack = 0;
+      if (f.beg === 0) {
+        f.beg = TUNE.beg;
+        f.begging = true;
+        this.emit('beg', { who: f.side, x: f.x, n: ++f.pleas });
+      }
+    }
+    if (move !== 0 || f.beg === 0 || f.armed || f.state !== 'guard') f.begging = false;
 
     if (f.state === 'cry' && f.t === TUNE.cryHeard) this.heard(f);
     if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * TUNE.lunge;

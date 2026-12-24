@@ -17,6 +17,7 @@ export const REMARKS = {
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
   shove: [0.12, ['Push!', 'Get up!', 'Stay up!']],
   fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
+  beg: [0.4, ['Get up!', 'Oh, the shame!', 'Show some mercy!', 'No mercy!', 'Ha!', 'Should have kept it!', 'Pathetic!']],
   throw: [0.5, ['Duck!', 'Heads up!', 'They threw it?!', 'Look out!']],
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],
@@ -51,6 +52,8 @@ export const HEARD = {
   again: ['Heard it!', 'Yes, yes...', 'Again?', 'So you said!', 'Less talk!'],
   talk: ['All talk, @!', 'Says who, @?', 'Prove it, @!', 'Ha! You, @?'],
 };
+// From a knight who goes to thrust and finds there is no spear in their hands.
+export const PLEAS = ['No, please!', 'Mercy!', 'Wait, wait!', 'I yield!', 'Not the face!', 'Have mercy!', 'Help!', "Let's talk!", 'I have children!', 'Mother!', 'You win! You win!', 'Spare me!'];
 // For a favourite, now and then.
 export const LOVED = ['Go on, @!', 'We love you, @!', 'My coin is on @!', 'Get them, @!', '@ for king!'];
 // When it has gone on far too long, however hard they are trying.
@@ -81,9 +84,11 @@ export class Scorn {
 }
 
 /** What a knight bellows. From the fight, not from chance, so online both players read the same. */
-export function warcry({ x, who, n }) {
+export const warcry = (event) => bellow(WARCRIES, event);
+export const plea = (event) => bellow(PLEAS, event);
+function bellow(list, { x, who, n }) {
   const v = Math.sin((x * 64 + who * 31 + n * 577) * 12.9898) * 43758.5453;
-  return WARCRIES[Math.floor((v - Math.floor(v)) * WARCRIES.length)];
+  return list[Math.floor((v - Math.floor(v)) * list.length)];
 }
 
 /** Cheers for a favourite, and the grumbling when a round will not end. Each `tick` returns a line, or null. */

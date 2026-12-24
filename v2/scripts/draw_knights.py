@@ -593,6 +593,25 @@ def bare_run(h):
     return out
 
 
+def beg(h):
+    """Down on both knees, hands clasped and shaking."""
+    knees = dict(back=(8, 31), front=(12, 31), kf=3, kb=1, sink=7)
+    up, down = dict(rfree=(10, -6), ffree=(3, -6)), dict(rfree=(11, -3), ffree=(4, -3))
+    return [
+        (4, P(sink=3, lean=1, kf=3, kb=2, back=(9, 31), front=(18, 31), plume=-2, rfree=(6, 3), ffree=(5, 2))),
+        (12, P(lean=1, head=(0, -1), plume=1, **knees, **up)),
+        (7, P(lean=2, head=(1, 0), **knees, **down)),
+        (7, P(lean=1, head=(0, -1), plume=1, **knees, **up)),
+        (7, P(lean=2, head=(1, 0), **knees, **down)),
+        (18, P(lean=1, head=(0, -1), plume=1, **knees, **up)),
+        (7, P(lean=2, head=(1, 0), **knees, **down)),
+        (7, P(lean=1, head=(0, -1), plume=1, **knees, **up)),
+        (7, P(lean=2, head=(1, 0), **knees, **down)),
+        (24, P(lean=1, head=(0, -1), plume=1, **knees, **up)),
+        (99, P(sink=3, lean=1, kf=3, kb=2, back=(9, 31), front=(18, 31), rfree=(5, 5), ffree=(4, 4))),
+    ]
+
+
 def bare_dodge(h):
     return [(t, {**p, "rfree": (1, 5), "ffree": (5, 0)}) for t, p in dodge(h)]
 
@@ -688,11 +707,11 @@ def victory(h):
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
-             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
+             bare_dodge=bare_dodge, beg=beg, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
              die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole)
 
 
-BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole")   # no spear in hand
+BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole")   # no spear in hand
 
 
 def topple(cv, deg, heel=(12, 31)):

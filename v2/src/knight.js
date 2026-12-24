@@ -137,6 +137,7 @@ export class Knight {
       case 'dodge': return this.at(f.armed ? 'dodge' : 'bare_dodge', t, { len: f.len });
       case 'guard': {
         const cycle = (step) => ((Math.floor(f.walked / step) % 8) + 8) % 8;
+        if (f.begging) return this.at('beg', TUNE.beg - f.beg);
         if (!f.armed) return walking ? ['bare_run', cycle(3)] : this.at('bare_idle', clock, { loop: true });
         if (walking) {
           if (f.legs) return ['limp', cycle(2)];

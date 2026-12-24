@@ -68,6 +68,7 @@ far: it just drops short. While a thrust is coming at you, holding up is only a 
 Flat throws are stopped by matching the height they come in at, steep ones by a raised spear. In Wounds a throw hits hard, drives them
 back and tears loose between you, but it cannot kill a fresh knight outright unless it drops on them from the sky. You cannot block
 while aiming, and a throw leaves you unarmed: you can run, dodge and pick up any spear you can reach, and nothing else.
+Pressing thrust with no spear only drops you to your knees to beg for mercy, until you move.
 
 **The crowd's favour** is never shown or explained in the game. Each knight has some. It drains from anyone who keeps backing off or
 goes five seconds without trying anything, and comes back with any honest attempt. When it is low the crowd jeers them by name; when it is

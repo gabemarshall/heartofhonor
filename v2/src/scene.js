@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, remark, warcry } from './banter.js';
+import { HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -642,6 +642,10 @@ export class DuelScene extends Phaser.Scene {
       case 'cry':
         this.sfx.cry();
         this.say(warcry(e), { side: e.who, wait: 14, lasts: 100 });
+        break;
+      case 'beg':
+        this.sfx.beg();
+        this.say(plea(e), { side: e.who, lasts: 85 });
         break;
       case 'heard':
         this.heckle(() => pick(HEARD[e.how], Math.random()).replaceAll('@', this.called[e.who]));
