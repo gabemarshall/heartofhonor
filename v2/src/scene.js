@@ -133,8 +133,8 @@ export class DuelScene extends Phaser.Scene {
     this.titleUi = [
       this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 }),
       (this.tagline = this.text(W / 2, 48)),
-      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'W S  spear height', 'C  thrust', 'V  dodge', 'C + V  throw']),
-      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'M  thrust', 'N  dodge', 'M + N  throw'])),
+      ...this.column(10, COLORS[0], ['RED', 'A D  move', 'A A  D D  sprint', 'W S  spear height', 'C  thrust', 'V  dodge', 'C + V  throw']),
+      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'M + N  throw'])),
       this.text(W / 2, 84, 'Match their height to block.', { color: 0xe8c9a0 }),
       this.text(W / 2, 93, 'Match it late to parry.', { color: 0xe8c9a0 }),
       this.text(W / 2, 102, 'Walk in together to bind.', { color: 0xe8c9a0 }),
@@ -153,7 +153,7 @@ export class DuelScene extends Phaser.Scene {
   }
 
   column(x, color, lines) {
-    return lines.map((line, i) => this.text(x, 66 + i * 9, line, { ox: 0, color: i ? 0xffffff : color }));
+    return lines.map((line, i) => this.text(x, 58 + i * 9, line, { ox: 0, color: i ? 0xffffff : color }));
   }
 
   // ---- screens ----
@@ -406,10 +406,14 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
-  /** Afterimages behind a dodging knight. */
+  /** Afterimages behind a dodging knight, dust and clanking under a running one. */
   trail(ticks) {
     if (!ticks) return;
     this.duel.fighters.forEach((f, i) => {
+      if ((f.state === 'charge' || f.state === 'retreat') && f.t > 0 && f.t % 5 === 0) {
+        this.sfx.clank();
+        this.dust.explode(3, f.x, GROUND - 1);
+      }
       if (f.state !== 'dodge' || f.t > 12 || f.t % 3) return;
       const b = this.knights[i].body;
       const ghost = this.add.sprite(b.x, b.y, b.texture.key, b.frame.name).setOrigin(0.5, 1).setAngle(b.angle).setAlpha(0.35);
@@ -456,6 +460,10 @@ export class DuelScene extends Phaser.Scene {
       case 'leap':
         this.sfx.dodge();
         this.dust.explode(12, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'sprint':
+        this.sfx.clank(0.12);
+        this.dust.explode(10, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'dodge':
         this.sfx.dodge();

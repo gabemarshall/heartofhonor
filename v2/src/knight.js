@@ -93,6 +93,10 @@ export class Knight {
         const stance = f.winded ? 'winded' : f.body ? 'bleed' : f.legs ? 'lame' : 'idle';
         return this.at(stance, clock, { loop: true });
       }
+      case 'charge':
+      case 'retreat':
+        if (!f.armed) return ['bare_run', (state === 'charge' ? Math.floor(t / 2.5) : 7 - Math.floor(t / 2.5)) & 7];
+        return [state, Math.floor(t / 2.5) % 8];
       case 'strike': return this.at('strike', t);
       case 'hurt': return this.at(`hurt_${f.wound}`, t, { len: f.len });
       case 'bind':

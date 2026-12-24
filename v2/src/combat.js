@@ -27,9 +27,21 @@ export const TUNE = {
   parryWindow: 14,     // move INTO the matching height this recently = parry
   parryRest: 18,       // hold still this long to earn another parry window
 
+  // The dodge is a sway, not a step: it makes them miss but gives little ground.
   dodge: 20,
-  dodgeSafe: 11,
+  sway: [1.75, 1.25, 0.25], // ground given per tick: early, middle, settling
+  dodgeSafe: 13,
   dodgeCooldown: 40,
+
+  // The sprint: double-tap a direction for a short run in armour. It buys distance, never safety.
+  sprintTicks: 20,
+  sprintCost: 28,      // three from fresh leave you nearly winded
+  chargeSpeed: 2,   // running in...
+  retreatSpeed: 1.5,   // ...or backing off
+  rushTicks: 10,       // a thrust started on the run keeps carrying you for this long...
+  rushSpeed: 1.75,     // ...at this speed
+  overrun: 8,         // extra time off balance when that thrust is stopped or misses
+  bindRush: 2,         // charging onto a matching spear locks it with this many taps in hand
 
   // The bind: both walk in at the same height and the spears lock.
   bindGap: 64,         // knights this close (and both advancing) lock spears
@@ -92,7 +104,7 @@ export const TUNE = {
   winded: 165,         // at this heart rate you are winded...
   recovered: 125,      // ...until it falls to this
   costThrust: 20,
-  costDodge: 14,
+  costDodge: 22,
   costParried: 15,
   costBlock: 6,
   calmStill: 0.25,
@@ -152,7 +164,7 @@ function freshState(side) {
   return {
     x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
     guard: 1,
-    state: 'guard',     // guard windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup dead
+    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup dead
     t: 0,               // ticks spent in this state
     len: 0,             // how long this state lasts
     spent: false,       // this strike has already connected
@@ -161,6 +173,9 @@ function freshState(side) {
     dodgeCd: 0,
     bufAttack: 0,
     bufDodge: 0,
+    bufSprint: 0,
+    sprintWay: 0,       // which way that sprint was asked for: 1 right, -1 left
+    rush: false,        // this thrust was started on the run
     bpm: TUNE.bpmRest,
     winded: false,
     body: 0,            // body wounds, in wounds mode
@@ -196,7 +211,7 @@ export class Duel {
 
   get gap() { return this.fighters[1].x - this.fighters[0].x; }
 
-  /** Inputs: left/right are held; `throw` is true while thrust and
+  /** Inputs: left/right are held; sprint is 1 (right) or -1 (left) on the tick a direction is double-tapped; `throw` is true while thrust and
    *  dodge are both held; up/down/dodge are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
   step(in0 = NO_INPUT, in1 = NO_INPUT) {
     this.events = [];
@@ -213,6 +228,7 @@ export class Duel {
         }
         if (inputs[i].attack && f.mute === 0) f.bufAttack = TUNE.buffer;
         if (inputs[i].dodge) f.bufDodge = TUNE.buffer;
+        if (inputs[i].sprint) { f.bufSprint = TUNE.buffer; f.sprintWay = inputs[i].sprint; }
       });
     }
     if (this.freeze > 0) {
@@ -270,15 +286,19 @@ export class Duel {
     } else if (f.state === 'guard') {
       if (f.bufDodge > 0 && f.dodgeCd === 0 && !f.winded) {
         f.bufDodge = 0;
+      f.bufSprint = 0;
         this.enter(f, 'dodge', TUNE.dodge);
         f.dodgeCd = TUNE.dodge + TUNE.dodgeCooldown;
         this.strain(f, TUNE.costDodge);
         this.emit('dodge', { who: f.side });
       } else if (f.bufAttack > 0 && f.armed) {
-        f.bufAttack = 0;
-        this.enter(f, 'windup', this.windupFor(f));
-        this.strain(f, TUNE.costThrust);
-        this.emit('windup', { who: f.side });
+        this.windUp(f, false);
+      } else if (f.bufSprint > 0 && !f.winded) {
+        const back = f.sprintWay !== f.dir;
+        f.bufSprint = 0;
+        this.enter(f, back ? 'retreat' : 'charge', TUNE.sprintTicks);
+        this.strain(f, TUNE.sprintCost);
+        this.emit('sprint', { who: f.side, back });
       } else {
         const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         if (want !== 0) {
@@ -287,9 +307,12 @@ export class Duel {
           f.advancing = want === f.dir;
         }
       }
+    } else if (f.state === 'charge' && f.bufAttack > 0 && f.armed) {
+      this.windUp(f, true);
     } else if (f.state === 'windup' && f.leap > 0 && f.bufAttack > 0 && f.t <= TUNE.leapTap) {
       f.bufAttack = 0;
       f.leap = 0;
+      f.rush = false;
       this.enter(f, 'leap', TUNE.leap);
       this.strain(f, TUNE.leapCost);
       this.emit('leap', { who: f.side });
@@ -298,14 +321,18 @@ export class Duel {
       f.spent = false;
       this.emit('strike', { who: f.side });
     } else if (f.state === 'strike' && f.t > f.len) {
-      this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0));
-    } else if (['recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup'].includes(f.state) && f.t > f.len) {
+      this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0) + this.overrun(f));
+    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup'].includes(f.state) && f.t > f.len) {
       this.enter(f, 'guard', 0);
     }
 
     if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * TUNE.lunge;
     if (f.state === 'leap' && f.t < TUNE.leapTicks) move = f.dir * TUNE.leapSpeed;
-    if (f.state === 'dodge') move = -f.dir * (f.t < 4 ? 3 : f.t < 10 ? 2 : 0.5) * (f.legs ? TUNE.limpDodge : 1);
+    if (f.state === 'dodge') move = -f.dir * TUNE.sway[f.t < 4 ? 0 : f.t < 10 ? 1 : 2] * (f.legs ? TUNE.limpDodge : 1);
+    if (f.state === 'charge') move = f.dir * TUNE.chargeSpeed * (f.legs ? TUNE.limp : 1);
+    if (f.state === 'retreat') move = -f.dir * TUNE.retreatSpeed * (f.legs ? TUNE.limp : 1);
+    if (f.state === 'windup' && f.rush && f.t < TUNE.rushTicks) move = f.dir * TUNE.rushSpeed * (f.legs ? TUNE.limp : 1);
+    f.advancing ||= f.state === 'charge';
     if (f.state === 'recoil' && f.t < 6) move = -f.dir;
     if (f.state === 'shoved' && f.t < 8) move = -f.dir * 2;
     if (f.state === 'hurt' && f.t < 8) move = -f.dir * 1.5;
@@ -314,6 +341,7 @@ export class Duel {
 
     if (f.bufAttack > 0 && f.state !== 'slip') f.bufAttack--; // a thrust asked for mid-slip always comes
     if (f.bufDodge > 0) f.bufDodge--;
+    if (f.bufSprint > 0) f.bufSprint--;
     if (f.leap > 0) f.leap--;
 
     const still = f.state === 'guard' && move === 0;
@@ -329,6 +357,7 @@ export class Duel {
     const want = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     if (want === 0 || !f.armed) return;
     const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind'
+      || f.state === 'charge' || f.state === 'retreat' || (f.state === 'windup' && f.rush) // a run commits you to a height
       || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
     const next = f.guard + want;
     if (locked || next < 0 || next > 2) return;
@@ -354,6 +383,7 @@ export class Duel {
     if (f.state === 'dodge') f.dodgeCd = 0;
     f.bufAttack = 0;
     f.bufDodge = 0;
+    f.bufSprint = 0;
     this.enter(f, 'throw', 0);
     this.emit('throwing', { who: f.side });
     return true;
@@ -462,6 +492,17 @@ export class Duel {
     return (this.wounds ? TUNE.woundWindup[f.guard] : TUNE.windup) + (f.winded ? TUNE.windedWindup : 0);
   }
 
+  windUp(f, rush) {
+    f.bufAttack = 0;
+    f.rush = rush;
+    this.enter(f, 'windup', this.windupFor(f));
+    this.strain(f, TUNE.costThrust);
+    this.emit('windup', { who: f.side });
+  }
+
+  /** Momentum costs extra balance when a thrust on the run comes to nothing. */
+  overrun(f) { return f.rush ? TUNE.overrun : 0; }
+
   enter(f, state, len) {
     f.state = state;
     f.t = 0;
@@ -503,12 +544,14 @@ export class Duel {
 
   shouldBind() {
     const [a, b] = this.fighters;
-    return this.bindCd === 0 && a.armed && b.armed && a.advancing && b.advancing
-      && a.guard === b.guard && this.gap <= TUNE.bindGap;
+    // Both walking in, or one charging onto a spear held ready at the same height.
+    const met = (a.advancing && b.advancing) || (a.state === 'charge' && b.state === 'guard') || (b.state === 'charge' && a.state === 'guard');
+    return this.bindCd === 0 && a.armed && b.armed && met && a.guard === b.guard && this.gap <= TUNE.bindGap;
   }
 
   startBind() {
-    this.bind = { t: 0, push: 0 };
+    const rush = this.fighters.reduce((n, f) => n + (f.state === 'charge' ? f.dir : 0), 0);
+    this.bind = { t: 0, push: rush * TUNE.bindRush };
     for (const f of this.fighters) {
       this.enter(f, 'bind', TUNE.bindTicks);
       f.taps = 0;
@@ -516,6 +559,7 @@ export class Duel {
       f.wantSlip = false;
       f.bufAttack = 0;
       f.bufDodge = 0;
+      f.bufSprint = 0;
     }
     this.freeze = 4;
     this.emit('bind', { height: this.fighters[0].guard });
@@ -638,12 +682,12 @@ export class Duel {
       if (res === 'hit') {
         (this.lethal(atk, def) ? dead : wounded).push(def);
       } else if (res === 'parry') {
-        this.enter(atk, 'stagger', TUNE.stagger);
+        this.enter(atk, 'stagger', TUNE.stagger + this.overrun(atk));
         this.strain(atk, TUNE.costParried);
         this.freeze = 9;
         this.emit('parry', { who: def.side, x: x + def.dir * 14, height: def.guard });
       } else {
-        this.enter(atk, 'recoil', TUNE.recoil);
+        this.enter(atk, 'recoil', TUNE.recoil + this.overrun(atk));
         this.strain(def, TUNE.costBlock);
         this.freeze = 4;
         this.emit('block', { who: def.side, x: x + def.dir * 14, height: def.guard });
@@ -665,6 +709,7 @@ export class Duel {
     this.enter(f, 'hurt', TUNE.hurt);
     f.bufAttack = 0;
     f.bufDodge = 0;
+    f.bufSprint = 0;
     this.strain(f, crippled(f) ? TUNE.winded : TUNE.shock);
     this.freeze = 8;
     this.emit('wound', { who: f.side, kind, crippled: crippled(f), x: f.x, height: kind === 'low' ? 0 : 1 });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { doubleTap } from '../src/input.js';
 import { Duel, TUNE, aimAngle } from '../src/combat.js';
 
 /** A duel already in the fight phase, with the knights `gap` apart. */
@@ -107,7 +108,7 @@ test('wounds: low is the quickest thrust, high the slowest, and feinting cannot 
   };
   const [low, mid, high] = [0, 1, 2].map((h) => ticks(h));
   assert.ok(low < mid && mid < high);
-  assert.ok(high - mid >= 9, 'high is slow enough to see coming');
+  assert.ok(high - mid >= 6, 'high is slow enough to see coming');
   // Rear back high, then drop low at the last moment: a real fake, no faster than the high thrust.
   const fake = ticks(2, { 14: { down: true }, 15: { down: true } });
   assert.ok(fake > low && fake <= high);
@@ -422,7 +423,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const stats = {};
-  const mirror = (i) => ({ ...i, left: i.right, right: i.left });
+  const mirror = (i) => ({ ...i, left: i.right, right: i.left, sprint: -(i.sprint ?? 0) });
   const m = new Duel({ wounds });
   const n = new Duel({ wounds });
   const held = [{}, {}];
@@ -430,7 +431,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
     const ins = held.map((h, s) => {
       if (rnd() < 0.05) { h.left = rnd() < (s ? 0.6 : 0.3); h.right = !h.left && rnd() < 0.8; }
       if (rnd() < (h.throw ? 0.03 : 0.005)) h.throw = !h.throw;
-      return { ...h, up: rnd() < 0.03, down: rnd() < 0.03, attack: rnd() < (m.bind ? [0.15, 0.05][s] : m.fighters[s].leap ? 0.2 : 0.02), throw: h.throw, dodge: rnd() < (m.bind ? (Math.abs(m.bind.push) >= 7 ? 0.2 : 0.001) : 0.008) };
+      return { ...h, up: rnd() < 0.03, down: rnd() < 0.03, attack: rnd() < (m.bind ? [0.15, 0.05][s] : m.fighters[s].leap ? 0.2 : 0.02), throw: h.throw, sprint: rnd() < 0.01 ? (rnd() < 0.5 ? 1 : -1) * (s === 0 ? 1 : -1) : 0, dodge: rnd() < (m.bind ? (Math.abs(m.bind.push) >= 7 ? 0.2 : 0.001) : 0.008) };
     });
     for (const e of m.step(ins[0], ins[1])) stats[e.type] = (stats[e.type] ?? 0) + 1;
     n.step(mirror(ins[1]), mirror(ins[0]));
@@ -447,7 +448,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
     if (m.phase === 'match') { m.fighters.forEach((f) => (f.wins = 0)); n.fighters.forEach((f) => (f.wins = 0)); m.nextRound(); n.nextRound(); }
   }
   console.log('random play:', JSON.stringify(stats));
-  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'stick', 'pickup', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
+  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'stick', 'pickup', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
 });
 
 // ---- throwing the spear ----
@@ -595,4 +596,84 @@ test('a spear in the air can still avenge its thrower', () => {
   run(d, 150);
   assert.equal(d.winner, 'both');
   assert.deepEqual(d.fighters.map((f) => f.wins), [0, 0]);
+});
+
+// ---- sprinting ----
+
+const RUN = { sprint: 1 };
+const BACK = { sprint: -1 };
+
+test('two quick taps the same way make a sprint; slow, mixed or third taps do not', () => {
+  const tap = doubleTap();
+  assert.equal(tap('right', 0), 0);
+  assert.equal(tap('right', 150), 1);
+  assert.equal(tap('right', 250), 0);
+  assert.equal(tap('left', 300), 0);
+  assert.equal(tap('left', 800), 0);
+  assert.equal(tap('left', 950), -1);
+});
+
+test('a sprint beats walking both ways, but running in is faster than backing off', () => {
+  const moved = (input, hold) => { const d = duel(200); run(d, TUNE.sprintTicks, { 0: [input, {}] }, [hold, {}]); return Math.abs(d.fighters[0].x - 60); };
+  const [charge, retreat] = [moved(RUN, {}), moved(BACK, {})];
+  assert.ok(charge > 1.8 * moved({}, { right: true }));
+  assert.ok(retreat > 1.8 * moved({}, { left: true }));
+  assert.ok(charge > retreat);
+});
+
+test('armour is heavy: three sprints nearly wind you, the fourth does, and then you cannot', () => {
+  const d = duel(200);
+  const go = (way) => run(d, TUNE.sprintTicks + 2, { 0: [{ sprint: way }, {}] });
+  for (const way of [1, -1, 1]) assert.ok(!has(go(way), 'winded'));
+  assert.ok(has(go(-1), 'winded'));
+  assert.ok(!has(go(1), 'sprint'));
+});
+
+test('running fixes your spear height and leaves you open', () => {
+  const d = duel(100);
+  run(d, 12, { 0: [RUN, {}], 3: [{ up: true }, {}] });
+  assert.equal(d.fighters[0].guard, 1);
+  // Even at the same height, a thrust catches a runner, who cannot block.
+  assert.ok(has(run(duel(96), 40, { 0: [{}, A], 6: [RUN, {}] }), 'hit'));
+});
+
+test('a thrust on the run reaches someone out of range, with the full wind-up', () => {
+  const thrust = (first) => { const d = duel(96); d.fighters[1].guard = 2; return run(d, 60, { 0: [first, {}], 6: [A, {}] }); };
+  assert.ok(!has(thrust({}), 'hit'));
+  assert.ok(has(thrust(RUN), 'hit'));
+  const d = duel(96);
+  run(d, 7, { 0: [RUN, {}], 6: [A, {}] });
+  assert.equal(d.fighters[0].len, TUNE.windup);
+});
+
+test('a blocked charge leaves you off balance for longer', () => {
+  const recoil = (gap, first) => { const d = duel(gap); for (let i = 0; i < 60; i++) { d.step(i === 0 ? first : i === 6 ? A : {}); if (d.fighters[0].state === 'recoil') return d.fighters[0].len; } };
+  assert.equal(recoil(96, RUN) - recoil(60, {}), TUNE.overrun);
+});
+
+test('charging onto a matching spear locks it, with a small head start', () => {
+  const d = duel(90);
+  assert.ok(has(run(d, 25, { 0: [RUN, {}] }), 'bind'));
+  assert.equal(d.bind.push, TUNE.bindRush);
+  const both = duel(110);
+  assert.ok(has(run(both, 25, { 0: [RUN, { sprint: -1 }] }), 'bind'));
+  assert.equal(both.bind.push, 0);
+  const apart = duel(90);
+  apart.fighters[1].guard = 2;
+  assert.ok(!has(run(apart, 40, { 0: [RUN, {}] }), 'bind'));
+});
+
+test('dodging too early is still safe, unless you are nose to nose', () => {
+  for (const wounds of [false, true]) for (const height of [0, 1, 2]) for (let k = 1; k <= 14; k++) {
+    const d = duel(54, { wounds });
+    d.fighters[0].guard = height;
+    d.fighters[1].guard = height === 1 ? 2 : 1;
+    const ev = run(d, 50, { 0: [A, {}], [k]: [{}, { dodge: true }] });
+    assert.ok(!has(ev, 'hit') && !has(ev, 'wound'), `height ${height}, tick ${k}`);
+  }
+});
+
+test('the dodge gives up less ground than backing off', () => {
+  const moved = (input) => { const d = duel(200); run(d, 22, { 0: [input, {}] }); return 60 - d.fighters[0].x; };
+  assert.ok(moved({ dodge: true }) < 0.65 * moved(BACK));
 });

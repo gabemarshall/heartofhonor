@@ -1,5 +1,6 @@
 // Keyboard + gamepads, read once per combat tick.
 // Held: left/right, and throw (thrust and dodge together, or a pad's right shoulder). Pressed (true for one tick): up/down/dodge.
+// Double-tapping left or right is a sprint that way.
 // Attack is a count, so fast tapping survives a low frame rate.
 
 const KEYS = [
@@ -8,11 +9,27 @@ const KEYS = [
 ];
 const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'demo', Digit2: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
+const DOUBLE = 220;   // ms between the two taps of a sprint
+
+/** Remembers one player's direction taps: call with each press, and it says when two make a sprint. */
+export function doubleTap() {
+  let last = null;
+  let at = -Infinity;
+  return (action, now) => {
+    const twice = action === last && now - at <= DOUBLE;
+    last = twice ? null : action; // a third tap starts over
+    at = now;
+    return twice ? (action === 'right' ? 1 : -1) : 0;
+  };
+}
+
 export class Controls {
   constructor() {
     this.held = [new Set(), new Set()];
     this.pressed = [new Set(), new Set()];
     this.attacks = [0, 0];
+    this.taps = [doubleTap(), doubleTap()];
+    this.sprint = [0, 0];
     this.system = new Set();
     this.padState = [{}, {}];
 
@@ -34,6 +51,7 @@ export class Controls {
 
   press(i, action) {
     if (action === 'attack') this.attacks[i]++;
+    else if (action === 'left' || action === 'right') this.sprint[i] = this.taps[i](action, performance.now()) || this.sprint[i];
     else this.pressed[i].add(action);
   }
 
@@ -56,7 +74,7 @@ export class Controls {
         up: down(12) || ay < -0.6, down: down(13) || ay > 0.6,
         attack: down(0) || down(2), dodge: down(1) || down(3), throw: down(5) || down(7), pause: down(9),
       };
-      for (const k of ['up', 'down', 'attack', 'dodge']) {
+      for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge']) {
         if (now[k] && !this.padState[i][k]) this.press(i, k);
       }
       for (const k of ['pause', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
@@ -71,11 +89,12 @@ export class Controls {
     const p = this.pressed[i];
     const input = {
       left: holding('left'), right: holding('right'),
-      up: p.has('up'), down: p.has('down'), attack: this.attacks[i], dodge: p.has('dodge'),
+      up: p.has('up'), down: p.has('down'), attack: this.attacks[i], dodge: p.has('dodge'), sprint: this.sprint[i],
       throw: !!this.padState[i].throw || (holding('attack') && holding('dodge')),
     };
     p.clear();
     this.attacks[i] = 0;
+    this.sprint[i] = 0;
     return input;
   }
 

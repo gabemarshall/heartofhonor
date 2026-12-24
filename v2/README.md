@@ -12,6 +12,7 @@ The single file plays when double-clicked, with no server or internet, so it is 
 | | Red | Blue |
 |---|---|---|
 | Move | A / D | Left / Right |
+| Sprint | A A / D D | Left Left / Right Right |
 | Raise / lower spear | W / S | Up / Down |
 | Thrust | C | M |
 | Dodge | V or E | N |
@@ -25,6 +26,15 @@ may use either side of the keyboard. Your opponent's temperament is picked at ra
 In Wounds a high thrust kills but is slow and easy to see coming, and a mid
 thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low thrust is quick and goes for the legs: once
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. Any hit after a parry kills.
+
+**The sprint:** double-tap a direction for a short run. Your spear height is fixed and you cannot block while you
+run, and in plate armour it costs more breath than a thrust: three from fresh leave you nearly winded.
+
+- **Charge:** thrust on the way in and your momentum carries you, but the wind-up is as long as ever, and if it is
+  stopped or misses you are off balance for longer. Run onto a spear held at your own height and you lock into a bind, two taps ahead.
+- **Give ground:** back off fast to get out of reach. It is slower than a charge, so you cannot run for ever.
+
+**The dodge** is a sway: briefly untouchable, but it gives little ground, so there is a chance to strike back at a thrust that misses.
 
 **The bind:** if both knights walk forward at the same height, the spears lock. Tap thrust to push. First
 to nine taps ahead wins (or whoever leads after two seconds). The loser is shoved back with their

@@ -298,14 +298,39 @@ def stagger(h):
 
 
 def dodge(h):
+    """A sway: the feet stay down, the weight drops onto the back leg and the chest swings out of the way."""
     return [
-        (2, P(sink=4, py=3, lean=1, back=(10, 31), front=(19, 31), kf=3, kb=2, a=-4)),
-        (3, P(up=3, lean=-2, hip=-1, py=0, a=-12, back=(12, 31), front=(23, 29), kf=1, plume=-4, skirt=3, px=-2)),
-        (5, P(up=5, sink=2, lean=-3, hip=-1, py=1, a=-14, back=(13, 29), front=(21, 28), kf=3, kb=2, plume=-4, skirt=3, px=-3)),
-        (3, P(up=1, sink=2, lean=-2, hip=-1, py=1, a=-8, back=(8, 31), front=(20, 30), kf=2, plume=-1, skirt=1, px=-2)),
-        (4, P(sink=5, py=4, lean=2, hip=-1, a=2, back=(7, 31), front=(20, 31), kf=4, kb=1, plume=2, skirt=-1)),
-        (4, P(sink=2, py=2, lean=1, back=(9, 31), front=(20, 31), kf=2, kb=0)),
+        (2, P(lean=-2, hip=-1, sink=1, a=-4, px=-1, back=(8, 31), front=(20, 31), kf=1, plume=1)),
+        (3, P(lean=-5, hip=-2, sink=2, py=1, a=-12, px=-3, back=(6, 31), front=(20, 31), kf=1, kb=-2, head=(-1, 1), plume=-3, skirt=2)),
+        (5, P(lean=-7, hip=-2, sink=3, py=2, a=-16, px=-4, back=(5, 31), front=(20, 30), kf=1, kb=-3, head=(-1, 1), plume=-4, skirt=2)),
+        (3, P(lean=-5, hip=-2, sink=3, py=2, a=-10, px=-3, back=(5, 31), front=(19, 31), kf=1, kb=-2, head=(-1, 1), plume=-1, skirt=1)),
+        (4, P(lean=-1, hip=-1, sink=2, py=2, a=-3, px=-1, back=(7, 31), front=(19, 31), kf=1, plume=2, skirt=-1)),
+        (4, P(lean=1, sink=1, py=1, back=(9, 31), front=(20, 31), kf=1, plume=1)),
     ]
+
+
+def charge(h):
+    """Running in plate, spear couched: heavy, bent forward, every step sinking."""
+    out = []
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        s, c = math.sin(a), math.cos(a)
+        down = abs(c) > 0.8
+        out.append((3, P(lean=4, hip=1, sink=2 + 2 * down, py=2 + 2 * down, px=-2, rh=1, fh=9, head=(1, 0), plume=3 + down, skirt=-1 - round(s),
+                         back=(16 - round(7 * c), 31 - round(4 * max(0, -s))), front=(16 + round(7 * c), 31 - round(4 * max(0, s))), kb=2, kf=2)))
+    return out
+
+
+def retreat(h):
+    """Scrambling backwards behind the spear."""
+    out = []
+    for i in range(8):
+        a = -i / 8 * 2 * math.pi
+        s, c = math.sin(a), math.cos(a)
+        down = abs(c) > 0.8
+        out.append((3, P(lean=-2, hip=-1, sink=2 + down, py=1 + down, px=1, plume=-3, skirt=2, head=(0, 0),
+                         back=(15 - round(6 * c), 31 - round(3 * max(0, -s))), front=(15 + round(6 * c), 31 - round(3 * max(0, s))), kb=1, kf=2)))
+    return out
 
 
 def bind(h):
@@ -462,7 +487,7 @@ def victory(h):
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
-             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory)
+             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat)
 
 
 BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win")   # no spear in hand

@@ -31,8 +31,16 @@ export const ACTS = [
     red: play({ 25: UP, 35: A }), blue: play({ 43: UP, 78: A }), expect: ['parry', 'hit'],
   },
   {
-    title: 'Dodge', note: 'A quick step back, briefly untouchable', gap: 60, ticks: 130,
+    title: 'Dodge', note: 'Sway out of the way, briefly untouchable', gap: 60, ticks: 130,
     red: play({ 25: UP, 35: A }), blue: play({ 47: { dodge: true } }), expect: ['dodge'],
+  },
+  {
+    title: 'Charge', note: 'Double-tap forward to run, and thrust on the way', gap: 112, ticks: 230,
+    red: play({ 15: DOWN, 30: { sprint: 1 }, 47: A }), blue: nothing, expect: ['sprint', 'hit'],
+  },
+  {
+    title: 'Give ground', note: 'Double-tap back. It costs you dearly', gap: 62, ticks: 190,
+    red: play({ 25: UP, 35: A }), blue: play({ 40: { sprint: 1 }, 90: { sprint: 1 } }), expect: ['sprint'], never: 'hit',
   },
   {
     title: 'The bind', note: 'Spears lock: tap to push', gap: 96, ticks: 190,
@@ -84,7 +92,7 @@ export const ACTS = [
     title: 'Mind the angle', note: 'What goes up...', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 560,
     red: (t) => ({ throw: t >= 10 && t < 210 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
   },
-  { title: 'Put it all together', bots: 1086, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'hit'] },
+  { title: 'Put it all together', bots: 2005, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
 ];
 

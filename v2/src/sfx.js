@@ -47,6 +47,7 @@ export class Sfx {
   }
 
   thrust() { this.noise(1800, 0.12, 0.35); }
+  clank(dur = 0.05) { this.noise(3400, dur, 0.16); this.noise(420, 0.09, 0.4); } // a plated footfall
   dodge() { this.noise(600, 0.16, 0.4); }
   parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
   lock() { this.noise(3200, 0.3, 0.4); this.tone('sawtooth', 420, 260, 0.25, 0.05); }

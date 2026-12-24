@@ -6,15 +6,16 @@ import { ARENA, TUNE, aimAngle, crippled, landsAfter, throwVelocity } from './co
 const REACT = [10, 17];   // 170 to 280ms
 export const NERVE = [12, 24];   // from the brink lighting up to pressing dodge
 
+// charge: how readily they run in from a distance. chase: how often they run down someone off balance or out of breath. back: how often a thrust or a charge sends them running.
 // leap: how often winning a bind is followed up with the double-tap lunge.
 export const STYLES = {
-  balanced: { range: [50, 84], attack: 0.05, calm: 145, match: 0.45, dodge: 0.2, tap: [6, 11], slip: 0.35, bait: 0.15, meet: 0.6, seek: 0.3, stop: 0.08, leap: 0.6 },
+  balanced: { range: [50, 84], attack: 0.05, calm: 145, match: 0.45, dodge: 0.2, tap: [6, 11], slip: 0.35, bait: 0.15, meet: 0.6, seek: 0.3, stop: 0.08, leap: 0.6, charge: 0.012, chase: 0.35, back: 0.12 },
   // Crowds you, forces binds, taps fast, spends its breath freely.
-  aggressive: { range: [44, 62], attack: 0.085, calm: 158, match: 0.55, dodge: 0.08, tap: [6, 8], slip: 0.1, bait: 0.45, meet: 1, seek: 0.65, stop: 0.1, leap: 0.9 },
+  aggressive: { range: [44, 62], attack: 0.085, calm: 158, match: 0.55, dodge: 0.08, tap: [6, 8], slip: 0.1, bait: 0.45, meet: 1, seek: 0.65, stop: 0.1, leap: 0.9, charge: 0.03, chase: 0.6, back: 0.04 },
   // Holds its ground, blocks and parries, slips at the brink, then punishes.
-  defensive: { range: [56, 72], attack: 0.02, calm: 138, match: 0.55, dodge: 0.12, tap: [8, 12], slip: 0.45, bait: 0.1, meet: 0.75, seek: 0.2, stop: 0.1, leap: 0.3 },
+  defensive: { range: [56, 72], attack: 0.02, calm: 138, match: 0.55, dodge: 0.12, tap: [8, 12], slip: 0.45, bait: 0.1, meet: 0.75, seek: 0.2, stop: 0.1, leap: 0.3, charge: 0.004, chase: 0.25, back: 0.1 },
   // Stays out of reach with a slow heart, and pounces when you are spent.
-  patient: { range: [66, 88], attack: 0.03, calm: 132, match: 0.42, dodge: 0.35, tap: [7, 11], slip: 0.35, bait: 0.1, meet: 0.25, seek: 0.05, stop: 0.12, leap: 0.4, pounce: 125 },
+  patient: { range: [66, 88], attack: 0.03, calm: 132, match: 0.42, dodge: 0.35, tap: [7, 11], slip: 0.35, bait: 0.1, meet: 0.25, seek: 0.05, stop: 0.12, leap: 0.4, pounce: 125, charge: 0.008, chase: 0.45, back: 0.25 },
 };
 
 // How good a one-player opponent is: slower or quicker to react, and likelier to do the right thing.
@@ -33,6 +34,7 @@ export function atLevel(style, level) {
     match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),
     attack: t.attack * l.attack, stop: t.stop * l.attack,
     tap: t.tap.map((n) => n * l.tap), slip: t.slip * l.slip, leap: Math.min(1, t.leap * l.leap),
+    charge: t.charge * l.attack, chase: Math.min(0.8, t.chase * l.attack), back: Math.min(0.2, t.back * l.defend),
   };
 }
 
@@ -47,6 +49,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let plan = null;     // answer to the thrust coming in
   let bind = null;     // plan for the current bind
   let punish = false;
+  let chase = null;                    // whether to run this opening down
   let react = between(taste.react);
   let seeking = luck() < taste.seek;   // wants a bind rather than a thrust
   let meets = luck() < taste.meet;     // will step in to one
@@ -55,6 +58,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let rise = null;                     // height to come up to after losing a bind
   let lob = null;                      // aiming a desperate throw: when to let go
   let sky = null;                      // what to do about a spear coming down
+  let run = null;                      // plan for a charge: when to thrust, if at all
+  let braced = null;                   // answer to their charge
   let ready = false;                   // slipped late on purpose, thrust already in mind
 
   return (duel) => {
@@ -129,17 +134,36 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     const noticed = foe.t >= react || (ready && foe.state === 'stumble')
       || (foe.state === 'recoil' && foe.t >= react - 8); // you feel a block land, so you answer sooner
     if (ready && foe.state === 'guard') ready = false;
-    if (plan === null && noticed && (foe.state === 'windup' || foe.state === 'leap') && gap < (foe.state === 'leap' ? 120 : 78)) {
+    // On the run: thrust once in reach, or keep going and lock spears if theirs is in the way.
+    if (me.state === 'charge') {
+      run ??= { at: 70 + luck() * 12, bind: luck() < 0.5 };
+      if (gap <= run.at && !(run.bind && foe.guard === me.guard && foe.state === 'guard')) out.attack = 1;
+      return out;
+    }
+    run = null;
+
+    // They are running at us, spear height fixed: meet it, catch them with a thrust, or give ground.
+    if (foe.state !== 'charge') braced = null;
+    else if (noticed && gap < 125) {
+      if (!braced) { const r = luck(); braced = r < taste.match ? 'match' : r < taste.match + taste.back ? 'back' : r < taste.match + taste.back + taste.stop * 2.5 ? 'stop' : 'stare'; }
+      if (braced === 'match') aim(foe.guard);
+      if (braced === 'back' && me.state === 'guard') out.sprint = -me.dir;
+      if (braced === 'stop' && me.state === 'guard' && gap < 84 && !spentMe) out.attack = 1;
+      if (braced !== 'stare') return out;
+    }
+
+    if (plan === null && noticed && (foe.state === 'windup' || foe.state === 'leap') && gap < (foe.state === 'leap' ? 120 : foe.rush ? 95 : 78)) {
       const r = luck();
-      plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : 'miss';
+      plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : r < taste.match + taste.dodge + taste.back ? 'back' : 'miss';
     }
     if (!['windup', 'leap', 'strike'].includes(foe.state)) plan = null;
     if (plan === 'match') aim(foe.guard);
     if (plan === 'dodge') { out.dodge = true; plan = 'miss'; }
+    if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.
     const open = ['stagger', 'stumble', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
-    if (!open) punish = false;
+    if (!open) { punish = false; chase = null; }
     else if (noticed) punish = true;
     if (punish && gap < 68 && !spentMe) {
       // Pick a height they are not holding before the thrust, low if that is quicker.
@@ -147,6 +171,14 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       if (!['stagger', 'stumble'].includes(foe.state) && me.guard === foe.guard) aim(side);
       if (me.state === 'guard') out.attack = 1;
       return out;
+    }
+    if (punish && gap < 104 && !spentMe && me.state === 'guard' && foe.len - foe.t > 14) {
+      chase ??= luck() < taste.chase; // too far to reach them standing: run
+      if (chase && nerve < 130) {
+        if (me.guard === foe.guard) aim(foe.guard === 1 ? 2 : 1);
+        else out.sprint = me.dir;
+        return out;
+      }
     }
     if (me.state !== 'guard' || plan) return out;
 
@@ -176,6 +208,10 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     else if (gap > want + 2) out[fwd] = true;
     else if (gap < want - 4) out[away] = true;
     if (luck() < 0.03) aim(Math.floor(luck() * 3));
+
+    // Run in from a distance when there is breath to spare, more so at someone who has none.
+    if (gap > 74 && gap < 118 && foe.armed && foe.state === 'guard' && !spentMe && nerve < taste.calm - 30
+      && luck() < taste.charge * (spent ? 3 : 1)) { out.sprint = me.dir; return out; }
 
     const urge = spent ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;
     if (gap < 66 && (me.guard !== foe.guard || !foe.armed) && !spentMe && nerve < taste.calm && luck() < urge) out.attack = 1;
