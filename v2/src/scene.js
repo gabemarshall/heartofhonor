@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { cry, remark } from './banter.js';
+import { Patience, cry, remark } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -122,6 +122,7 @@ export class DuelScene extends Phaser.Scene {
     this.remember();
     this.act = null;       // the demo act being shown
     this.speech = [];      // what people are saying
+    this.patience = new Patience();
     this.actIndex = 0;
     this.recorder = null;
     this.acc = 0;
@@ -536,7 +537,8 @@ export class DuelScene extends Phaser.Scene {
     this.crowd.react(e.type);
     const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
-    this.heckle(e);
+    this.patience.saw(e.type);
+    this.heckle(() => remark(e));
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
     switch (e.type) {
@@ -683,19 +685,24 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */
-  heckle(e) {
+  heckle(line) {
     if (this.speech.some((s) => s.by)) return;
     const off = this.view.planes.town.x - this.view.scroll;
     const seen = [...this.village.folk, ...this.crowd.people.filter((p) => p.livery !== undefined)].filter((p) => {
       const x = p.x + off;
       return x > 24 && x < W - 24 && this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - x) > 62);
     });
-    const line = seen.length ? remark(e) : null;
-    if (line) this.say(line, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
+    const words = seen.length ? line() : null;
+    if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
   }
 
   drawSpeech(ticks, cut) {
-    if (cut) this.speech.forEach((s) => { s.t = 999; });
+    if (cut) {
+      this.speech.forEach((s) => { s.t = 999; });
+      this.patience.calm();
+    }
+    const complaint = this.duel.phase === 'fight' && this.mode !== 'title' ? this.patience.tick(ticks) : null;
+    if (complaint) this.heckle(() => complaint);
     this.speech = this.speech.filter((s) => {
       s.t += ticks;
       const { t, text, by, side, half } = s;

@@ -20,6 +20,29 @@ export const REMARKS = {
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],
 };
+
+// When nobody has tried anything for a while. The first is the favourite.
+export const BORED = ['Get on with it!', 'Fight already!', 'Hit something!', 'Are they asleep?', 'Is this a dance?', "My supper's cold!", 'I paid for this?', 'Boo!', '*yawn*'];
+const PATIENCE = [480, 660];         // ticks of nothing before the first complaint...
+const MORE = [330, 540];             // ...and between the ones after it
+const EFFORT = new Set(['fight', 'windup', 'leap', 'bind', 'push', 'throwing', 'throw', 'hit', 'wound']);
+
+/** Knows when the crowd has had enough. Walking, dodging and changing height do not count as trying. */
+export class Patience {
+  constructor(luck = Math.random) { this.luck = luck; this.calm(); }
+  wait([a, b]) { this.left = a + this.luck() * (b - a); }
+  calm() { this.wait(PATIENCE); }
+  saw(type) { if (EFFORT.has(type)) this.calm(); }
+
+  /** Call while a fight is on. Returns a complaint, or null. */
+  tick(ticks) {
+    this.left -= ticks;
+    if (this.left > 0) return null;
+    this.wait(MORE);
+    return pick(BORED, this.luck() < 0.35 ? 0 : this.luck());
+  }
+}
+
 const last = new Map();
 /** A line from the list, never the same one twice running. `roll` is 0 to 1. */
 export function pick(list, roll) {
