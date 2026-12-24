@@ -785,13 +785,33 @@ test('it stuns, and a stunned knight cannot block', () => {
   assert.ok(has(run(d, 40, { 0: [{}, A] }), 'wound'));
 });
 
+test('a few steps back cost nothing, and coming forward soon after makes up for them', () => {
+  const back = [{ left: true }, {}];
+  const d = duel(100, W);
+  const f = d.fighters[0];
+  run(d, TUNE.giveGround, {}, back);
+  assert.ok(f.favor === 0 && f.given === TUNE.giveGround);
+  run(d, 45, {}, [{ right: true }, {}]);
+  assert.equal(f.given, 0);
+  run(d, 1, {}, [{ left: true }, {}]);
+  assert.ok(f.favor > 0);
+  // One step forward now and then is not enough to run away on.
+  const [away] = watch((i) => (i % 60 < 4 ? { right: true } : { left: true }), (i, { gap }) => (gap > 100 ? { left: true } : {}), 700);
+  assert.ok(away.fighters[0].favor < TUNE.scorned);
+  // A thrust in reach clears the slate.
+  const e = duel(60, W);
+  e.fighters[0].given = 170;
+  run(e, 3, { 0: [A, {}] });
+  assert.equal(e.fighters[0].given, 0);
+});
+
 test('trying, or catching your breath, or having no spear, is not shyness', () => {
-  const [tries, ev] = watch(() => ({ left: true }), rest, 60);
+  const [tries, ev] = watch(() => ({ left: true }), rest, 240);
   assert.ok(tries.fighters[0].favor < 0 && ev.length === 0);
   for (const why of [{ winded: true, bpm: 178 }, { armed: false }]) {
     const d = duel(100);
     Object.assign(d.fighters[0], why);
-    run(d, 60, {}, [{ left: true }, {}]);
+    run(d, 240, {}, [{ left: true }, {}]);
     assert.equal(d.fighters[0].favor, 0);
   }
   const d = duel(60);

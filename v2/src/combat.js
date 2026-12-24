@@ -122,7 +122,9 @@ export const TUNE = {
   favorMost: 200,      // as much as fighting alone can earn
   favorTried: 90,      // for a thrust in reach, a leap, a throw, a bind, or taking one on the spear
   triedWithin: 95,     // a thrust from further off than this fools nobody
-  shyAfter: 300,       // this long without trying anything counts as hanging back
+  shyAfter: 420,       // this long without trying anything counts as hanging back
+  giveGround: 180,     // ticks of backing off that nobody minds (a sprint back counts double)...
+  regain: 4,           // ...each tick forward makes up for this many, and any attempt for all of them
   scorned: -260,       // below this they start naming names
   pelted: -640,        // below this something rotten is on its way
   favorPelted: 330,    // which makes them feel better
@@ -266,6 +268,7 @@ function freshState(side) {
     pleas: 0,           // times they have begged this round
     favor: 0,           // what the crowd thinks of them
     idle: 0,            // ticks since they last tried anything
+    given: 0,           // ticks of ground given and not made up for
     pity: 0,            // how much they have had thrown at them for the fight dragging on
     wiped: 0,           // ticks for which nothing thrown can stun them
     cries: 0,           // battle cries this round
@@ -642,6 +645,7 @@ export class Duel {
 
   tried(f) {
     f.idle = 0;
+    f.given = 0;
     this.please(f, TUNE.favorTried);
   }
 
@@ -665,8 +669,15 @@ export class Duel {
     this.fighters.forEach((f, i) => {
       f.idle++;
       const back = moves[i] * f.dir < 0 && (f.state === 'guard' || f.state === 'retreat');
-      if (back && f.armed && !f.winded) f.favor -= f.state === 'retreat' ? 2 : 1;
-      else if (f.advancing) this.please(f, 1);
+      const cost = f.state === 'retreat' ? 2 : 1;
+      if (back && f.armed && !f.winded) {
+        // Stepping back is part of fighting. Only going on and on with it looks bad.
+        if (f.given >= TUNE.giveGround) f.favor -= cost;
+        else f.given += cost;
+      } else if (f.advancing) {
+        f.given = Math.max(0, f.given - TUNE.regain);
+        this.please(f, 1);
+      }
       if (f.favor > TUNE.favorMost && this.t % TUNE.favorFades === 0) f.favor--;
       if (f.idle > TUNE.shyAfter) f.favor--;
     });

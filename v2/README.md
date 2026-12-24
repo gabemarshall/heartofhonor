@@ -75,12 +75,13 @@ while aiming, and a throw leaves you unarmed: you can run, dodge and pick up any
 Pressing thrust with no spear only drops you to your knees to beg for mercy, until you move.
 
 **The crowd's favour** is never shown or explained in the game. Each knight has some. It drains from anyone who keeps backing off or
-goes five seconds without trying anything, and comes back with any honest attempt. When it is low the crowd jeers them by name; when it is
+goes seven seconds without trying anything. Three seconds of giving ground cost nothing, stepping forward quickly earns them back, and any
+attempt earns them all back. Favour comes back with any honest attempt. When it is low the crowd jeers them by name; when it is
 very low a villager throws something rotten, which stuns for a moment. It flies at a spot (where they stand, or where they are walking
 to) and does not follow anyone: moving off that spot, changing direction or dodging avoids it, and some throws are just bad. In a stalemate where
 neither is worse, both get it. Ordinary fights hardly ever come to that. The numbers are in `TUNE` under `favor`, the lines in `src/banter.js`.
 
-**The battle cry** is not mentioned in the game either: F for Red, full stop for Blue, a pad's left shoulder, the small button on a phone.
+**The battle cry** is in the help only as a way to hype the crowd, with nothing about what that is worth: F for Red, full stop for Blue, a pad's left shoulder, the small button on a phone.
 It takes nearly two seconds, during which nothing can be blocked, and a sliver of breath, so it is only for when there is plenty of room.
 The first of a round wins real favour, the second some, and after that they have heard it. From someone who has been running away it only
 makes things worse. It never causes a throw by itself, but whoever is better liked is spared first.
