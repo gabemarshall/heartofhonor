@@ -51,7 +51,7 @@ export class Crowd {
     this.y = groundY - STREET;
     this.clock = 0;
     this.people = SPOTS.map((x, i) => ({
-      x, spot: x,
+      x, y: this.y, spot: x,
       phase: i * 37,
       shadow: scene.add.rectangle(x, this.y, 16, 2, 0x000000, 0.3).setVisible(false),
       spear: scene.add.image(0, 0, 'spear').setTint(SHADE).setVisible(false),
