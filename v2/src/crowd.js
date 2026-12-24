@@ -24,12 +24,20 @@ export const GESTURES = {
 };
 const CHEER = [1, 2, 2, 1, 2, 2, 1].map((i) => [i, 7]); // victory frames: spear to the sky
 
-// Everyone waits differently: how long between fidgets, which ones, and what excites them. By place in LIVERIES.
+// Everyone waits differently: how long between fidgets, which ones, and what excites them. By place in LIVERIES;
+// a knight added there without a line here borrows one of these.
 export const TEMPERS = [
   { every: [110, 260], fidgets: ['lean', 'tap', 'ease'], pleased: 'fist', bold: 0.9 },      // Red: itching to be in there
   { every: [380, 800], fidgets: ['nod', 'glance'], pleased: 'nod', bold: 0.35 },            // Blue: made of stone
   { every: [70, 180], fidgets: ['tap', 'glance', 'ease', 'tap'], pleased: 'fist', bold: 0.7 }, // Green: cannot keep still
   { every: [180, 420], fidgets: ['thump', 'ease', 'nod'], pleased: 'thump', bold: 1 },      // Gold: likes to be noticed
+  { every: [200, 460], fidgets: ['nod', 'ease', 'glance'], pleased: 'nod', bold: 0.6 },     // Violet: a courteous judge of form
+  { every: [300, 700], fidgets: ['lean', 'thump'], pleased: 'thump', bold: 0.2 },           // Black: watches, and does not flinch
+  { every: [240, 520], fidgets: ['ease', 'glance'], pleased: 'nod', bold: 0.5 },            // Silver: has seen better
+  { every: [90, 220], fidgets: ['tap', 'thump', 'lean'], pleased: 'fist', bold: 1 },        // Orange: the loudest one here
+  { every: [260, 560], fidgets: ['ease', 'lean', 'nod'], pleased: 'nod', bold: 0.6 },       // Teal: taking notes
+  { every: [100, 240], fidgets: ['ease', 'tap', 'nod'], pleased: 'fist', bold: 1 },         // Pink: having a lovely time
+  { every: [320, 640], fidgets: ['ease', 'ease', 'glance'], pleased: 'thump', bold: 0.4 },  // Rust: an old hand with a bad back
 ];
 const between = ([a, b]) => a + Math.random() * (b - a);
 
