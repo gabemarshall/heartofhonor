@@ -6,9 +6,10 @@
 import { MAX_INPUT, isInt, knightName, parse } from './room.js';
 import { claim } from '../src/livery.js';
 import { CHECK as TALK, hears } from '../src/online/chat.js';
+import { KEPT } from '../src/online/halt.js';
 
 export const MOST = 10; // there are eleven colours, so everyone gets their own
-export const GRACE = { fight: 15000, idle: 60000 }; // how long someone who has dropped out keeps their place. Phones sleep.
+export const GRACE = { fight: KEPT, idle: 60000 }; // how long someone who has dropped out keeps their place. Phones sleep.
 
 const inputs = (v) => Array.isArray(v) && v.length <= 8000 && v.every((x) => isInt(x, MAX_INPUT));
 const match = (m) => isInt(m.m, 1e6);

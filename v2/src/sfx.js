@@ -55,6 +55,7 @@ export class Sfx {
   helm() { this.noise(2400, 0.08, 0.5); this.tone('square', 880, 860, 0.3, 0.07); this.tone('triangle', 1410, 1390, 0.45, 0.1, 0.01); } // struck like a bell
   clink(vol) { this.tone('triangle', 1250, 1180, 0.12, 0.12 * vol); this.noise(3000, 0.04, 0.25 * vol); }
   beg() { this.tone('triangle', 520, 660, 0.12, 0.12); this.tone('triangle', 640, 400, 0.3, 0.12, 0.13); } // a whimper
+  hold() { this.tone('sawtooth', 294, 292, 0.28, 0.07); this.tone('sawtooth', 220, 218, 0.6, 0.08, 0.26); this.tone('triangle', 440, 436, 0.6, 0.06, 0.26); } // a horn
   thud() { this.noise(160, 0.18, 0.9); this.noise(2200, 0.07, 0.2); }
   plant() { this.noise(3400, 0.08, 0.3); this.noise(180, 0.14, 0.8); } // the last step of a charge
   surge() { this.noise(420, 0.34, 0.8); this.tone('sawtooth', 90, 210, 0.22, 0.09); }

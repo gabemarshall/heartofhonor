@@ -108,6 +108,8 @@ people, and beginner bots fill the empty places. On phones there are buttons on 
 - An open room is like the crowd round an arcade cabinet. The first two there fight, and everyone after them stands in the street and
   watches, in their own colours. People can arrive or leave at any time; whoever comes in the middle of a fight is brought up to date.
   When a fighter leaves, or steps down to watch, the first to press *Step in* has the place. A fighter who drops out keeps it for 15 seconds.
+- When somebody drops out or goes quiet, the fight stops and a marshal runs in: "Hold!" The world carries on around it, people can talk, and
+  the villagers explain where the missing knight has got to. Everyone gets a moment after "Fight on!" before it resumes. (`src/online/halt.js`)
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
   the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight,
   and their knights stand in the background. Everyone picks a name and one of eleven
@@ -131,6 +133,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   each with their own temper.
 - `src/banter.js`: what wounded knights cry and what the crowd shouts. Add lines freely; keep them short.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
+- `src/marshal.js`: the marshal who stops an online fight that cannot go on. Drawn in code, like the villagers.
 - `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.
 - `src/light.js`: dusk, and the torches and windows that push it back. It only paints; it never touches the fight.
 - `src/sky.js`: clouds, and how much moon they leave. It runs off the time of day, so everyone online sees the same sky.

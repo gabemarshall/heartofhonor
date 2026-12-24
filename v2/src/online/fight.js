@@ -2,6 +2,7 @@
 import { Duel } from '../combat.js';
 import { Rollback } from './rollback.js';
 import { clean } from './chat.js';
+import { Halt } from './halt.js';
 
 /** Both players must run the same rules, so the server only pairs matching builds. */
 const BUILD = import.meta.env.VITE_BUILD ?? 'dev';
@@ -16,6 +17,7 @@ export class Online {
   constructor(scene, code, ui, extra = {}) {
     Object.assign(this, { scene, code, ui, token: newToken(), patience: 15000 }, extra);
     this.match = 0;
+    this.halt = new Halt(this);
     this.connect();
     this.pinger = setInterval(() => this.send({ t: 'p', c: Math.round(performance.now()) }), 1000);
   }
@@ -104,6 +106,9 @@ export class Online {
     this.myHashes = new Map();
     this.theirHashes = new Map();
     this.over = this.want = this.theyWant = false;
+    this.halt.reset();
+    this.idled = 0;
+    scene.marshal.dismiss();
     scene.slow = 0;
     scene.ground.clear();
     scene.knights.forEach((k) => k.reset());
@@ -149,7 +154,11 @@ export class Online {
     } else if (keys.has('talk')) scene.talker.open();
     else if (keys.has('pause') || keys.has('padstart')) this.ui.leaving();
     const drawn = this.over ? this.epilogue(dt, keys) : this.play(dt);
-    if (scene.online === this) this.draw(drawn);
+    if (scene.online !== this) return;
+    this.idled = this.halt.update(dt) ? this.idled + Math.min(dt, 100) / TICK : 0;
+    const idle = Math.floor(this.idled);
+    this.idled -= idle;
+    this.draw(drawn, idle);
   }
 
   // The match is won. Let the fallen fall, and offer a rematch.
@@ -174,6 +183,7 @@ export class Online {
     const ahead = (this.lead - this.theirLead) / 2;
     this.acc += Math.min(dt, 100) * (ahead > 0.5 ? 1 - clamp(ahead * 0.03, 0, 0.15) : 1);
     while (this.acc >= TICK && !this.over) {
+      if (this.halt.pausing) { this.acc = 0; this.buttons(); break; } // presses do not wait for the fight to resume
       if (!session.canAdvance) { this.acc = 0; session.stats.stalls++; this.stalled += dt; break; }
       this.acc -= TICK;
       this.stalled = 0;
@@ -194,10 +204,22 @@ export class Online {
     if (e.type === 'match') this.over = true;
   }
 
-  draw(ticks) {
+  /** A fighter who is not there, or null: { name }. Rooms know. */
+  missing() { return null; }
+  get myName() { return this.names[this.seat] ?? 'someone'; }
+  /** Whether the fight is waiting for buttons that have not come. */
+  get starved() { return !!this.session && !this.session.canAdvance; }
+
+  /** "Sir Joe has dropped out", and how long their place will be kept. */
+  absence(who, kept) {
+    const left = this.halt.on ? Math.ceil((kept - (performance.now() - this.halt.since)) / 1000) : 0;
+    return `${who.name} has dropped out${left > 0 ? ` · ${left}s` : ''}`;
+  }
+
+  draw(ticks, idle = 0) {
     const { scene } = this;
     scene.knights.forEach((k, i) => { if (scene.duel.fighters[i].state !== 'dead') k.drop = 0; }); // a guessed death was taken back
-    scene.drawFight(ticks);
+    scene.drawFight(ticks, idle);
     scene.tapText.forEach((t, i) => (i === this.seat ? t.setText(t.text.replace(/M/g, 'C')) : t.setVisible(false)));
     if (this.over) scene.prompt.setText(this.promptText());
     this.ui.status(this.statusText());

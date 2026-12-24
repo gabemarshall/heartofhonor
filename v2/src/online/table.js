@@ -19,6 +19,8 @@ export class Table extends Online {
 
   get ready() { return Math.min(this.feeds[0].length, this.feeds[1].length); }
 
+  get starved() { return this.kind === 'watch' ? this.live && this.tick >= this.ready && this.ready > 0 : this.kind === 'duel' && super.starved; }
+
   record(seat, s, v) {
     const f = this.feeds[seat];
     if (s > f.length) return false;

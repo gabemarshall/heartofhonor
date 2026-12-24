@@ -15,6 +15,7 @@ function beginner(side) {
 }
 
 const KEY = 'heart-of-honor-cup';
+const KEPT = 20000;  // how long someone who drops out can take to come back: absentFight in server/cup.js
 const LINGER = 3500; // time to enjoy the ending before the bracket comes up
 
 const store = (value) => { try { if (value) sessionStorage.setItem(KEY, JSON.stringify(value)); else sessionStorage.removeItem(KEY); } catch { /* private mode */ } };
@@ -170,13 +171,16 @@ export class Cup extends Table {
   desynced() { this.send({ t: 'desync', m: this.match }); }
   promptText() { return ''; }
 
+  missing() {
+    const { state } = this, g = state.games[state.now];
+    if (this.over || !g || state.m !== this.match || state.phase !== 'fight') return null;
+    return [g.a, g.b].map((p) => state.people.find((x) => x.id === state.slots[p].id)).find((x) => x && !x.on && x.id !== state.you) ?? null;
+  }
+
   statusText() {
     if (this.lostAt != null) return 'Connection lost. Reconnecting...';
-    const { state } = this, g = state.games[state.now];
-    if (!this.over && g && state.m === this.match) {
-      const out = [g.a, g.b].map((p) => state.people.find((x) => x.id === state.slots[p].id)).find((x) => x && !x.on);
-      if (out) return `${out.name} lost connection. Waiting...`;
-    }
+    const out = this.missing();
+    if (out) return this.absence(out, KEPT);
     if (this.kind === 'watch') return `Watching${this.hint}`;
     return this.stalled > 500 ? `Waiting for ${this.names[1 - this.seat]}...` : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`;
   }

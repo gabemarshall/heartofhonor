@@ -10,6 +10,7 @@ import { Ground } from './gore.js';
 import { Awe, HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
+import { Marshal } from './marshal.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { LIVERIES, dyeKnights } from './livery.js';
@@ -91,6 +92,7 @@ export class DuelScene extends Phaser.Scene {
     });
     const sconces = buildWalls(this, GROUND).map(({ x, y }) => this.village.addTorch(this, x, y));
     this.dim = this.add.rectangle(0, 0, W, GROUND, 0x0d0b1e, 0.6).setOrigin(0).setScrollFactor(0); // so words read over the houses
+    this.marshal = new Marshal(this, GROUND);
     this.knights = [new Knight(this, 0, GROUND), new Knight(this, 1, GROUND)];
     this.loose = [0, 1].map((i) => this.add.image(0, 0, 'spear').setFlipX(i === 1).setVisible(false)); // thrown spears
     for (let x = Math.floor(WORLD.left / 32) * 32; x < WORLD.right; x += 32) {
@@ -227,6 +229,7 @@ export class DuelScene extends Phaser.Scene {
 
   toTitle() {
     this.speech.forEach((line) => { line.t = 9999; });
+    this.marshal.dismiss();
     this.mode = 'title';
     this.act = null;
     this.music?.stop();
@@ -502,30 +505,33 @@ export class DuelScene extends Phaser.Scene {
     this.drawFight(ticks);
   }
 
-  /** Everything that follows from the duel's state. `ticks`: how many just passed. */
-  drawFight(ticks) {
+  /** Everything that follows from the duel's state. `ticks`: how many just passed. `idle`: how many passed for everybody else while the
+   *  duel itself was stopped. */
+  drawFight(ticks, idle = 0) {
+    const all = ticks + idle;
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
-    this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead, this.duel.fighters[1 - i]));
+    this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], all, i === 0 ? lead : -lead, this.duel.fighters[1 - i]));
     const [red, blue] = this.duel.fighters;
     const cut = this.view.follow(red.x, blue.x, ticks, this.mode === 'title' || this.shown !== this.duel);
     this.shown = this.duel;
     const { scroll, planes: { town } } = this.view;
     const at = (red.x + blue.x) / 2 - town.x; // where on the street the onlookers see the fight
-    this.village.draw(ticks, at);
+    this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
+    this.village.draw(all, at);
     this.sky.draw();
     this.shade();
-    this.light.draw(ticks, this.sky.moon, scroll);
+    this.light.draw(all, this.sky.moon, scroll);
     this.knights.forEach((k, i) => k.edge(0.6 * (1 - this.sky.moon) * (1 - this.light.at(this.duel.fighters[i].x, GROUND - 16))));
-    this.crowd.draw(ticks, at, !!this.duel.bind, scroll - town.x, cut);
+    this.crowd.draw(all, at, !!this.duel.bind, scroll - town.x, cut);
     this.drawBind(lead, ticks);
     this.drawThrown();
     this.drawPelts();
     this.trail(ticks);
     this.bleed(ticks);
     this.drawFallen(ticks);
-    this.drawSpeech(ticks, cut);
+    this.drawSpeech(all, cut, idle > 0);
     this.ground.flush();
-    this.drawHud(ticks);
+    this.drawHud(all);
   }
 
   /** A window sliding behind a house or a wall takes its glow with it. */
@@ -892,11 +898,12 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */
-  say(str, { side, by, wait = 0, lasts = by ? 100 : 75 }) {
+  say(str, { side, by, on, wait = 0, lasts = by ? 100 : 75 }) {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
-    const text = this.text(0, 0, str, { color: side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
-    this.speech.push({ text, side, by, lasts, t: -wait, half: text.width / 2 + 4 });
+    const text = this.text(0, 0, str, { color: on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
+    if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
+    this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });
   }
 
   /** Words from a real person, over the knight they are: `side` or `by`. In their own colour, and above whatever knights shout. */
@@ -934,14 +941,15 @@ export class DuelScene extends Phaser.Scene {
     return [...this.village.folk, ...others].filter((p) => p.x + off > 24 && p.x + off < W - 24);
   }
 
-  drawSpeech(ticks, cut) {
+  /** `on` in a line is anyone standing on the field: the marshal. Nobody complains of boredom during a `halt`. */
+  drawSpeech(ticks, cut, halt = false) {
     if (cut) {
       this.speech.forEach((s) => { s.t = 999; });
       this.patience.calm();
     }
-    const complaint = this.duel.phase === 'fight' && this.mode !== 'title' ? this.patience.tick(ticks) : null;
+    const complaint = this.duel.phase === 'fight' && this.mode !== 'title' && !halt ? this.patience.tick(ticks) : null;
     if (complaint) this.heckle(() => complaint);
-    if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind) {
+    if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind && !halt) {
       const jeer = this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
       if (jeer) this.heckle(() => jeer);
       const fed = this.mood.mutter(ticks, this.duel.t - TUNE.fedUp);
@@ -954,10 +962,10 @@ export class DuelScene extends Phaser.Scene {
     const said = [];
     this.speech = this.speech.filter((s) => {
       s.t += ticks;
-      const { t, text, by, side, half, lasts } = s;
+      const { t, text, by, side, on, half, lasts } = s;
       if (t > lasts) { text.destroy(); return false; }
-      const x = by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
-      let y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 : 46);
+      const x = on ? on.x : by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
+      let y = on ? GROUND - 42 : by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 : 46);
       if (s.dots) text.setText('.'.repeat(1 + (Math.floor(Math.max(0, t) / 18) % 3)));
       const at = Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half));
       // What people say goes above whatever is already being said there.
