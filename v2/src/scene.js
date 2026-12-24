@@ -5,7 +5,7 @@ import { Knight } from './knight.js';
 import { Sfx } from './sfx.js';
 import { paintBackdrop } from './backdrop.js';
 import { Ground } from './gore.js';
-import { ACTS, Act } from './demo.js';
+import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
 
@@ -211,7 +211,8 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- demo ----
 
-  startDemo(record) {
+  startDemo(record, acts = ACTS) {
+    this.acts = acts;
     this.controls.takeSystem();
     if (record) this.recorder = new Recorder(this.game, this.sfx);
     this.ground.clear();
@@ -220,12 +221,12 @@ export class DuelScene extends Phaser.Scene {
   }
 
   playAct(index) {
-    if (index >= ACTS.length) {
+    if (index >= this.acts.length) {
       if (this.recorder) { this.endDemo(true); return; }
       this.ground.clear();
       index = 0; // loop until someone presses a key
     }
-    const spec = ACTS[index];
+    const spec = this.acts[index];
     this.actIndex = index;
     this.act = new Act(spec);
     this.duel = this.act.duel;
@@ -300,6 +301,7 @@ export class DuelScene extends Phaser.Scene {
       }
       const go = ins.some((n) => n.attack > 0) || sys.has('start');
       if (sys.has('demo') || sys.has('record')) this.startDemo(sys.has('record'));
+      else if (sys.has('reel')) this.startDemo(false, REEL);
       else if (go && ready) this.startMatch();
     }
 

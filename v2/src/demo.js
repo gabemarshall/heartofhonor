@@ -96,6 +96,35 @@ export const ACTS = [
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
 ];
 
+/** After winning a bind: double-tap, then raise the spear in the air. */
+const leapUp = (t, { fighters: [me] }) => (me.leap === 38 || me.leap === 32 ? A : me.state === 'leap' && me.t === 4 ? UP : {});
+
+/** A short reel for someone who already knows the game: the newest moves, then real fights. */
+export const REEL = [
+  { title: 'Heart of Honor', card: true, gap: 152, ticks: 100 },
+  {
+    title: 'The sway', note: 'Lean out of the way, then answer', wounds: true, gap: 52, hurt: ['mid', null], ticks: 330,
+    red: play({ 30: UP, 45: A }), blue: play({ 63: { dodge: true }, 85: A }), expect: ['dodge', 'hit'],
+  },
+  {
+    title: 'The charge', note: 'Run them down', wounds: true, gap: 116, ticks: 330,
+    red: play({ 20: UP, 40: { sprint: 1 }, 58: A }), blue: nothing, expect: ['sprint', 'hit'],
+  },
+  {
+    title: 'Give ground', note: 'Let them overreach, then make them pay', wounds: true, gap: 118, hurt: ['mid', null], ticks: 400,
+    red: play({ 20: UP, 40: { sprint: 1 }, 54: A }), blue: play({ 62: { sprint: 1 }, 84: { sprint: -1 }, 90: A }), expect: ['sprint', 'sprint', 'sprint', 'hit'],
+  },
+  {
+    title: 'Crash into the bind', note: 'Charge a matching spear', wounds: true, gap: 98, ticks: 420,
+    red: both(play({ 30: { sprint: 1 } }), every(5, 56, 160), leapUp),
+    blue: every(11, 58, 118), expect: ['sprint', 'bind', 'shove', 'leap', 'hit'],
+  },
+  { title: '', bots: 185, styles: ['balanced', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'dodge', 'hit'] },
+  { title: '', bots: 31, styles: ['patient', 'patient'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'slip', 'hit'] },
+  { title: '', bots: 293, styles: ['patient', 'aggressive'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'parry', 'hit'] },
+  { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
+];
+
 /** Runs one act: next() gives this tick's two inputs, or null when it is finished. */
 export class Act {
   constructor(spec) {

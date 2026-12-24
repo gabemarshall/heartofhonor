@@ -53,6 +53,7 @@ Letting go very early calls it off. Straight up is a bad idea.
 
 **Demo:** on the title screen, 1 plays a scripted showcase and 2 records it to a video file (about a
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
+Pressing 3 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
 - `src/combat.js`: the rules, with no Phaser. All balance numbers are in `TUNE` at the top.
 - `src/scene.js`: screens, HUD, effects. `src/knight.js`: how each move is drawn.
