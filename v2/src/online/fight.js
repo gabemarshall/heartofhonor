@@ -1,4 +1,4 @@
-// One online fight between two people.
+// One online fight between two people: the connection, the clock and the buttons. The rooms it happens in build on this (table.js).
 import { Duel } from '../combat.js';
 import { Rollback } from './rollback.js';
 import { clean } from './chat.js';
@@ -42,43 +42,18 @@ export class Online {
   receive(m) {
     const { session } = this;
     switch (m.t) {
-      case 'seat':
-        this.seat = m.seat;
-        this.seated = true;
-        this.ui.status('');
-        this.wounds = m.wounds;
-        this.lostAt = null;
-        if (m.match) this.resync();
-        else this.ui.waiting(this.code);
-        break;
-      case 'start': this.begin(m.m, m.who); break;
-      case 'i':
-        if (m.m !== this.match || !session) return;
-        if (!session.receive(m.s, m.v) && performance.now() - (this.askedAt ?? -1e9) > 250) { this.askedAt = performance.now(); this.resync(); }
-        this.theirLead = m.a;
-        break;
-      case 'have':
-        if (m.m !== this.match || !session) return;
-        for (let s = m.n; s < session.local.length; s += 8000) this.send({ t: 'i', m: this.match, s, v: session.local.slice(s, s + 8000), a: 0 });
-        break;
       case 'h':
         if (m.m === this.match) { this.theirHashes.set(m.k, m.h); this.compare(m.k); }
         break;
       case 'p': this.send({ t: 'q', c: m.c }); break;
       case 'q': this.ping = Math.round(performance.now() - m.c); break;
-      case 'gone': this.away = true; break;
-      case 'back': this.away = false; this.resync(); break;
-      case 'again': this.theyWant = true; break;
       case 'said': case 'typing': this.heard(m); break;
-      case 'left': this.end('Your opponent has left.'); break;
     }
   }
 
   // ---- talking ----
 
-  /** Where somebody is standing, for scene.say. Here, people go by their seats. */
-  whereIs(who) { return { side: who }; }
-  get me() { return this.seat; }
+  // Each kind of room knows where somebody is standing, for scene.chat (whereIs), and which of them we are (me).
 
   heard({ t, from, s, on }) {
     const { scene } = this, at = scene.online === this && scene.chatty ? this.whereIs(from) : null;
@@ -107,16 +82,6 @@ export class Online {
 
   get hint() { return this.scene.controls.device === 'keys' ? ' · T to talk' : ''; }
 
-  resync() { if (this.session) this.send({ t: 'have', m: this.match, n: this.session.remote.length }); }
-
-  begin(match, who) {
-    this.names = who.map((x) => x.name);
-    this.stage(match);
-    this.scene.dress(who.map((x) => x.livery), this.names);
-    this.greet();
-    this.flush();
-  }
-
   greet() {
     const { scene, seat } = this;
     if (seat === null) scene.sub.setText('You are watching').setTint(0xffe9a0);
@@ -138,7 +103,7 @@ export class Online {
     this.acc = this.lead = this.theirLead = this.stalled = 0;
     this.myHashes = new Map();
     this.theirHashes = new Map();
-    this.over = this.want = this.theyWant = this.away = false;
+    this.over = this.want = this.theyWant = false;
     scene.slow = 0;
     scene.ground.clear();
     scene.knights.forEach((k) => k.reset());
@@ -190,7 +155,7 @@ export class Online {
   // The match is won. Let the fallen fall, and offer a rematch.
   epilogue(dt, keys) {
     const pressed = this.buttons();
-    if (!this.want && this.scene.duel.t > 60 && !this.ui.isOpen && (keys.has('start') || pressed.attack)) { this.want = true; this.send({ t: 'again' }); }
+    if (!this.want && this.scene.duel.t > 60 && !this.ui.isOpen && (keys.has('start') || pressed.attack)) { this.want = true; this.send({ t: 'again', m: this.match }); }
     return this.idle(dt);
   }
 
@@ -243,9 +208,8 @@ export class Online {
   statusText() {
     const them = this.names[1 - this.seat];
     return (this.lostAt != null ? 'Connection lost. Reconnecting...'
-      : this.away ? `${them} lost connection. Waiting...`
-        : this.stalled > 500 ? `Waiting for ${them}...`
-          : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`);
+      : this.stalled > 500 ? `Waiting for ${them}...`
+        : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`);
   }
 
   end(reason) {

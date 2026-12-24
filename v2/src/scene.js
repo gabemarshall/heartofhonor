@@ -951,16 +951,21 @@ export class DuelScene extends Phaser.Scene {
       const cheer = this.mood.cheer(ticks, star, this.called);
       if (cheer) this.heckle(() => cheer);
     }
+    const said = [];
     this.speech = this.speech.filter((s) => {
       s.t += ticks;
       const { t, text, by, side, half, lasts } = s;
       if (t > lasts) { text.destroy(); return false; }
       const x = by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
-      // Two fighters talking at once stand too close together for one line.
-      const y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 + side * 11 : 46);
+      let y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 : 46);
       if (s.dots) text.setText('.'.repeat(1 + (Math.floor(Math.max(0, t) / 18) % 3)));
-      text.setVisible(t >= 0).setAlpha(Math.min(1, (lasts - t) / 15))
-        .setPosition(Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half)), Math.round(y - Math.max(0, t) / 14));
+      const at = Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half));
+      // What people say goes above whatever is already being said there.
+      if (s.real && t >= 0) {
+        for (let i = 0; i < 9 && said.some((o) => Math.abs(o.at - at) < o.half + half && Math.abs(o.y - y) < 10); i++) y -= 5;
+        said.push({ at, y, half });
+      } else y -= Math.max(0, t) / 14;
+      text.setVisible(t >= 0).setAlpha(Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
       return true;
     });
   }

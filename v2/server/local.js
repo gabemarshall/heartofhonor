@@ -5,8 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Room, admit, isCode, newCode } from './room.js';
+import { admit, isCode, newCode } from './room.js';
 import { Cup } from './cup.js';
+import { Ring } from './ring.js';
 
 const port = Number(process.env.PORT ?? 8787);
 const lag = Number(process.env.LAG ?? 0), jitter = Number(process.env.JITTER ?? 0); // ms each way, for testing
@@ -19,7 +20,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/room' && req.method === 'POST') {
     let code;
     do code = newCode(); while (rooms.has(code));
-    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Room)(code, url.searchParams.get('wounds') !== '0', () => rooms.delete(code));
+    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Ring)(code, url.searchParams.get('wounds') !== '0', () => rooms.delete(code));
     rooms.set(code, room);
     setTimeout(() => room.empty && rooms.get(code) === room && rooms.delete(code), 60000).unref();
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code }));

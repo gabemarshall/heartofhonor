@@ -102,9 +102,12 @@ again straight away, so there is always a way through.
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
-**Online:** *Play Online* on the title screen. *Create room* is a duel; send the other player the link. *Tournament* takes two to four
+**Online:** *Play Online* on the title screen. *Create room* opens a room for up to ten; send people the link. *Tournament* takes two to four
 people, and beginner bots fill the empty places. On phones there are buttons on the screen; tap a direction twice to sprint.
 
+- An open room is like the crowd round an arcade cabinet. The first two there fight, and everyone after them stands in the street and
+  watches, in their own colours. People can arrive or leave at any time; whoever comes in the middle of a fight is brought up to date.
+  When a fighter leaves, or steps down to watch, the first to press *Step in* has the place. A fighter who drops out keeps it for 15 seconds.
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
   the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight,
   and their knights stand in the background. Everyone picks a name and one of eleven
@@ -137,7 +140,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
-- `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `cup.js` a tournament,
+- `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
+  an open room, `cup.js` a tournament, `chat.js` the talking,
   `lobby.js` the menus and bracket, `touch.js` the phone buttons.
-- `server/`: rooms and tournament rules, shared by `worker/index.js` (Cloudflare) and `server/local.js` (this machine).
+- `server/`: open rooms (`ring.js`) and tournaments (`cup.js`), shared by `worker/index.js` (Cloudflare) and `server/local.js` (this machine).
 - `scripts/play_online.js`, `scripts/play_tournament.js`: whole matches between real browser windows.

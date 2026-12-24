@@ -1,0 +1,112 @@
+// Open rooms, with no browser.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MOST, Ring } from '../server/ring.js';
+
+const rooms = [];
+const open = () => { const r = new Ring('BCDF', true, () => { r.shut = true; }); rooms.push(r); return r; };
+let n = 0;
+const person = (room, name, want = 0) => {
+  const p = { token: `${name}${++n}`.padEnd(16, 'x'), got: [] };
+  const sock = () => ({ send: (d) => p.got.push(JSON.parse(d)), close: (c) => { p.closed = c; } });
+  p.come = () => { p.sock = sock(); p.id = room.join(p.sock, p.token, name, want); return p; };
+  p.say = (m) => room.message(p.sock, JSON.stringify(m));
+  p.drop = () => room.closed(p.sock);
+  p.heard = (...t) => p.got.filter((m) => t.includes(m.t));
+  Object.defineProperty(p, 'state', { get: () => p.heard('ring').at(-1) });
+  return p.come();
+};
+const crowd = (count) => { const room = open(); return [room, Array.from({ length: count }, (_, i) => person(room, 'ABCDEFGHIJKL'[i]))]; };
+test.after(() => rooms.forEach((r) => r.members.forEach((x) => clearTimeout(x.timer))));
+
+test('the first two fight, in their own names and colours, and everyone after them watches', () => {
+  const [room, all] = crowd(MOST);
+  assert.ok(room.live && room.m === 1);
+  assert.deepEqual(room.seats, [all[0].id, all[1].id]);
+  assert.equal(new Set(room.members.map((x) => x.livery)).size, MOST, 'all wanted red');
+  assert.equal(all[4].state.people.length, MOST);
+  assert.equal(person(room, 'L').id, null, 'full');
+});
+
+test('someone who arrives in mid fight gets all of it, and what comes after', () => {
+  const [room, [a, b]] = crowd(2);
+  a.say({ t: 'i', m: 1, s: 0, v: [0, 0, 5], a: 0 });
+  b.say({ t: 'i', m: 1, s: 0, v: [0, 0, 6], a: 0 });
+  const c = person(room, 'C');
+  assert.deepEqual(c.heard('i').map((m) => [m.seat, m.v]), [[0, [0, 0, 5]], [1, [0, 0, 6]]]);
+  a.say({ t: 'i', m: 1, s: 2, v: [5, 7], a: 0 }); // overlapping what was sent before
+  assert.deepEqual(room.log[0], [0, 0, 5, 7]);
+  assert.equal(c.heard('i').length, 3);
+  assert.equal(b.heard('i').length, 2);
+  a.say({ t: 'i', m: 1, s: 9, v: [1], a: 0 });
+  assert.deepEqual(a.got.at(-1), { t: 'have', m: 1, n: 4 }, 'a gap is asked for');
+  c.say({ t: 'i', m: 1, s: 0, v: [1], a: 0 });
+  c.say({ t: 'again', m: 1 });
+  assert.deepEqual([room.log[0].length, room.again], [4, [false, false]], 'a watcher touches nothing');
+});
+
+test('a rematch takes both, and the watchers come along', () => {
+  const [room, [a, b, c]] = crowd(3);
+  a.say({ t: 'again', m: 1 });
+  assert.deepEqual([room.m, c.state.again], [1, [true, false]]);
+  b.say({ t: 'again', m: 1 });
+  assert.ok(room.m === 2 && c.state.m === 2 && room.log[0].length === 0);
+  b.say({ t: 'again', m: 1 });
+  assert.deepEqual(room.again, [false, false], 'a late press for the last fight');
+});
+
+test('when a fighter leaves or steps down, the first to step in has the place, and nobody else can take it', () => {
+  const [room, [a, b, c, d]] = crowd(4);
+  c.say({ t: 'up' });
+  assert.deepEqual(room.seats, [a.id, b.id], 'not while they are fighting');
+  b.say({ t: 'bye' });
+  assert.ok(!room.live && /B has left/.test(c.state.note));
+  const e = person(room, 'E');
+  assert.ok(!room.live, 'a newcomer does not walk past those already waiting');
+  d.say({ t: 'up' }); c.say({ t: 'up' });
+  assert.deepEqual([room.seats, room.live, room.m], [[a.id, d.id], true, 2]);
+  a.say({ t: 'down' });
+  assert.ok(!room.live && room.member(a.id) && room.seats[0] === null);
+  a.say({ t: 'up' });
+  assert.ok(room.live, 'they can change their mind');
+  assert.equal(e.state.m, 3);
+});
+
+test('left alone, you wait, and the next to come is your opponent', () => {
+  const [room, [a, b]] = crowd(2);
+  a.say({ t: 'bye' });
+  assert.deepEqual([room.live, room.seats], [false, [null, b.id]]);
+  const c = person(room, 'C');
+  assert.deepEqual([room.live, room.seats, room.m], [true, [c.id, b.id], 2]);
+});
+
+test('a dropped fighter keeps their place for a while, a dropped watcher disturbs nobody, and the last one out shuts the door', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [room, [a, b, c]] = crowd(3);
+  a.say({ t: 'i', m: 1, s: 0, v: [0, 3], a: 0 });
+  a.drop();
+  assert.ok(room.live && b.state.people[0].on === false);
+  t.mock.timers.tick(10000);
+  a.got = []; a.come();
+  assert.ok(room.live && room.m === 1);
+  assert.deepEqual(a.heard('i', 'have'), [{ t: 'i', m: 1, seat: 0, s: 0, v: [0, 3], a: 0 }, { t: 'have', m: 1, n: 2 }]);
+  t.mock.timers.tick(60000);
+  assert.ok(room.live, 'the clock stopped when they came back');
+  c.drop(); t.mock.timers.tick(61000);
+  assert.ok(room.live && room.members.length === 2);
+  a.drop(); t.mock.timers.tick(16000);
+  assert.ok(!room.live && room.members.length === 1);
+  b.say({ t: 'bye' });
+  assert.ok(room.empty && room.shut);
+});
+
+test('everyone hears everyone; pings and checks stay between the fighters; nonsense is shown the door', () => {
+  const [, [a, b, c]] = crowd(3);
+  for (const s of ['Boo!', 'Boo!']) c.say({ t: 'say', s });
+  b.say({ t: 'typing', on: true });
+  assert.deepEqual(a.heard('said', 'typing'), [{ t: 'said', s: 'Boo!', from: c.id }, { t: 'typing', on: true, from: b.id }]);
+  a.say({ t: 'p', c: 5 }); b.say({ t: 'q', c: 5 }); a.say({ t: 'h', m: 1, k: 60, h: 9 }); c.say({ t: 'p', c: 7 });
+  assert.deepEqual([a.heard('q').length, b.heard('p', 'h').length, c.heard('p', 'h', 'q').length], [1, 2, 1]);
+  c.say({ t: 'say', s: 7 });
+  assert.equal(c.closed, 4007);
+});

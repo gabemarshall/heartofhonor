@@ -71,7 +71,7 @@ console.log('rematch started');
 await blue.locator('#touch .menu').tap();
 await shot(blue, '10-leave');
 await blue.getByText('Leave', { exact: true }).tap();
-await red.getByText('Your opponent has left.').waitFor();
+await red.getByText('has left.').waitFor();
 console.log('leaving works');
 // Local play against a bot still runs.
 await red.getByText('Back').click();

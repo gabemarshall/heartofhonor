@@ -3,7 +3,8 @@ import { outfit } from './livery.js';
 import { STREET } from './village.js';
 import { wind } from './light.js';
 
-const SPOTS = [58, 262];      // clear of where the fighters start
+// Where they stand, best places first. The first two are clear of where the fighters start; a full street has to squeeze in.
+const SPOTS = [58, 262, 30, 290, 146, 174, 82, 238];
 const PACE = 0.8;             // walking along the rail to keep the fight in view
 const SHADE = 0xd9cbd6;       // a touch of dusk, so nobody mistakes them for a fighter
 
@@ -59,9 +60,10 @@ export class Crowd {
     }));
   }
 
-  /** Who is watching, as liveries. */
-  seat(liveries) {
+  /** Who is watching, as liveries, spot by spot; undefined for an empty one. `during` a fight, only what has changed. */
+  seat(liveries, during = false) {
     this.people.forEach((p, i) => {
+      if (during && p.livery === liveries[i]) return;
       p.livery = liveries[i];
       p.steps = null;    // the gesture under way
       const here = p.livery !== undefined;
@@ -70,8 +72,9 @@ export class Crowd {
       p.temper = TEMPERS[p.livery % TEMPERS.length];
       p.next = this.clock + between(p.temper.every);
       p.body.setTexture(outfit(p.livery, 0).moves);
+      if (during) p.x += p.spot < 160 ? -70 : 70; // they come walking up
     });
-    this.draw(0, 160);
+    if (!during) this.draw(0, 160);
   }
 
   /** `wait`: ticks before it starts, so they never move as one. */

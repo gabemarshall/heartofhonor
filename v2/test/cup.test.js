@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Cup, TIMES } from '../server/cup.js';
-import { Room, knightName } from '../server/room.js';
+import { knightName } from '../server/room.js';
 import { LIVERIES } from '../src/livery.js';
 import { CHAT, clean, hears } from '../src/online/chat.js';
 
@@ -128,13 +128,6 @@ test('colours: first come, first served, and nobody starts until all are locked 
   a.say({ t: 'pick', c: LIVERIES.length }); assert.equal(a.closed, 4007);
 });
 
-test('a duel starts with two names and two colours', () => {
-  const room = new Room('BCDF', true); const got = [];
-  const sock = () => ({ send: (d) => got.push(JSON.parse(d)), close() {} });
-  room.join(sock(), 'a'.repeat(16), 'Bob', 4); room.join(sock(), 'b'.repeat(16), 'Sir Bob', 4);
-  assert.deepEqual(got.at(-1).who, [{ name: 'Sir Bob', livery: 4 }, { name: 'Sir Bob 2', livery: 0 }]);
-});
-
 test.after(() => sockets.forEach((c) => clearInterval(c.timer)));
 
 test('messages are short, plain, and not too frequent', () => {
@@ -147,22 +140,6 @@ test('messages are short, plain, and not too frequent', () => {
   assert.equal(say('two', 1000), null);
   assert.equal(say('   ', 4000), null);
   assert.equal(say('three', CHAT.rest), 'three');
-});
-
-test('in a duel the other player hears you, and floods and nonsense go nowhere', () => {
-  const room = new Room('BCDF', true), got = [[], []];
-  const socks = got.map((g) => ({ send: (d) => g.push(JSON.parse(d)), close(c) { this.code = c; } }));
-  room.join(socks[0], 'a'.repeat(16), 'Ann', 0);
-  const say = (i, m) => room.message(socks[i], JSON.stringify(m));
-  say(0, { t: 'say', s: 'anyone?' });
-  room.join(socks[1], 'b'.repeat(16), 'Bob', 1);
-  for (const s of ['hi', 'hi', 'hi']) say(0, { t: 'say', s });
-  say(1, { t: 'typing', on: true });
-  const heard = (i) => got[i].filter((m) => ['said', 'typing'].includes(m.t));
-  assert.deepEqual(heard(1), [{ t: 'said', s: 'hi', from: 0 }]);
-  assert.deepEqual(heard(0), [{ t: 'typing', on: true, from: 1 }]);
-  say(1, { t: 'say', s: 7 });
-  assert.equal(socks[1].code, 4007);
 });
 
 test('in a tournament everyone hears everyone, watchers included, and a chatterbox does not spoil the fight', () => {

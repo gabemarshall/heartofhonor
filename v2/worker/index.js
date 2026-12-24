@@ -1,12 +1,13 @@
 // Cloudflare: static files come from dist/, rooms are Durable Objects.
 import { DurableObject } from 'cloudflare:workers';
-import { Room, admit, isCode, newCode } from '../server/room.js';
+import { admit, isCode, newCode } from '../server/room.js';
 import { Cup } from '../server/cup.js';
+import { Ring } from '../server/ring.js';
 
 export class DuelRoom extends DurableObject {
   open(code, wounds, kind) {
     if (this.room) return false;
-    this.room = new (kind === 'cup' ? Cup : Room)(code, wounds, () => { this.room = null; clearTimeout(this.unused); });
+    this.room = new (kind === 'cup' ? Cup : Ring)(code, wounds, () => { this.room = null; clearTimeout(this.unused); });
     this.unused = setTimeout(() => { if (this.room?.empty) this.room = null; }, 60000);
     return true;
   }

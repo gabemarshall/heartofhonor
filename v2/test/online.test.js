@@ -5,6 +5,7 @@ import { STAND_INS, STYLES, atLevel, makeBot } from '../src/bots.js';
 import { MAX_INPUT, Rollback, decode, encode, hashState, save } from '../src/online/rollback.js';
 import * as trig from '../src/trig.js';
 import * as server from '../server/room.js';
+import { Ring } from '../server/ring.js';
 
 test('every button survives the wire', () => {
   for (const b of [{ left: true }, { right: true }, { up: true }, { down: true }, { dodge: true }, { cry: true }, { upHeld: true }, { sprint: 1 }, { sprint: -1 }, { attack: 2 }, { attack: true, sprint: -1, right: true }]) {
@@ -87,7 +88,7 @@ test('the beginner bot loses to an ordinary player', () => {
 
 test('only matching versions of the game may meet', () => {
   const sock = () => ({ send() {}, close(code) { this.code = code; } });
-  const room = new server.Room('BCDF', true); const [a, b, c] = [sock(), sock(), sock()];
+  const room = new Ring('BCDF', true); const [a, b, c] = [sock(), sock(), sock()];
   const q = (k, build) => new URLSearchParams({ k: k.repeat(20), b: build });
   assert.equal(server.admit(room, a, q('a', 'one')), true);
   assert.equal(server.admit(room, b, q('b', 'two')), false);

@@ -2,9 +2,10 @@
 //   duel   against a person, over rollback
 //   bot    against a stand-in that runs on this machine, with no lag at all
 //   watch  someone else's fight, replayed from both players' buttons
-import { Online, TICK } from './fight.js';
+import { TICK } from './fight.js';
+import { Table } from './table.js';
 import { STAND_INS, atLevel, makeBot } from '../bots.js';
-import { decode, encode } from './rollback.js';
+import { encode } from './rollback.js';
 
 /** A stand-in for a missing player. */
 function beginner(side) {
@@ -15,12 +16,11 @@ function beginner(side) {
 
 const KEY = 'heart-of-honor-cup';
 const LINGER = 3500; // time to enjoy the ending before the bracket comes up
-const BUFFER = 8;    // ticks a watcher stays behind, to hide uneven arrival
 
 const store = (value) => { try { if (value) sessionStorage.setItem(KEY, JSON.stringify(value)); else sessionStorage.removeItem(KEY); } catch { /* private mode */ } };
 export const savedSeat = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
 
-export class Cup extends Online {
+export class Cup extends Table {
   constructor(scene, code, ui, extra) {
     super(scene, code, ui, { patience: 120000, ...extra });
   }
@@ -75,12 +75,9 @@ export class Cup extends Online {
     this.seat = seat < 0 ? null : seat;
     this.kind = seat < 0 ? 'watch' : state.slots[places[1 - seat]].id === 0 ? 'bot' : 'duel';
     this.stage(state.m);
-    this.feeds = [[], []];
-    this.tick = 0;
-    this.quiet = false;
+    this.blank();
     this.bot = null;
     this.awaiting = this.seat !== null && state.so?.[this.seat] > 0;
-    this.idleSince = performance.now();
     if (this.kind === 'bot') this.session = null;
     const { scene } = this;
     this.result = null;
@@ -101,27 +98,15 @@ export class Cup extends Online {
   }
   get me() { return this.state.you; }
 
-  get ready() { return Math.min(this.feeds[0].length, this.feeds[1].length); }
+  get live() { return this.state.phase === 'fight'; }
 
   feed(m) {
-    const add = (seat, v) => {
-      const f = this.feeds[seat];
-      if (m.s > f.length) return false;
-      for (let i = f.length - m.s; i < v.length; i++) f.push(v[i]);
-      return true;
-    };
-    let whole;
     if (m.seat === this.seat) this.awaiting = false;
-    if (this.kind === 'duel') {
-      if (m.seat === this.seat) { this.session.recall(m.s, m.v); this.sent = Math.max(this.sent, Math.min(m.s + m.v.length, this.session.local.length)); return; }
-      whole = this.session.receive(m.s, m.v);
-      this.theirLead = m.a;
-    } else {
-      whole = add(m.seat, m.v);
-      if (m.w) whole = add(1 - m.seat, m.w) && whole;
-      if (this.kind === 'bot') this.sent = Math.max(this.sent, this.ready);
-    }
-    if (!whole && performance.now() - (this.askedAt ?? -1e9) > 250) { this.askedAt = performance.now(); this.send({ t: 'have', m: this.match }); }
+    if (this.kind === 'duel') return super.feed(m);
+    // Whoever fights a stand-in sends its buttons along with their own, as `w`.
+    const whole = this.record(m.seat, m.s, m.v) && (!m.w || this.record(1 - m.seat, m.s, m.w));
+    if (this.kind === 'bot') this.sent = Math.max(this.sent, this.ready);
+    if (!whole) this.ask();
   }
 
   flush() {
@@ -138,24 +123,7 @@ export class Cup extends Online {
 
   play(dt) {
     if (this.awaiting) { this.buttons(); return 0; }
-    if (this.kind === 'duel') {
-      // Back from a reload: run through what we already did.
-      this.quiet = this.session.behind;
-      for (let n = 0; this.session.behind && this.session.canAdvance && !this.over && n < 600; n++) {
-        this.session.advance();
-        this.session.settle().forEach((e) => this.show(e));
-      }
-      this.quiet = false;
-      return super.play(dt);
-    }
-    return this.kind === 'bot' ? this.playBot(dt) : this.watch(dt);
-  }
-
-  step() {
-    const { duel } = this.scene, t = this.tick++;
-    const drawn = duel.freeze === 0 ? 1 : 0;
-    for (const e of duel.step(decode(this.feeds[0][t]), decode(this.feeds[1][t]))) this.show(e);
-    return drawn;
+    return this.kind === 'bot' ? this.playBot(dt) : super.play(dt);
   }
 
   playBot(dt) {
@@ -172,28 +140,6 @@ export class Cup extends Online {
       drawn += this.step();
     }
     this.flush();
-    return drawn;
-  }
-
-  watch(dt) {
-    this.scene.controls.take(0); this.scene.controls.take(1);
-    let drawn = 0;
-    const behind = this.ready - this.tick;
-    if (behind > 180) { // just arrived: catch up in silence
-      this.quiet = true;
-      for (let n = 0; n < 2000 && this.ready - this.tick > BUFFER && !this.over; n++) this.step();
-      this.quiet = false;
-      this.acc = 0;
-      return 1;
-    }
-    this.acc += Math.min(dt, 100) * (behind > 45 ? 1.5 : behind > BUFFER * 2 ? 1.08 : behind < BUFFER / 2 && this.state.phase === 'fight' ? 0.92 : 1);
-    while (this.acc >= TICK && !this.over) {
-      if (this.tick >= this.ready) { this.acc = 0; break; }
-      this.acc -= TICK;
-      this.idleSince = performance.now();
-      drawn += this.step();
-    }
-    if (this.state.phase !== 'fight' && performance.now() - this.idleSince > 1000) this.sync();
     return drawn;
   }
 

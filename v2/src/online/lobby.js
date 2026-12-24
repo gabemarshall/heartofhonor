@@ -1,5 +1,6 @@
 // The online menu, drawn as page elements over the game.
-import { Online, serverUrl } from './fight.js';
+import { serverUrl } from './fight.js';
+import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, outfit } from '../livery.js';
 
@@ -34,6 +35,7 @@ const CSS = `
 #lobby li{border-left:8px solid;margin:0 0 4px;padding:4px 10px!important}
 #lobby li small{color:#e8c9a0;font-size:13px}
 #lobby .sir{white-space:nowrap}
+#lobby .here{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}
 @media (max-width:620px){#lobby .sides{grid-template-columns:minmax(0,1fr)}}
 @media (max-height:480px){#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px}#lobby .code{font-size:32px;margin:0}#lobby form.wide{padding:10px 14px}}
 #lobby form.wide{width:min(780px,96vw);padding:14px 18px}
@@ -85,7 +87,7 @@ export class Lobby {
     if (seat) this.rejoin(seat);
   }
 
-  connect(kind, code, ui, extra) { return new (kind === 'cup' ? Cup : Online)(this.scene, code, ui, extra); }
+  connect(kind, code, ui, extra) { return new (kind === 'cup' ? Cup : Ring)(this.scene, code, ui, extra); }
 
   get isOpen() { return this.root.classList.contains('open'); }
 
@@ -279,13 +281,36 @@ export class Lobby {
     this.wide();
   }
 
-  waiting(code) {
+  /** An open room between fights: who is here, and a place to step into. */
+  ring(ring, state) {
+    const key = JSON.stringify(state);
+    if (this.isOpen && this.cupShown === key) return;
+    this.pending = ring;
+    const { people, seats, you, note } = state, fighting = seats.includes(you);
+    if (people.length === 1) this.waiting(state.code, note);
+    else {
+      this.escape = null;
+      const link = `${serverUrl()}/?room=${state.code}`;
+      const row = [this.copyButton(link), this.button('Leave', () => { ring.end(''); this.close(); })];
+      if (fighting) row.unshift(this.button('Just watch', () => ring.send({ t: 'down' })));
+      else if (seats.includes(null)) row.unshift(this.button('Step in', () => ring.send({ t: 'up' }), true));
+      const what = (x) => (!x.on ? 'away' : seats.includes(x.id) ? 'ready to fight' : 'watching');
+      const news = fighting ? 'Waiting for someone to step in.' : seats.every((s) => s === null) ? 'Two places are open.' : 'A place is open. First to step in has it.';
+      this.panel('Who is next?', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'next', textContent: news }),
+        el('ul', { className: 'here' }, ...people.map((x) => el('li', { style: `border-color:#${LIVERIES[x.livery].tint.toString(16)}` },
+          `${x.name}${x.id === you ? ' (you)' : ''} `, el('small', { textContent: what(x) })))),
+        el('div', { className: 'row' }, ...row));
+    }
+    this.cupShown = key;
+  }
+
+  waiting(code, note = '') {
     const link = `${serverUrl()}/?room=${code}`;
     const copy = this.copyButton(link);
     copy.className = 'main';
     this.escape = () => { this.cancel(''); this.menu(); };
-    this.panel('Waiting for a challenger', el('p', { className: 'code', textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds' }),
+    this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'code', textContent: code }),
+      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds. Anyone else who comes can watch.' }),
       el('div', { className: 'row' }, copy, this.button('Cancel', () => this.escape())));
   }
 
@@ -293,8 +318,11 @@ export class Lobby {
     const { online } = this.scene;
     if (this.isOpen || !online) return;
     this.escape = () => this.close();
-    this.panel(online.state ? 'Leave the tournament?' : 'Leave the match?', el('p', { textContent: online.state ? 'You forfeit, and a bot takes your place.' : 'The fight does not pause.' }),
-      el('div', { className: 'row' }, this.button('Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),
+    const cup = online instanceof Cup, watching = online.kind === 'watch';
+    this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
+      el('p', { textContent: cup ? 'You forfeit, and a bot takes your place.' : watching ? 'You can come back with the same code.' : 'The fight does not pause.' }),
+      ...(cup || watching ? [] : [el('div', { className: 'row' }, this.button('Give up my place and watch', () => { online.send({ t: 'down' }); this.close(); }))]),
+      el('div', { className: 'row' }, this.button(watching ? 'Keep watching' : 'Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),
       el('div', { className: 'row' }, this.button(this.scene.chatty ? 'Mute the others' : 'Hear the others', () => { this.scene.toggleChat(); this.close(); })));
   }
 
