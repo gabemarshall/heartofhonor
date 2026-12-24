@@ -125,6 +125,36 @@ export const REEL = [
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
 ];
 
+const RED_BLUE = { watching: [2, 3] };
+const GREEN_GOLD = { fighting: [2, 3], names: ['Green', 'Gold'], watching: [0, 1] };
+
+/** About the onlookers. `view` is for the video: the left edge of a close-up half the screen wide. */
+export const CROWD = [
+  { ...RED_BLUE, title: 'Heart of Honor', card: true, gap: 152, ticks: 130 },
+  {
+    ...RED_BLUE, title: 'The village has come to watch', note: 'So have the knights who fight next', wounds: true, gap: 116, ticks: 260,
+    red: play({}, [[40, 58, IN[0]], [150, 175, OUT[0]]]), blue: play({}, [[60, 74, OUT[1]], [160, 180, IN[1]]]), never: 'hit',
+  },
+  { ...RED_BLUE, title: 'Green cannot keep still', view: 0, fidget: 0, wounds: true, gap: 110, ticks: 300, red: nothing, blue: nothing },
+  { ...RED_BLUE, title: 'Gold likes to be noticed', view: 160, fidget: 1, wounds: true, gap: 110, ticks: 270, red: nothing, blue: nothing },
+  { ...GREEN_GOLD, title: 'Red is itching to fight', view: 0, fidget: 0, wounds: true, gap: 110, ticks: 270, red: nothing, blue: nothing },
+  { ...GREEN_GOLD, title: 'Blue is made of stone', view: 160, fidget: 1, wounds: true, gap: 110, ticks: 240, red: nothing, blue: nothing },
+  {
+    ...RED_BLUE, title: 'They lean in for a bind', view: 30, wounds: true, gap: 96, ticks: 210,
+    red: both(play({}, [[20, 50, IN[0]]]), every(9, 50, 190)), blue: both(play({}, [[20, 50, IN[1]]]), every(9, 54, 190)), expect: ['bind'], never: 'hit',
+  },
+  {
+    ...RED_BLUE, title: 'Flinch at a wound', view: 30, wounds: true, gap: 60, ticks: 190,
+    red: nothing, blue: play({ 20: DOWN, 45: A }), expect: ['wound'], never: 'hit',
+  },
+  {
+    ...RED_BLUE, title: 'And cheer a kill', wounds: true, gap: 60, ticks: 330,
+    red: play({ 20: UP, 40: A }), blue: nothing, expect: ['hit'],
+  },
+  { ...GREEN_GOLD, title: '', bots: 499, styles: ['aggressive', 'balanced'], wounds: true, gap: 120, ticks: 2400, expect: ['sprint', 'leap', 'hit'] },
+  { ...RED_BLUE, title: 'Heart of Honor', card: true, gap: 152, ticks: 180 },
+];
+
 /** Runs one act: next() gives this tick's two inputs, or null when it is finished. */
 export class Act {
   constructor(spec) {

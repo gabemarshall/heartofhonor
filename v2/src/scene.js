@@ -255,6 +255,7 @@ export class DuelScene extends Phaser.Scene {
     this.actIndex = index;
     this.act = new Act(spec);
     this.duel = this.act.duel;
+    this.dress(spec.fighting, spec.names, spec.watching);
     this.mode = 'play';
     this.slow = 0;
     this.knights.forEach((k) => { k.reset(); if (spec.card) k.celebrate(true); });
