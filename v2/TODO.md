@@ -4,13 +4,12 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 ## Next
 
-- **Run smoothly on phones.** The game is sluggish in Safari and Chrome on phones, and fine on a desktop. Make the fancy lighting
-  optional, under Options, and off by default on a phone (`pointer: coarse`, as the touch buttons already check).
-  - Measure first, on a real phone. The main suspect is `src/light.js`: it works out every pixel of the dusk and the lamplight in
-    JavaScript and uploads two whole layers each time, more often still while sparks fly. Not yet measured.
-  - Something plain has to stand in for it, or the night will look like noon: a fixed dark tint, and a soft glow image at each torch.
-  - Online, the machine also replays the fight to hide lag (`src/online/rollback.js`). Check that cost separately.
-  - Perhaps also turn it off by itself when the frame rate stays low, whatever the device.
+- **Run smoothly on phones.** The game was sluggish in Safari and Chrome on phones, and fine on a desktop. The lighting was over 90% of
+  our own work in a frame, and now takes half the time, spread out, with the same picture. Find out whether that was enough: open the
+  game with `?speed` on the end of the address and read the numbers off a real phone.
+  - If "work" is still high, look at the lighting while sparks fly, then at the replaying that hides lag online (`src/online/rollback.js`).
+  - If "work" is low but the frames are not coming, the graphics chip is the trouble, or Phaser. Then the lighting can move into a shader.
+  - Last resort: a plain dark tint in place of the lighting, as an option. William Lawrence may have better ideas.
 
 ## Later
 
