@@ -17,7 +17,8 @@ const CSS = `
 #touch .dodge{width:68px;height:68px;bottom:max(16px,env(safe-area-inset-bottom));margin-right:92px}
 #touch .cry{width:44px;height:44px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px);margin-right:20px;font-size:18px;opacity:.7}
 #touch .top{top:max(8px,env(safe-area-inset-top));height:44px;min-width:44px;padding:0 10px}
-#touch .menu{right:max(12px,env(safe-area-inset-right))}`;
+#touch .menu{right:max(12px,env(safe-area-inset-right))}
+#touch .talk{right:calc(max(12px,env(safe-area-inset-right)) + 54px)}`;
 
 const press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
 
@@ -64,6 +65,11 @@ export function addTouch(scene) {
   add('r cry', '!', ['KeyF']);
   const menu = add('top menu', 'II', ['Escape']);
 
+  // Opened straight from the tap, or an iPhone will not bring up its keyboard.
+  const talk = add('top talk', '...');
+  talk.setAttribute('aria-label', 'Talk');
+  talk.addEventListener('click', () => scene.talker.open());
+
   const show = () => root.classList.add('on');
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { once: true, passive: true });
@@ -74,5 +80,6 @@ export function addTouch(scene) {
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;
     menu.style.display = playing || scene.online ? '' : 'none';
+    talk.style.display = scene.online && !scene.lobby.isOpen ? '' : 'none';
   });
 }

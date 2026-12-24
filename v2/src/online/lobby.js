@@ -294,7 +294,8 @@ export class Lobby {
     if (this.isOpen || !online) return;
     this.escape = () => this.close();
     this.panel(online.state ? 'Leave the tournament?' : 'Leave the match?', el('p', { textContent: online.state ? 'You forfeit, and a bot takes your place.' : 'The fight does not pause.' }),
-      el('div', { className: 'row' }, this.button('Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)));
+      el('div', { className: 'row' }, this.button('Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),
+      el('div', { className: 'row' }, this.button(this.scene.chatty ? 'Mute the others' : 'Hear the others', () => { this.scene.toggleChat(); this.close(); })));
   }
 
   ended(reason) { this.pending = null; this.ticket = null; if (reason) this.menu(reason); }

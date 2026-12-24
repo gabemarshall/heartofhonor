@@ -20,6 +20,7 @@ import { MenuView } from './menu.js';
 import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
+import { Chat } from './online/chat.js';
 
 const GROUND = 150;
 const TICK = 1000 / 60;
@@ -148,9 +149,11 @@ export class DuelScene extends Phaser.Scene {
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
     this.level = 1;        // index into LEVELS
     this.bot = null;
+    this.chatty = true;    // whether to show what others say online
     this.remember();
     this.act = null;       // the demo act being shown
     this.speech = [];      // what people are saying
+    this.talker = new Chat(this);
     this.patience = new Patience();
     this.scorn = new Scorn();
     this.mood = new Mood();
@@ -223,6 +226,7 @@ export class DuelScene extends Phaser.Scene {
   // ---- screens ----
 
   toTitle() {
+    this.speech.forEach((line) => { line.t = 9999; });
     this.mode = 'title';
     this.act = null;
     this.music?.stop();
@@ -276,10 +280,11 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted, chat: this.chatty }));
       else {
-        const { foe, mute } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { foe, mute, chat } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (foe in LEVELS) this.level = foe;
+        this.chatty = chat !== false;
         this.sound.mute = this.muted = mute === true;
       }
     } catch { /* private browsing, or opened from disk */ }
@@ -355,6 +360,7 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
         { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
+        { text: () => `Online chat  < ${this.chatty ? 'on' : 'off'} >`, turn: () => this.toggleChat() },
         { text: 'Watch the demo', go: () => this.startDemo(false) },
         { text: 'Back', go: () => this.openMenu('title', 4) },
       ],
@@ -410,6 +416,12 @@ export class DuelScene extends Phaser.Scene {
   pause(on) {
     this.mode = on ? 'paused' : 'play';
     this.openMenu(on ? 'paused' : null);
+  }
+
+  toggleChat() {
+    this.chatty = !this.chatty;
+    if (!this.chatty) this.speech.forEach((s) => { if (s.real) s.t = 9999; });
+    this.remember(true);
   }
 
   toggleSound() {
@@ -881,16 +893,36 @@ export class DuelScene extends Phaser.Scene {
 
   /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */
   say(str, { side, by, wait = 0, lasts = by ? 100 : 75 }) {
+    if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
     const text = this.text(0, 0, str, { color: side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
     this.speech.push({ text, side, by, lasts, t: -wait, half: text.width / 2 + 4 });
+  }
+
+  /** Words from a real person, over the knight they are: `side` or `by`. In their own colour, and above whatever knights shout. */
+  chat({ side, by }, str, dots = false) {
+    const theirs = (s) => (by ? s.by === by : s.side === side);
+    // Dots wait until people have had time to read the last thing they said.
+    const wait = dots ? Math.max(0, ...this.speech.filter((s) => theirs(s) && s.real && !s.dots).map((s) => s.lasts - s.t)) : 0;
+    this.speech = this.speech.filter((s) => !theirs(s) || (wait > 0 && !s.dots) || (s.text.destroy(), false));
+    const color = by ? LIVERIES[by.livery].tint : this.colors[side];
+    const text = this.text(0, 0, str, { color }).setVisible(false);
+    this.speech.push({ text, side, by, dots, real: true, lasts: dots ? 1200 : 130 + str.length * 3, t: -wait, half: text.width / 2 + 4 });
+    if (by && !dots) this.crowd.start(by, 'nod');
+  }
+
+  /** Dots over someone who is typing. */
+  ponder(at, on) {
+    if (on) this.chat(at, '...', true);
+    else this.speech.forEach((s) => { if (s.dots && (at.by ? s.by === at.by : s.side === at.side)) s.t = 9999; });
   }
 
   /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */
   heckle(line) {
     if (this.speech.some((s) => s.by)) return;
     const off = this.view.planes.town.x - this.view.scroll;
-    const seen = this.inSight(this.crowd.people.filter((p) => p.livery !== undefined))
+    // Online the knights in the street are people. Nobody puts words in their mouths.
+    const seen = this.inSight(this.online ? [] : this.crowd.people.filter((p) => p.livery !== undefined))
       .filter((p) => this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - p.x - off) > 62));
     const words = seen.length ? line() : null;
     if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
@@ -924,7 +956,9 @@ export class DuelScene extends Phaser.Scene {
       const { t, text, by, side, half, lasts } = s;
       if (t > lasts) { text.destroy(); return false; }
       const x = by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
-      const y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - 46;
+      // Two fighters talking at once stand too close together for one line.
+      const y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 + side * 11 : 46);
+      if (s.dots) text.setText('.'.repeat(1 + (Math.floor(Math.max(0, t) / 18) % 3)));
       text.setVisible(t >= 0).setAlpha(Math.min(1, (lasts - t) / 15))
         .setPosition(Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half)), Math.round(y - Math.max(0, t) / 14));
       return true;

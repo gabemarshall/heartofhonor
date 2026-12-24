@@ -1,6 +1,7 @@
 // One online fight between two people.
 import { Duel } from '../combat.js';
 import { Rollback } from './rollback.js';
+import { clean } from './chat.js';
 
 /** Both players must run the same rules, so the server only pairs matching builds. */
 const BUILD = import.meta.env.VITE_BUILD ?? 'dev';
@@ -68,9 +69,43 @@ export class Online {
       case 'gone': this.away = true; break;
       case 'back': this.away = false; this.resync(); break;
       case 'again': this.theyWant = true; break;
+      case 'said': case 'typing': this.heard(m); break;
       case 'left': this.end('Your opponent has left.'); break;
     }
   }
+
+  // ---- talking ----
+
+  /** Where somebody is standing, for scene.say. Here, people go by their seats. */
+  whereIs(who) { return { side: who }; }
+  get me() { return this.seat; }
+
+  heard({ t, from, s, on }) {
+    const { scene } = this, at = scene.online === this && scene.chatty ? this.whereIs(from) : null;
+    if (!at) return;
+    if (t === 'typing') scene.ponder(at, on);
+    else {
+      scene.chat(at, clean(s));
+      scene.sfx.tick();
+    }
+  }
+
+  /** Says it, here and everywhere else. False if there is no connection to say it over. */
+  talk(words) {
+    if (this.ws?.readyState !== 1) return false;
+    this.send({ t: 'say', s: words });
+    const at = this.whereIs(this.me);
+    if (at) this.scene.chat(at, words);
+    return true;
+  }
+
+  typing(on) {
+    this.send({ t: 'typing', on });
+    const at = this.whereIs(this.me);
+    if (at) this.scene.ponder(at, on);
+  }
+
+  get hint() { return this.scene.controls.device === 'keys' ? ' · T to talk' : ''; }
 
   resync() { if (this.session) this.send({ t: 'have', m: this.match, n: this.session.remote.length }); }
 
@@ -146,7 +181,8 @@ export class Online {
     if (this.ui.isOpen) {
       this.ui.steer(scene.nav(keys));
       if (scene.online !== this) return; // they left
-    } else if (keys.has('pause') || keys.has('padstart')) this.ui.leaving();
+    } else if (keys.has('talk')) scene.talker.open();
+    else if (keys.has('pause') || keys.has('padstart')) this.ui.leaving();
     const drawn = this.over ? this.epilogue(dt, keys) : this.play(dt);
     if (scene.online === this) this.draw(drawn);
   }
@@ -209,12 +245,13 @@ export class Online {
     return (this.lostAt != null ? 'Connection lost. Reconnecting...'
       : this.away ? `${them} lost connection. Waiting...`
         : this.stalled > 500 ? `Waiting for ${them}...`
-          : this.ping === undefined ? '' : `${this.ping} ms`);
+          : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`);
   }
 
   end(reason) {
     if (this.ended) return;
     this.ended = true;
+    if (this.scene.online === this) this.scene.talker.close();
     clearTimeout(this.retry);
     clearInterval(this.pinger);
     const { ws } = this;

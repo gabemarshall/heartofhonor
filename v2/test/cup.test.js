@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Cup, TIMES } from '../server/cup.js';
 import { Room, knightName } from '../server/room.js';
 import { LIVERIES } from '../src/livery.js';
+import { CHAT, clean, hears } from '../src/online/chat.js';
 
 const sockets = [];
 const person = (cup, name, token = name.padEnd(16, 'x'), lock = true) => {
@@ -135,3 +136,48 @@ test('a duel starts with two names and two colours', () => {
 });
 
 test.after(() => sockets.forEach((c) => clearInterval(c.timer)));
+
+test('messages are short, plain, and not too frequent', () => {
+  assert.equal(clean('  hello   there \n friend  '), 'hello there friend');
+  assert.equal(clean('\u{1F600}it\u2019s \u201cme\u201d'), 'it\'s "me"');
+  assert.equal(clean('x'.repeat(200)).length, CHAT.most);
+  const who = {};
+  const say = (s, now) => hears(who, { t: 'say', s }, now)?.s ?? null;
+  assert.equal(say('one', 0), 'one');
+  assert.equal(say('two', 1000), null);
+  assert.equal(say('   ', 4000), null);
+  assert.equal(say('three', CHAT.rest), 'three');
+});
+
+test('in a duel the other player hears you, and floods and nonsense go nowhere', () => {
+  const room = new Room('BCDF', true), got = [[], []];
+  const socks = got.map((g) => ({ send: (d) => g.push(JSON.parse(d)), close(c) { this.code = c; } }));
+  room.join(socks[0], 'a'.repeat(16), 'Ann', 0);
+  const say = (i, m) => room.message(socks[i], JSON.stringify(m));
+  say(0, { t: 'say', s: 'anyone?' });
+  room.join(socks[1], 'b'.repeat(16), 'Bob', 1);
+  for (const s of ['hi', 'hi', 'hi']) say(0, { t: 'say', s });
+  say(1, { t: 'typing', on: true });
+  const heard = (i) => got[i].filter((m) => ['said', 'typing'].includes(m.t));
+  assert.deepEqual(heard(1), [{ t: 'said', s: 'hi', from: 0 }]);
+  assert.deepEqual(heard(0), [{ t: 'typing', on: true, from: 1 }]);
+  say(1, { t: 'say', s: 7 });
+  assert.equal(socks[1].code, 4007);
+});
+
+test('in a tournament everyone hears everyone, watchers included, and a chatterbox does not spoil the fight', () => {
+  const cup = new Cup('BCDF', true), people = ['Ann', 'Bob', 'Cy', 'Dee'].map((x) => person(cup, x));
+  const heard = (p) => p.got.filter((m) => m.t === 'said');
+  people[0].say({ t: 'say', s: 'early' });
+  people[0].say({ t: 'start' });
+  const m = cup.m, pair = [0, 1].map((s) => people.find((p) => p.id === cup.fighter(s).id)), out = people.filter((p) => !pair.includes(p));
+  pair.forEach((p) => p.say({ t: 'ready', m }));
+  out[0].say({ t: 'say', s: 'Boo!' });
+  out[0].say({ t: 'say', s: 'Boo!' });
+  pair[0].say({ t: 'say', s: 'Quiet!' });
+  assert.deepEqual(heard(pair[1]), [{ t: 'said', s: 'Boo!', from: out[0].id }, { t: 'said', s: 'Quiet!', from: pair[0].id }]);
+  assert.deepEqual(heard(out[0]), [{ t: 'said', s: 'Quiet!', from: pair[0].id }]);
+  assert.equal(heard(out[1]).length, 2);
+  assert.ok(cup.phase === 'fight' && cup.log.every((l) => l.length === 0));
+  clearInterval(cup.timer);
+});

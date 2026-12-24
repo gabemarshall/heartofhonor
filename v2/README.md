@@ -111,6 +111,9 @@ people, and beginner bots fill the empty places. On phones there are buttons on 
   knights, then locks in; no two can wear the same. Names get a Sir whether they like it or not.
 - Two bots drawn together settle it with a coin. Leave your own fight for 20 seconds, or 60 when it is called, and you
   forfeit and a bot takes your place.
+- T opens a box to type in (a button on a phone): 30 letters at most, one message every three seconds, which the server enforces. It
+  shows over your knight, whether you are fighting or watching a tournament from the street, and so do dots while you type, when
+  your knight only stands there. Other people's messages can be turned off under Options, or with Esc in a match. Nothing is kept.
 - There is no slow motion online: it would pull the two machines apart.
 
 **Changing the combat without breaking online:** both players' machines run the whole duel and send only button presses, so

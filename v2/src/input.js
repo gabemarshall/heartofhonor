@@ -7,7 +7,7 @@ const KEYS = [
   { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge', KeyF: 'cry' },
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge', Period: 'cry' },
 ];
-const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'one', Digit2: 'two', Digit3: 'online', KeyH: 'help', Digit8: 'reel', Digit9: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
+const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'one', Digit2: 'two', Digit3: 'online', KeyH: 'help', KeyT: 'talk', Digit8: 'reel', Digit9: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
 const DOUBLE = 220;   // ms between the two taps of a sprint
 
@@ -56,6 +56,12 @@ export class Controls {
     if (action === 'attack') this.attacks[i]++;
     else if (action === 'left' || action === 'right') this.sprint[i] = this.taps[i](action, performance.now()) || this.sprint[i];
     else this.pressed[i].add(action);
+  }
+
+  /** Forget every key that is down, and anything pressed but not yet acted on. */
+  release() {
+    this.held.forEach((h) => h.clear());
+    [0, 1].forEach((i) => this.take(i));
   }
 
   route(code, fn) {

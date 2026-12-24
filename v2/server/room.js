@@ -2,6 +2,7 @@
 // Used by the Cloudflare Worker and by the local Node server.
 
 import { claim } from '../src/livery.js';
+import { CHECK as TALK, hears } from '../src/online/chat.js';
 
 const GRACE = 15000;      // how long a dropped player can take to come back
 const LOBBY_GRACE = 60000; // longer before the fight: phones drop the page while a link is being sent
@@ -35,6 +36,7 @@ const CHECK = {
   have: (m) => isInt(m.m, 1e6) && isInt(m.n, 1e7),
   again: () => true,
   bye: () => true,
+  ...TALK,
 };
 
 // Rate limit and parse one message. Closes the socket and returns null if it is bad.
@@ -103,6 +105,11 @@ export class Room {
     const m = parse(this.seats[seat], sock, data, CHECK);
     if (!m) return;
     if (m.t === 'bye') return this.leave(seat);
+    if (m.t in TALK) {
+      const out = this.match > 0 && hears(this.seats[seat], m);
+      if (out) this.send(1 - seat, { ...out, from: seat });
+      return;
+    }
     if (m.t === 'again') {
       this.again[seat] = true;
       if (this.again.every(Boolean)) this.start();

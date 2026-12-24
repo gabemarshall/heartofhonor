@@ -10,6 +10,7 @@
 // dropped player can be brought up to date at any moment.
 import { MAX_INPUT, isInt, knightName, parse } from './room.js';
 import { LIVERIES, claim } from '../src/livery.js';
+import { CHECK as TALK, hears } from '../src/online/chat.js';
 
 const PLACES = 4;
 const wearing = (key) => LIVERIES.findIndex((l) => l.key === key);
@@ -38,6 +39,7 @@ const CHECK = {
   desync: match,
   again: () => true,
   bye: () => true,
+  ...TALK,
 };
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -121,6 +123,11 @@ export class Cup {
     if (!m) return;
     if (m.t === 'p') return this.send(x, { t: 'q', c: m.c });
     if (m.t === 'bye') return this.leave(x);
+    if (m.t in TALK) { // fighters and watchers alike
+      const out = this.phase !== 'lobby' && hears(x, m);
+      if (out) this.members.forEach((y) => y !== x && this.send(y, { ...out, from: x.id }));
+      return;
+    }
     if (this.phase === 'lobby') {
       // First come, first served: a colour belongs to whoever holds it.
       if (m.t === 'pick' && !x.locked && !this.members.some((y) => y !== x && y.livery === m.c)) x.livery = m.c;

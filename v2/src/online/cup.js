@@ -41,7 +41,7 @@ export class Cup extends Online {
         this.sent = Math.min(this.sent, m.n);
         this.flush();
         break;
-      case 'h': case 'q': super.receive(m); break;
+      case 'h': case 'q': case 'said': case 'typing': super.receive(m); break;
     }
   }
 
@@ -56,6 +56,7 @@ export class Cup extends Online {
       const watchingOn = this.kind === 'watch' && !this.over && !/forfeit|again/.test(state.note) && this.tick < this.ready;
       if (watchingOn || (this.over && performance.now() < this.until)) return;
       this.kind = null;
+      this.scene.talker.close();
       this.scene.online = null;
       this.scene.sub.setTint(0xffffff);
       this.scene.toTitle();
@@ -67,6 +68,7 @@ export class Cup extends Online {
 
   enter() {
     const { state } = this, g = state.games[state.now], places = [g.a, g.b];
+    this.places = places;
     this.wounds = state.wounds;
     this.names = places.map((p) => state.slots[p].name);
     const seat = places.findIndex((p) => state.slots[p].id === state.you);
@@ -87,6 +89,17 @@ export class Cup extends Online {
     this.greet();
     if (!this.awaiting) this.flush();
   }
+
+  /** People go by their numbers. A fighter is in the ring; the rest stand in the street, in the order dress() was given them. */
+  whereIs(id) {
+    if (!this.kind) return null;
+    const place = this.state.slots.findIndex((s) => s.id === id);
+    const side = this.places.indexOf(place);
+    if (place < 0 || side >= 0) return place < 0 ? null : { side };
+    const by = this.scene.crowd.people[[0, 1, 2, 3].filter((p) => !this.places.includes(p)).indexOf(place)];
+    return by ? { by } : null;
+  }
+  get me() { return this.state.you; }
 
   get ready() { return Math.min(this.feeds[0].length, this.feeds[1].length); }
 
@@ -218,8 +231,8 @@ export class Cup extends Online {
       const out = [g.a, g.b].map((p) => state.people.find((x) => x.id === state.slots[p].id)).find((x) => x && !x.on);
       if (out) return `${out.name} lost connection. Waiting...`;
     }
-    if (this.kind === 'watch') return 'Watching';
-    return this.stalled > 500 ? `Waiting for ${this.names[1 - this.seat]}...` : this.ping === undefined ? '' : `${this.ping} ms`;
+    if (this.kind === 'watch') return `Watching${this.hint}`;
+    return this.stalled > 500 ? `Waiting for ${this.names[1 - this.seat]}...` : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`;
   }
 
   end(reason) {
