@@ -1,6 +1,8 @@
 // The village square behind the fight: houses, torches, smoke, and villagers who
 // came to watch. Kept darker and duller than the knights, who must stand out.
 
+import { Candle, drift, wind } from './light.js';
+
 export const STREET = 9;             // how far above the fight's ground line the onlookers stand
 const WALL = '#3a2640';
 const DARK = '#24162b';
@@ -186,8 +188,7 @@ export class Village {
     const { windows, chimneys } = paint(scene, w, groundY);
     paintRail(scene, w);
     scene.add.image(0, 0, 'village').setOrigin(0);
-    // A lit window now and then dims, as if someone walked past it.
-    this.windows = windows.map(({ x, y, ww, wh }) => ({ shade: scene.add.rectangle(x, y, ww, wh, 0x24162b, 0).setOrigin(0), until: 0, next: 200 + Math.random() * 1500 }));
+    this.windows = windows.map((at, i) => Object.assign(new Candle(i * 1.7), at, { shade: scene.add.rectangle(at.x, at.y, at.ww, at.wh, 0x24162b, 0).setOrigin(0) }));
     this.smoke = chimneys.map(({ x, y }, i) => ({ x, y, puffs: [0, 1, 2, 3].map((k) => ({ age: k * 55 + i * 20, img: scene.add.image(x, y, 'px').setTint(0x8d7a9c).setAlpha(0) })) }));
 
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
@@ -197,13 +198,11 @@ export class Village {
     }));
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
-    this.stampGlow(scene);
     this.torches = [78, 242].map((x, i) => {
       scene.add.rectangle(x, groundY - 4, 2, 27, 0x38242e).setOrigin(0.5, 1);
       scene.add.rectangle(x, groundY - 30, 6, 3, 0x5d4046).setOrigin(0.5, 0);
       return {
-        x, y: groundY - 30, seed: i * 17,
-        glow: scene.add.image(x, groundY - 33, 'glow').setBlendMode('ADD'),
+        x, y: groundY - 30, seed: i * 17, level: 1,
         outer: scene.add.image(x, groundY - 30, 'flame_0').setOrigin(0.5, 1).setTint(0xf08a3c),
         inner: scene.add.rectangle(x, groundY - 30, 2, 2, 0xffe39a).setOrigin(0.5, 1),
       };
@@ -213,15 +212,8 @@ export class Village {
   /** In front of the onlookers and behind the fighters, so it is added after both. */
   addRail(scene, groundY) { scene.add.image(0, groundY - 13, 'rail').setOrigin(0); }
 
-  stampGlow(scene) {
-    const tex = scene.textures.createCanvas('glow', 72, 72);
-    const c = tex.getContext();
-    for (let r = 35; r > 2; r -= 3) {
-      c.fillStyle = 'rgba(240,140,60,0.022)';
-      for (let y = -r; y <= r; y++) { const h = Math.floor(Math.sqrt(r * r - y * y)); c.fillRect(36 - h, 36 + y, h * 2 + 1, 1); }
-    }
-    tex.refresh();
-  }
+  /** Everything that gives light. */
+  get lamps() { return [...this.torches, ...this.windows]; }
 
   /** Something happened in the fight. `loud`: 0 to 1. */
   cheer(loud) {
@@ -251,7 +243,9 @@ export class Village {
       const k = Math.floor((clock + t.seed) / 6);
       t.outer.setTexture(`flame_${(k * 7) % 3}`).setFlipX(k % 4 > 1);
       t.inner.setSize(2, 2 + (k % 2));
-      t.glow.setAlpha(0.85 + 0.15 * Math.sin(k * 1.9));
+      // A gust flattens the flame, and the light with it.
+      const gust = Math.max(0, wind(clock, t.x) - 0.9);
+      t.level = 0.92 + 0.12 * drift(clock, t.seed) - 0.25 * gust;
     }
     for (const { x, y, puffs } of this.smoke) for (const p of puffs) {
       p.age = (p.age + ticks) % 220;
@@ -259,8 +253,8 @@ export class Village {
       p.img.setPosition(Math.round(x + a * a * 14 + Math.sin(p.age / 18) * 1.5), Math.round(y - 1 - a * 24)).setScale(1 + Math.floor(a * 3)).setAlpha(0.32 * (1 - a));
     }
     for (const v of this.windows) {
-      if (clock > v.next) { v.until = clock + 25 + Math.random() * 50; v.next = clock + 500 + Math.random() * 2200; }
-      v.shade.setFillStyle(0x24162b, clock < v.until ? 0.55 : 0);
+      v.draw(ticks, clock);
+      v.shade.setFillStyle(0x24162b, 0.85 * (1 - Math.min(1, v.held)));
     }
   }
 }

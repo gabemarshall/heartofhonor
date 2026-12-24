@@ -7,6 +7,7 @@ import { paintBackdrop } from './backdrop.js';
 import { Ground } from './gore.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
+import { Light } from './light.js';
 import { LIVERIES, dyeKnights } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
@@ -77,6 +78,8 @@ export class DuelScene extends Phaser.Scene {
     }
 
     this.ground = new Ground(this, W, GROUND);
+    // Over everything that stands in the world; sparks, words and the HUD come after.
+    this.light = new Light(this, W, 180, GROUND, this.village.lamps);
 
     this.blood = this.add.particles(0, 0, 'px', {
       speed: { min: 20, max: 110 }, angle: { min: 200, max: 340 }, gravityY: 260, lifespan: 900,
@@ -372,6 +375,7 @@ export class DuelScene extends Phaser.Scene {
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
     const at = (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2;
     this.village.draw(ticks, at);
+    this.light.draw(ticks);
     this.crowd.draw(ticks, at, !!this.duel.bind);
     this.drawBind(lead, ticks);
     this.drawThrown();

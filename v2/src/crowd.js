@@ -1,6 +1,7 @@
 // Knights waiting their turn, standing in the street behind the fight and following it.
 import { outfit } from './livery.js';
 import { STREET } from './village.js';
+import { wind } from './light.js';
 
 const SPOTS = [58, 262];      // clear of where the fighters start
 const SHADE = 0xd9cbd6;       // a touch of dusk, so nobody mistakes them for a fighter
@@ -98,8 +99,7 @@ export class Crowd {
     const t = this.clock + p.phase;
     if (tense) return t % 34 < 17 && p.temper.bold > 0.5 ? LEAN_MORE : LEAN;
     const out = t % 104 > 58;
-    const gust = Math.sin(this.clock / 97) + Math.sin(this.clock / 41 + p.x / 60); // one wind for all
-    if (gust > 0.9) return Math.floor(t / 9) % 2 ? WIND : GUST;
+    if (wind(this.clock, p.x) > 0.9) return Math.floor(t / 9) % 2 ? WIND : GUST;
     return out ? OUT : REST;
   }
 

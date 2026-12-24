@@ -1,0 +1,115 @@
+// Dusk over the village and the field, pushed back by torches and lit windows.
+//
+// Two layers cover the lower part of the picture. One multiplies: it is the dusk,
+// thin where light falls and thicker away from it, so fighters walk in and out of
+// it. The other adds: the warmth of the light, and the bloom around its source.
+// How far each lamp reaches never changes, so that is worked out once; only the
+// brightness does. Light falls in steps with a dithered edge, like the sky.
+
+const TOP = 72;               // nothing above this is touched: the moon lights the sky
+const DUSK = [0.65, 0.61, 0.78]; // what is left of red, green and blue where no lamp reaches
+const WARM = [255, 150, 70];
+const STEPS = 14;             // shades between dusk and full light
+const EVERY = 4;              // ticks between repaints
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16 - 0.5);
+
+/** 1 at the middle, 0 at the rim, with no hard edge at either. */
+const fall = (d) => (d >= 1 ? 0 : (1 - d * d) ** 2);
+
+export class Light {
+  /** `lamps`: { x, y, level } plus, for a window, its size { ww, wh }. `level` (0 to about 1) is read afresh each repaint. */
+  constructor(scene, w, h, groundY, lamps) {
+    Object.assign(this, { w, h: h - TOP, lamps, clock: EVERY });
+    const layer = (key, mode) => {
+      const tex = scene.textures.createCanvas(key, w, this.h);
+      scene.add.image(0, TOP, key).setOrigin(0).setBlendMode(mode);
+      const c = tex.getContext();
+      const image = c.createImageData(w, this.h);
+      image.data.fill(255);
+      return { tex, c, image };
+    };
+    this.dusk = layer('dusk', 'MULTIPLY');
+    this.warm = layer('warm', 'ADD');
+
+    this.reach = lamps.map((lamp) => {
+      const cast = new Float32Array(w * this.h);  // what it lights
+      const bloom = new Float32Array(w * this.h); // the haze around it
+      const wide = lamp.ww ? 34 : 92;
+      const strength = lamp.ww ? 0.5 : 1;
+      const cx = lamp.x + (lamp.ww ?? 0) / 2;
+      const cy = lamp.y + (lamp.wh ?? 0) / 2;
+      const foot = groundY - 4; // light pools on the ground in front of the lamp
+      for (let i = 0; i < cast.length; i++) {
+        const x = i % w + 0.5 - cx;
+        const y = Math.floor(i / w) + TOP + 0.5;
+        const pool = fall(Math.hypot(x / wide, (y - foot) / 40));
+        const near = fall(Math.hypot(x, y - cy) / (lamp.ww ? 15 : 34));
+        cast[i] = Math.min(1, strength * pool + near * (lamp.ww ? 0.7 : 0.8));
+        bloom[i] = near * near * (lamp.ww ? 0.28 : 0.2) + pool * strength * 0.13;
+        if (lamp.ww && Math.abs(x) <= lamp.ww / 2 && Math.abs(y - cy) <= lamp.wh / 2) cast[i] = 1; // the panes themselves
+      }
+      return { cast, bloom };
+    });
+    // Dusk gathers towards the ground; the rooftops still have the sky.
+    this.depth = Float32Array.from({ length: this.h }, (_, y) => Math.min(1, y / 40));
+    this.sum = new Float32Array(w * this.h);
+    this.haze = new Float32Array(w * this.h);
+  }
+
+  draw(ticks) {
+    this.clock += ticks;
+    if (this.clock < EVERY) return;
+    this.clock = 0;
+    const { w, sum, haze, depth } = this;
+    sum.fill(0);
+    haze.fill(0);
+    this.lamps.forEach(({ level }, n) => {
+      if (level < 0.01) return;
+      const { cast, bloom } = this.reach[n];
+      for (let i = 0; i < sum.length; i++) { sum[i] += cast[i] * level; haze[i] += bloom[i] * level; }
+    });
+    const dusk = this.dusk.image.data;
+    const warm = this.warm.image.data;
+    for (let i = 0; i < sum.length; i++) {
+      const x = i % w;
+      const y = (i / w) | 0;
+      const dither = BAYER[(y & 3) * 4 + (x & 3)];
+      const lit = Math.max(0, Math.min(1, Math.round(sum[i] * STEPS + dither) / STEPS));
+      const dark = (1 - lit) * depth[y];
+      const glow = Math.max(0, Math.round(haze[i] * STEPS * 3 + dither) / (STEPS * 3));
+      for (let k = 0; k < 3; k++) {
+        dusk[i * 4 + k] = 255 * (1 - dark * (1 - DUSK[k]));
+        warm[i * 4 + k] = Math.min(255, WARM[k] * glow);
+      }
+    }
+    for (const { tex, c, image } of [this.dusk, this.warm]) { c.putImageData(image, 0, 0); tex.refresh(); }
+  }
+}
+
+/** Slow, uneven wandering between -1 and 1. Waves that never line up, so it never repeats. */
+export const drift = (t, seed) => (Math.sin(t / 23 + seed) + Math.sin(t / 37 + seed * 2.3) + Math.sin(t / 11 + seed * 5.1) * 0.6) / 2.6;
+
+/** The wind, felt by flames and plumes alike. Above 0.9 is a gust. */
+export const wind = (t, x) => Math.sin(t / 97) + Math.sin(t / 41 + x / 60);
+
+/** A candlelit window: burns, now and then is put out, and is lit again. */
+export class Candle {
+  constructor(seed) {
+    this.seed = seed;
+    this.level = this.goal = 1;
+    this.next = 300 + Math.random() * 2400;
+  }
+
+  draw(ticks, clock) {
+    if (clock > this.next) {
+      const [goal, stay] = this.goal < 1 ? [1, 900 + Math.random() * 3000]   // back to it
+        : Math.random() < 0.45 ? [0, 400 + Math.random() * 900]              // out for a while
+          : [0.35, 40 + Math.random() * 60];                                 // someone walks past
+      this.goal = goal;
+      this.next = clock + stay;
+    }
+    // Eases in and out: about a second to settle.
+    this.held = (this.held ?? 1) + (this.goal - (this.held ?? 1)) * (1 - 0.96 ** ticks);
+    this.level = this.held * (0.93 + 0.07 * drift(clock, this.seed));
+  }
+}
