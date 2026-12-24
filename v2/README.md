@@ -1,10 +1,12 @@
 # Heart of Honor (v2)
 
-A rewrite of the 2013 Global Game Jam game in Phaser 4. One player against a bot, or two on one keyboard.
+A rewrite of the 2013 Global Game Jam game in Phaser 4. One player against a bot, or two on one keyboard, or online with friends.
 
     npm install
     npm run dev      # play at the printed address
     npm test         # combat rule tests
+    npm run build && npm run server   # play online on this machine, at http://localhost:8787
+    npm run deploy   # test, build and publish to Cloudflare (npx wrangler login first)
     npm run build:single   # the whole game in one file: dist-single/heart-of-honor.html
 
 The single file plays when double-clicked, with no server or internet, so it is easy to send to someone.
@@ -55,6 +57,21 @@ Letting go very early calls it off. Straight up is a bad idea.
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
 Pressing 3 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
+**Online:** 4 on the title screen. *Create room* is a duel; send the other player the link. *Tournament* takes two to four
+people, and beginner bots fill the empty places. On phones there are buttons on the screen; tap a direction twice to sprint.
+
+- The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
+  the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight.
+- Two bots drawn together settle it with a coin. Leave your own fight for 20 seconds, or 60 when it is called, and you
+  forfeit and a bot takes your place.
+- There is no slow motion online: it would pull the two machines apart.
+
+**Changing the combat without breaking online:** both players' machines run the whole duel and send only button presses, so
+they must agree to the last bit. In `combat.js` keep all state in plain data on the duel, and use no `Math.random`, no clocks,
+and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind of button needs a bit in `encode` and
+`decode` in `src/online/rollback.js`, and `MAX_INPUT` raised there and in `server/room.js`. The tests catch most slips, and
+`npm run test:engines` compares Chrome's engine with Safari's. People with different rules loaded are asked to reload.
+
 - `src/combat.js`: the rules, with no Phaser. All balance numbers are in `TUNE` at the top.
 - `src/scene.js`: screens, HUD, effects. `src/knight.js`: how each move is drawn.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
@@ -62,3 +79,7 @@ Pressing 3 plays a shorter reel of the newest moves and three full fights, for p
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
+- `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `cup.js` a tournament,
+  `lobby.js` the menus and bracket, `touch.js` the phone buttons.
+- `server/`: rooms and tournament rules, shared by `worker/index.js` (Cloudflare) and `server/local.js` (this machine).
+- `scripts/play_online.js`, `scripts/play_tournament.js`: whole matches between real browser windows.

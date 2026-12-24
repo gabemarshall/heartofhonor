@@ -7,7 +7,7 @@ const KEYS = [
   { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge' },
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge' },
 ];
-const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'demo', Digit2: 'record', Digit3: 'reel', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
+const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'demo', Digit2: 'record', Digit3: 'reel', Digit4: 'online', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
 const DOUBLE = 220;   // ms between the two taps of a sprint
 

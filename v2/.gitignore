@@ -1,2 +1,6 @@
 # The single-file version (npm run build:single)
 dist-single/
+
+node_modules/
+dist/
+.wrangler/

@@ -20,6 +20,8 @@ export const STYLES = {
 
 // How good a one-player opponent is: slower or quicker to react, and likelier to do the right thing.
 export const LEVELS = {
+  // Fills empty places in an online tournament. Nobody wants to lose to it.
+  beginner: { react: [30, 46], nerve: [34, 60], defend: 0.22, attack: 0.33, tap: 2.3, slip: 0, leap: 0 },
   easy: { react: [20, 32], nerve: [22, 40], defend: 0.5, attack: 0.55, tap: 1.45, slip: 0.3, leap: 0.4 },
   medium: { react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
   hard: { react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
