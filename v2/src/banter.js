@@ -53,7 +53,8 @@ export const HEARD = {
   talk: ['All talk, @!', 'Says who, @?', 'Prove it, @!', 'Ha! You, @?'],
 };
 // From a knight who goes to thrust and finds there is no spear in their hands.
-export const PLEAS = ['No, please!', 'Mercy!', 'Wait, wait!', 'I yield!', 'Not the face!', 'Have mercy!', 'Help!', "Let's talk!", 'I have children!', 'Mother!', 'You win! You win!', 'Spare me!'];
+export const PLEAS = ['No, please!', 'Mercy!', 'Wait, wait!', 'I yield!', 'Not the face!', 'Have mercy!', 'Help!', "Let's talk!", 'I have children!', 'Mother!', 'You win! You win!', 'Spare me!',
+  'I just want my spear back!', 'It slipped!', "I didn't mean to throw it!", 'Can I have that back?', 'That was an accident!', 'Pass me that, would you?', 'Best of three?', 'I was aiming elsewhere!', "Hold on, I'll fetch it!"];
 // For a favourite, now and then.
 export const LOVED = ['Go on, @!', 'We love you, @!', 'My coin is on @!', 'Get them, @!', '@ for king!'];
 // When it has gone on far too long, however hard they are trying.

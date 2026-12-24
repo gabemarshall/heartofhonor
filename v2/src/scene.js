@@ -645,7 +645,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'beg':
         this.sfx.beg();
-        this.say(plea(e), { side: e.who, lasts: 85 });
+        this.say(plea(e), { side: e.who, lasts: 105 });
         break;
       case 'heard':
         this.heckle(() => pick(HEARD[e.how], Math.random()).replaceAll('@', this.called[e.who]));

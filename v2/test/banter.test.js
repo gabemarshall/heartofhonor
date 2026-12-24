@@ -7,7 +7,7 @@ test('every line can be written in the game font, and is short enough to read mi
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
   for (const line of [...BORED, ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
-    assert.ok(line.length <= 21, line);
+    assert.ok(line.length <= (PLEAS.includes(line) ? 26 : 21), line); // nobody is hurrying someone on their knees
     assert.ok([...line].every((c) => known.has(c)), line);
   }
 });
