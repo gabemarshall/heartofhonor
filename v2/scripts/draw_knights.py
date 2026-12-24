@@ -283,6 +283,26 @@ def strike(h):
     ]
 
 
+def surge(h):
+    """The wind-up of a lunge: the front foot has just come down hard, and everything is behind the spear."""
+    low = [2, 0, 0][h]
+    return [
+        (3, P(px=-4, lean=2, hip=1, sink=4 + low, py=2 + low, rh=2, fh=9, back=(7, 30), front=(23, 31), kf=4, kb=1, plume=4, skirt=-2, head=(1, 0))),
+        (5, P(px=-9, lean=1, hip=1, sink=5 + low, py=3 + low, rh=2, fh=11, back=(5, 31), front=(23, 31), kf=5, kb=1, plume=4, skirt=-2, head=(1, 0))),
+        (5, P(px=-10, lean=0, hip=0, sink=5 + low, py=3 + low, rh=2, fh=11, back=(5, 31), front=(23, 31), kf=5, plume=2, skirt=-1)),
+    ]
+
+
+def surge_strike(h):
+    """Thrown full length behind the point, back leg straight out."""
+    low, high = [2, 0, 0][h], [0, 0, 1][h]
+    full = P(px=18, lean=6, hip=5, sink=5 + low - high, py=2 + low, rh=-12, fh=-3, back=(2, 31), front=(28, 31), kf=3, plume=5, skirt=-4, head=(1, 0))
+    return [
+        (1, P(px=9, lean=4, hip=3, sink=5 + low - high, py=2 + low, rh=-5, fh=3, back=(4, 31), front=(26, 30), kf=3, plume=4, skirt=-3)),
+        (99, full),
+    ]
+
+
 def leap(h):
     """The winner of a bind springs after them, spear drawn back, both feet off the ground."""
     low = [2, 0, 0][h]
@@ -708,7 +728,7 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
              bare_dodge=bare_dodge, beg=beg, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
-             die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole)
+             die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike)
 
 
 BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole")   # no spear in hand

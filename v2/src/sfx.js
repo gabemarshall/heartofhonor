@@ -56,6 +56,10 @@ export class Sfx {
   clink(vol) { this.tone('triangle', 1250, 1180, 0.12, 0.12 * vol); this.noise(3000, 0.04, 0.25 * vol); }
   beg() { this.tone('triangle', 520, 660, 0.12, 0.12); this.tone('triangle', 640, 400, 0.3, 0.12, 0.13); } // a whimper
   thud() { this.noise(160, 0.18, 0.9); this.noise(2200, 0.07, 0.2); }
+  plant() { this.noise(3400, 0.08, 0.3); this.noise(180, 0.14, 0.8); } // the last step of a charge
+  surge() { this.noise(420, 0.34, 0.8); this.tone('sawtooth', 90, 210, 0.22, 0.09); }
+  special() { this.tone('triangle', 988, 980, 0.5, 0.13, 0.05); this.tone('triangle', 1480, 1470, 0.6, 0.11, 0.13); } // only ever heard when a lunge lands
+  smash() { this.noise(240, 0.3, 1); this.noise(2600, 0.14, 0.45); this.tone('square', 660, 220, 0.28, 0.08); }
   shove() { this.noise(300, 0.22, 0.7); }
   wound() { this.noise(900, 0.14, 0.7); this.tone('sawtooth', 190, 70, 0.18, 0.12); }
   hurl() { // off it goes, with a cartoon whistle up and down

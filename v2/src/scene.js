@@ -646,7 +646,7 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
-  /** Afterimages behind a dodging knight, dust and clanking under a running one. */
+  /** Afterimages behind a dodging or lunging knight, dust and clanking under a running one. */
   trail(ticks) {
     if (!ticks) return;
     this.duel.fighters.forEach((f, i) => {
@@ -654,11 +654,33 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.clank();
         this.dust.explode(3, f.x, GROUND - 1);
       }
-      if (f.state !== 'dodge' || f.t > 12 || f.t % 3) return;
+      if (f.state === 'charge' && f.armed && f.t >= TUNE.surgeFrom && f.t - ticks < TUNE.surgeFrom) {
+        this.sfx.plant();
+        this.dust.explode(7, f.x + f.dir * 6, GROUND - 1);
+      }
+      const surging = f.surge && ((f.state === 'windup' && f.t < TUNE.surgeTicks) || f.state === 'strike');
+      if (surging) this.dust.explode(2, f.x - f.dir * 8, GROUND - 1);
+      if (!(surging || (f.state === 'dodge' && f.t <= 12)) || f.t % 3) return;
       const b = this.knights[i].body;
-      const ghost = this.add.sprite(b.x, b.y, b.texture.key, b.frame.name).setOrigin(0.5, 1).setAngle(b.angle).setFlipX(b.flipX).setAlpha(0.35);
+      const ghost = this.add.sprite(b.x, b.y, b.texture.key, b.frame.name).setOrigin(0.5, 1).setAngle(b.angle).setFlipX(b.flipX).setAlpha(surging ? 0.45 : 0.35);
+      if (surging) ghost.setTint(0xffe9a0);
       this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
     });
+  }
+
+  /** `side` has landed a lunge. Both players should wonder what that was: a streak of light down the spear, a ring, a stir in the crowd. */
+  marvel(side) {
+    const { x, y } = this.knights[side].tip();
+    const { dir } = this.duel.fighters[side];
+    this.sfx.special();
+    this.village.cheer(0.35);
+    this.light.flash(x, y, 1);
+    [[92, 1, 0.95], [64, 3, 0.4]].forEach(([w, h, alpha]) => {
+      const streak = this.add.rectangle(x + dir * 8, y, w, h, 0xffe9a0, alpha).setOrigin(dir === 1 ? 1 : 0, 0.5).setDepth(6);
+      this.tweens.add({ targets: streak, scaleX: 0.1, alpha: 0, duration: 420, ease: 'Quad.easeIn', onComplete: () => streak.destroy() });
+    });
+    const ring = this.add.circle(x, y, 4).setStrokeStyle(1, 0xffe9a0, 0.9).setDepth(6);
+    this.tweens.add({ targets: ring, scale: 4.5, alpha: 0, duration: 380, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
   }
 
   /** Steel on steel: sparks, and the light they throw. A parry is the brightest. */
@@ -679,6 +701,19 @@ export class DuelScene extends Phaser.Scene {
       case 'fight':
         this.big.setText('Fight!');
         this.time.delayedCall(500, () => this.duel.phase === 'fight' && this.big.setText(''));
+        break;
+      case 'surge':
+        this.sfx.surge();
+        this.dust.explode(14, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'smash':
+        this.sound.play('hit', { volume: 1 });
+        this.sfx.smash();
+        this.strike(30, e.x, spotY);
+        this.dust.explode(14, this.duel.fighters[1 - e.who].x, GROUND - 1);
+        cam.shake(170, 0.011);
+        this.slow = 160;
+        this.marvel(e.who);
         break;
       case 'strike':
         this.sfx.thrust();
@@ -796,6 +831,10 @@ export class DuelScene extends Phaser.Scene {
         this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 6, 10);
         this.sound.play('hit', { volume: 0.5 });
         this.sfx.wound();
+        if (e.surge) {
+          this.sfx.smash();
+          this.marvel(1 - e.who);
+        }
         cam.shake(150, 0.009);
         this.slow = 180;
         this.say(cry(e), { side: e.who });
@@ -808,6 +847,7 @@ export class DuelScene extends Phaser.Scene {
           this.ground.splash(e.x - this.duel.fighters[e.who].dir * 14, 14, 20);
         } else this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
         this.sound.play('die', { volume: 0.8 });
+        if (e.surge) this.marvel(1 - e.who);
         cam.shake(220, 0.014);
         cam.flash(90, 255, 230, 220);
         this.slow = 650;

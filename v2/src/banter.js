@@ -14,6 +14,8 @@ const GRUNTS = 0.45;
 export const REMARKS = {
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
+  // Someone has just pulled off a lunge. The game itself never says what it was, or how.
+  lunge: [0.85, ["How'd they do that?!", 'What was THAT?!', 'Teach me that!', 'Did you see that?!', 'Do that again!', 'Is that allowed?', 'By the saints!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
   shove: [0.12, ['Push!', 'Get up!', 'Stay up!']],
   fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
@@ -131,6 +133,6 @@ export function cry({ x, who, kind, crippled }) {
 
 /** What an onlooker says about it, or null, which is most of the time. */
 export function remark(event, luck = Math.random) {
-  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
+  const [chance, lines] = REMARKS[event.surge || event.type === 'smash' ? 'lunge' : event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
   return luck() < chance ? pick(lines, luck()) : null;
 }

@@ -44,10 +44,16 @@ blow to the head takes the helmet off, but one time in three the spear stays the
 `scripts/draw_knights.py`.
 
 **The sprint:** double-tap a direction for a short run. Your spear height is fixed and you cannot block while you
-run, and in plate armour it costs more breath than a thrust: three from fresh leave you nearly winded.
+run, and in plate armour it costs more breath than a thrust: three back, or two in, leave you nearly winded.
 
-- **Charge:** thrust on the way in and your momentum carries you, but the wind-up is as long as ever, and if it is
-  stopped or misses you are off balance for longer. Run onto a spear held at your own height and you lock into a bind, two taps ahead.
+- **Charge:** running in costs more breath than backing off. Run onto a spear held at your own height and you lock into a bind,
+  two taps ahead.
+- **Lunge:** a thrust pressed on the last step of a charge (about a fifth of a second; `surgeFrom` and `surgeLate` in `TUNE`). It
+  carries further, goes straight through a block, and whether it wounds or is blocked it beats their spear down to low, so a quick
+  follow-up at mid or high catches anyone who does not raise it again. It takes most of a fresh knight's breath, and if it is
+  parried or dodged you are open for a long time. Pressed too early it is a short, clumsy thrust with none of that. The game
+  never explains it: there is a heavier footfall and a glint when the moment comes, and a sound, a streak of light and a stir in
+  the crowd when it lands. Finding out how is up to the players.
 - **Give ground:** back off fast to get out of reach. It is slower than a charge, so you cannot run for ever.
 
 **The dodge** is a sway: briefly untouchable, but it gives little ground, so there is a chance to strike back at a thrust that misses.

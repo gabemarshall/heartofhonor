@@ -25,10 +25,10 @@ export const STAND_INS = ['balanced', 'aggressive', 'defensive'];
 
 export const LEVELS = {
   // Fills empty places in an online tournament. Nobody wants to lose to it.
-  beginner: { react: [30, 46], nerve: [34, 60], defend: 0.22, attack: 0.33, tap: 2.3, slip: 0, leap: 0 },
-  easy: { react: [20, 32], nerve: [22, 40], defend: 0.5, attack: 0.55, tap: 1.45, slip: 0.3, leap: 0.4 },
-  medium: { react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
-  hard: { react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
+  beginner: { timing: 0.1, react: [30, 46], nerve: [34, 60], defend: 0.22, attack: 0.33, tap: 2.3, slip: 0, leap: 0 },
+  easy: { timing: 0.3, react: [20, 32], nerve: [22, 40], defend: 0.5, attack: 0.55, tap: 1.45, slip: 0.3, leap: 0.4 },
+  medium: { timing: 0.6, react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
+  hard: { timing: 0.85, react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
 };
 
 /** A style played at a level, as the `extra` for makeBot. */
@@ -36,7 +36,7 @@ export function atLevel(style, level) {
   const t = STYLES[style];
   const l = LEVELS[level];
   return {
-    react: l.react, nerve: l.nerve,
+    react: l.react, nerve: l.nerve, timing: l.timing,
     match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),
     attack: t.attack * l.attack, stop: t.stop * l.attack,
     tap: t.tap.map((n) => n * l.tap), slip: t.slip * l.slip, leap: Math.min(1, t.leap * l.leap),
@@ -148,7 +148,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     // They have just been shown a throw that never came: go in under whatever they did about it.
     if (bluff && me.state === 'guard') {
       if (foe.guard === me.guard && foe.state === 'guard') aim(foe.guard === 0 ? 1 : foe.guard - 1);
-      if (!spentMe && nerve < 150 && gap < 118) out[gap < 68 ? 'attack' : 'sprint'] = gap < 68 ? 1 : me.dir;
+      if (!spentMe && nerve < (gap < 68 ? 150 : 115) && gap < 118) out[gap < 68 ? 'attack' : 'sprint'] = gap < 68 ? 1 : me.dir;
       bluff = false;
       return out;
     }
@@ -172,7 +172,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     else if (foe.t >= react && me.state === 'guard') {
       if (!wary) { const r = luck(); wary = r < 0.25 ? 'rush' : r < 0.25 + taste.match ? 'raise' : r < 0.85 ? 'back' : 'stare'; }
       if (gap < 70 && !spentMe) out.attack = 1;
-      else if (wary === 'rush' && !spentMe && me.bpm < 135) out.sprint = me.dir;
+      else if (wary === 'rush' && !spentMe && me.bpm < 115) out.sprint = me.dir;
       else if (wary === 'raise') { aim(2); if (gap > 78) out[fwd] = foe.t % 3 === 0; }
       else if (wary === 'back') out[away] = true;
       return out;
@@ -184,8 +184,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (ready && foe.state === 'guard') ready = false;
     // On the run: thrust once in reach, or keep going and lock spears if theirs is in the way.
     if (me.state === 'charge') {
-      run ??= { at: 70 + luck() * 12, bind: luck() < 0.5 };
-      if (gap <= run.at && !(run.bind && foe.guard === me.guard && foe.state === 'guard')) out.attack = 1;
+      run ??= { at: 70 + luck() * 12, bind: luck() < 0.5, well: luck() < (taste.timing ?? 0.65) };
+      const now = run.well ? me.t >= TUNE.surgeFrom && gap <= run.at + 18 : gap <= run.at;
+      if (now && !(run.bind && foe.guard === me.guard && foe.state === 'guard')) out.attack = 1;
       return out;
     }
     run = null;
@@ -202,10 +203,13 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
 
     if (plan === null && noticed && (foe.state === 'windup' || foe.state === 'leap') && gap < (foe.state === 'leap' ? 120 : foe.rush ? 95 : 78)) {
       const r = luck();
-      plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : r < taste.match + taste.dodge + taste.back ? 'back' : 'miss';
+      if (foe.surge) { // no use just holding a block against it: meet it at the last moment, or not be there
+        const late = foe.guard !== me.guard ? taste.match * 0.6 : 0;
+        plan = r < late ? 'late' : r < late + taste.dodge * 1.5 ? 'dodge' : r < late + taste.dodge * 1.5 + taste.back * 2 ? 'back' : 'miss';
+      } else plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : r < taste.match + taste.dodge + taste.back ? 'back' : 'miss';
     }
     if (!['windup', 'leap', 'strike'].includes(foe.state)) plan = null;
-    if (plan === 'match') aim(foe.guard);
+    if (plan === 'match' || (plan === 'late' && foe.len - foe.t <= 9)) aim(foe.guard);
     if (plan === 'dodge') { out.dodge = true; plan = 'miss'; }
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
@@ -222,7 +226,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     }
     if (punish && gap < 104 && !spentMe && me.state === 'guard' && foe.len - foe.t > 14) {
       chase ??= luck() < taste.chase; // too far to reach them standing: run
-      if (chase && nerve < 130) {
+      if (chase && nerve < 112) {
         if (me.guard === foe.guard) aim(foe.guard === 1 ? 2 : 1);
         else out.sprint = me.dir;
         return out;
@@ -262,7 +266,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (luck() < 0.03) aim(Math.floor(luck() * 3));
 
     // Run in from a distance when there is breath to spare, more so at someone who has none.
-    if (gap > 74 && gap < 118 && foe.armed && foe.state === 'guard' && !spentMe && nerve < taste.calm - 30
+    if (gap > 74 && gap < 118 && foe.armed && foe.state === 'guard' && !spentMe && nerve < Math.min(104, taste.calm - 30)
       && luck() < taste.charge * (spent ? 3 : 1)) { out.sprint = me.dir; return out; }
 
     const urge = spent || !foe.armed ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;

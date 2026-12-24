@@ -153,7 +153,8 @@ export class Knight {
       case 'retreat':
         if (!f.armed) return ['bare_run', (state === 'charge' ? Math.floor(t / 2.5) : 7 - Math.floor(t / 2.5)) & 7];
         return [state, Math.floor(t / 2.5) % 8];
-      case 'strike': return this.at('strike', t);
+      case 'windup': return this.at(f.surge ? 'surge' : 'windup', t, { len: f.len });
+      case 'strike': return this.at(f.surge ? 'surge_strike' : 'strike', t);
       case 'hurt': return this.at(`hurt_${f.wound}`, t, { len: f.len });
       case 'bind':
         if (f.tapAge < 5) return ['bind', 2];
@@ -195,12 +196,14 @@ export class Knight {
     // A gleam on the point says a thrust has begun: brightest at once, then gone.
     const tip = this.tip();
     const begun = f.state === 'windup' && f.t < GLEAM;
-    this.gleam.setVisible(begun).setPosition(tip.x, tip.y);
-    if (begun) this.gleam.setTexture(`gleam_${f.t < 4 ? 0 : 1}`);
+    // On a charge, a faint one says that now is the time. Nobody is ever told.
+    const now = f.state === 'charge' && f.armed && f.t >= TUNE.surgeFrom - 3;
+    this.gleam.setVisible(begun || now).setPosition(tip.x, tip.y);
+    if (begun || now) this.gleam.setTexture(`gleam_${begun ? (f.t < 4 ? 0 : 1) : f.t < TUNE.surgeFrom || f.t > TUNE.surgeFrom + 3 ? 1 : 0}`);
 
     // The smaller glint marks the moment a wind-up commits to its height.
     const lock = f.state === 'windup' || f.state === 'leap' ? f.t - (f.len - TUNE.windupLock) : -1;
-    this.glint.setVisible(!begun && lock >= 0 && lock < 5).setPosition(tip.x, tip.y);
+    this.glint.setVisible(!begun && !now && lock >= 0 && lock < 5).setPosition(tip.x, tip.y);
   }
 
   /** `amount`: 0 beside a lamp or under the moon, up to 1 in the pitch dark. Call after draw. */

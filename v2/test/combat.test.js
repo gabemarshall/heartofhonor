@@ -984,12 +984,14 @@ test('a sprint beats walking both ways, but running in is faster than backing of
   assert.ok(charge > retreat);
 });
 
-test('armour is heavy: three sprints nearly wind you, the fourth does, and then you cannot', () => {
+test('armour is heavy: three sprints back nearly wind you, two charges do not quite, and then you cannot', () => {
+  const goes = (ways) => { const d = duel(200); return ways.map((way) => has(run(d, TUNE.sprintTicks + 2, { 0: [{ sprint: way }, {}] }), 'winded')); };
+  assert.deepEqual(goes([-1, -1, -1, -1]), [false, false, false, true]);
+  assert.deepEqual(goes([1, 1, 1]), [false, false, true]);
   const d = duel(200);
-  const go = (way) => run(d, TUNE.sprintTicks + 2, { 0: [{ sprint: way }, {}] });
-  for (const way of [1, -1, 1]) assert.ok(!has(go(way), 'winded'));
-  assert.ok(has(go(-1), 'winded'));
-  assert.ok(!has(go(1), 'sprint'));
+  d.fighters[0].winded = true;
+  d.fighters[0].bpm = 170;
+  assert.ok(!has(run(d, 3, { 0: [RUN, {}] }), 'sprint'));
 });
 
 test('running fixes your spear height and leaves you open', () => {
@@ -1000,18 +1002,67 @@ test('running fixes your spear height and leaves you open', () => {
   assert.ok(has(run(duel(96), 40, { 0: [{}, A], 6: [RUN, {}] }), 'hit'));
 });
 
-test('a thrust on the run reaches someone out of range, with the full wind-up', () => {
-  const thrust = (first) => { const d = duel(96); d.fighters[1].guard = 2; return run(d, 60, { 0: [first, {}], 6: [A, {}] }); };
-  assert.ok(!has(thrust({}), 'hit'));
-  assert.ok(has(thrust(RUN), 'hit'));
-  const d = duel(96);
-  run(d, 7, { 0: [RUN, {}], 6: [A, {}] });
-  assert.equal(d.fighters[0].len, TUNE.windup);
+/** A charge from `gap`, a thrust `at` ticks into it, and Blue's guard and inputs. */
+function lunge(gap, at, { guard = 1, height = 1, blue = () => ({}), ticks = 90, wounds = W } = {}) {
+  const d = duel(gap, wounds);
+  d.fighters[1].guard = guard;
+  d.fighters[0].guard = height;
+  const ev = [];
+  for (let i = 0; i < ticks; i++) ev.push(...d.step(i === 0 ? RUN : i === at ? A : {}, blue(i, d)).map((e) => ({ ...e, at: i })));
+  return [d, ev, ev.find((e) => e.type === 'surge') ? 'surge' : ev.find((e) => e.type === 'flub') ? 'flub' : 'plain'];
+}
+
+test('a thrust on the last step of a charge is a lunge; too early it is a clumsy one, too late an ordinary one', () => {
+  const kinds = Array.from({ length: 34 }, (_, at) => at && lunge(280, at)[2]).slice(1);
+  assert.ok(kinds.slice(0, 10).every((k) => k === 'flub'), kinds.join());
+  assert.ok(kinds.filter((k) => k === 'surge').length >= 10 && kinds.filter((k) => k === 'surge').length <= 14, kinds.join());
+  assert.equal(kinds.at(-1), 'plain');
+  const far = (at) => { const [d] = lunge(280, at, { ticks: 60 }); return d.fighters[0].x; };
+  assert.ok(far(16) > far(6) + 25 && far(16) > far(30) + 15);
+  const [d] = lunge(280, 16, { ticks: 18 });
+  assert.equal(d.fighters[0].len, TUNE.woundWindup[1], 'the wind-up is as long as ever');
 });
 
-test('a blocked charge leaves you off balance for longer', () => {
-  const recoil = (gap, first) => { const d = duel(gap); for (let i = 0; i < 60; i++) { d.step(i === 0 ? first : i === 6 ? A : {}); if (d.fighters[0].state === 'recoil') return d.fighters[0].len; } };
-  assert.equal(recoil(96, RUN) - recoil(60, {}), TUNE.overrun);
+test('a lunge goes through a block, without a wound, and leaves the spear in the grass', () => {
+  for (const wounds of [W, false]) {
+    const [d, ev] = lunge(110, 14, { ticks: 45, wounds });
+    assert.ok(ev.some((e) => e.type === 'smash') && !ev.some((e) => ['block', 'wound', 'hit'].includes(e.type)));
+    assert.ok(d.fighters[1].guard === 0 && d.fighters[1].wound === null && d.fighters[1].bpm > 85);
+  }
+  assert.ok(!lunge(110, 6, { ticks: 60 })[1].some((e) => e.type === 'smash'), 'not one that came too early');
+});
+
+test('a lunge that lands wounds and beats the spear down, but they can raise it in time for what comes next', () => {
+  const [d, ev] = lunge(110, 14, { guard: 2, ticks: 45 });
+  assert.ok(ev.some((e) => e.type === 'wound' && e.surge) && d.fighters[1].guard === 0);
+  // Red follows with a thrust to the head, as soon as they can.
+  const follow = (blue, guard) => {
+    const e = duel(110, W);
+    const seen = [];
+    e.fighters[1].guard = guard;
+    for (let i = 0; i < 160 && e.phase === 'fight'; i++) {
+      const [f, g] = e.fighters;
+      const hit = seen.some((x) => ['wound', 'smash'].includes(x.type));
+      const red = i === 0 ? RUN : i === 14 ? A : !hit || f.state !== 'guard' ? {} : f.guard < 2 ? { up: i % 2 === 0 } : e.gap > 56 ? { right: true } : A;
+      seen.push(...e.step(red, hit ? blue(i, g) : {}));
+    }
+    return seen.map((x) => x.type);
+  };
+  for (const guard of [1, 2]) {
+    assert.ok(follow(() => ({}), guard).includes('hit'), 'those who do nothing are finished');
+    const ready = follow((i, g) => (g.guard < 2 && i % 3 === 0 ? { up: true } : {}), guard);
+    assert.ok(!ready.includes('hit') && (ready.includes('block') || ready.includes('parry')), ready.join());
+  }
+});
+
+test('a lunge that is parried or dodged leaves you open for a long time', () => {
+  const late = (i, { fighters: [f, g] }) => (f.state === 'windup' && f.len - f.t === 5 && g.guard !== f.guard ? { down: true } : {});
+  const [d, ev] = lunge(110, 14, { guard: 2, blue: late, ticks: 45 });
+  assert.ok(ev.some((e) => e.type === 'parry'));
+  assert.equal(d.fighters[0].len, TUNE.stagger + TUNE.surgeOverrun);
+  const [m, miss] = lunge(110, 14, { guard: 2, blue: (i, { fighters: [f] }) => ({ dodge: f.state === 'windup' && f.len - f.t === 4 }), ticks: 60 });
+  assert.ok(!miss.some((e) => ['wound', 'smash', 'hit'].includes(e.type)) && miss.some((e) => e.type === 'dodge'));
+  assert.ok(m.fighters[0].state === 'recover' && m.fighters[0].len === TUNE.recover + TUNE.surgeOverrun);
 });
 
 test('charging onto a matching spear locks it, with a small head start', () => {

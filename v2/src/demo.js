@@ -98,7 +98,7 @@ export const ACTS = [
     title: 'Mind the angle', note: 'What goes up...', gap: 150, bpm: [150, 80], hurt: ['mid', null], ticks: 560,
     red: aimed(10, 119), blue: nothing, expect: ['throwing', 'throw', 'hit'],
   },
-  { title: 'Put it all together', bots: 4769, styles: ['aggressive', 'defensive'], gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
+  { title: 'Put it all together', bots: 281, styles: ['aggressive', 'defensive'], gap: 110, ticks: 2400, expect: ['bind', 'surge', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
 ];
 
@@ -125,9 +125,9 @@ export const REEL = [
     red: both(play({ 30: { sprint: 1 } }), every(5, 56, 160), leapUp),
     blue: every(11, 58, 118), expect: ['sprint', 'bind', 'shove', 'leap', 'hit'],
   },
-  { title: '', bots: 1135, styles: ['defensive', 'patient'], gap: 120, ticks: 2400, expect: ['sprint', 'dodge', 'hit'] },
-  { title: '', bots: 1885, styles: ['patient', 'balanced'], gap: 120, ticks: 2400, expect: ['sprint', 'slip', 'hit'] },
-  { title: '', bots: 537, styles: ['patient', 'patient'], gap: 120, ticks: 2400, expect: ['sprint', 'parry', 'hit'] },
+  { title: '', bots: 756, styles: ['defensive', 'patient'], gap: 120, ticks: 2400, expect: ['sprint', 'dodge', 'hit'] },
+  { title: '', bots: 3150, styles: ['patient', 'balanced'], gap: 120, ticks: 2400, expect: ['sprint', 'slip', 'hit'] },
+  { title: '', bots: 3043, styles: ['patient', 'patient'], gap: 120, ticks: 2400, expect: ['sprint', 'parry', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
 ];
 
@@ -157,7 +157,7 @@ export const CROWD = [
     ...RED_BLUE, title: 'And cheer a kill', gap: 60, ticks: 330,
     red: play({ 20: UP, 40: A }), blue: nothing, expect: ['hit'],
   },
-  { ...GREEN_GOLD, title: '', bots: 342, styles: ['aggressive', 'balanced'], gap: 120, ticks: 2400, expect: ['sprint', 'leap', 'hit'] },
+  { ...GREEN_GOLD, title: '', bots: 2573, styles: ['aggressive', 'balanced'], gap: 120, ticks: 2400, expect: ['sprint', 'leap', 'hit'] },
   { ...RED_BLUE, title: 'Heart of Honor', card: true, gap: 152, ticks: 180 },
 ];
 
