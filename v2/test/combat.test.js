@@ -1161,3 +1161,17 @@ test('a knight with no spear who tries to thrust begs instead, and is never held
   const armed = duel(120, W);
   assert.ok(!has(run(armed, 20, { 0: [A, {}] }), 'beg'));
 });
+
+test('nobody lunges winded, nor when the run itself is what winds them', () => {
+  const from = (bpm, winded = false) => {
+    const d = duel(280, W);
+    Object.assign(d.fighters[0], { bpm, winded });
+    return run(d, 60, { 0: [RUN, {}], 14: [A, {}] }).map((e) => e.type);
+  };
+  assert.ok(from(TUNE.bpmRest).includes('surge'));
+  assert.ok(from(120).includes('surge'), 'tired is not winded');
+  const spent = from(130);
+  assert.ok(spent.includes('sprint') && spent.includes('winded') && spent.includes('flub') && !spent.includes('surge'));
+  const out = from(170, true);
+  assert.ok(!out.includes('sprint') && !out.includes('surge'));
+});

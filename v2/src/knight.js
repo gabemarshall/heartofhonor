@@ -197,7 +197,7 @@ export class Knight {
     const tip = this.tip();
     const begun = f.state === 'windup' && f.t < GLEAM;
     // On a charge, a faint one says that now is the time. Nobody is ever told.
-    const now = f.state === 'charge' && f.armed && f.t >= TUNE.surgeFrom - 3;
+    const now = f.state === 'charge' && f.armed && !f.winded && f.t >= TUNE.surgeFrom - 3;
     this.gleam.setVisible(begun || now).setPosition(tip.x, tip.y);
     if (begun || now) this.gleam.setTexture(`gleam_${begun ? (f.t < 4 ? 0 : 1) : f.t < TUNE.surgeFrom || f.t > TUNE.surgeFrom + 3 ? 1 : 0}`);
 

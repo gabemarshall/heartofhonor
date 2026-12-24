@@ -50,7 +50,8 @@ export const TUNE = {
   overrun: 8,         // extra time off balance when that thrust is stopped or misses
 
   // The lunge: a thrust pressed on the last step of a charge. It goes further, a block cannot hold it, and hit or blocked it
-  // beats their spear down to the grass. Pressed any earlier in the run it is only a short, clumsy thrust.
+  // beats their spear down to the grass. Pressed any earlier in the run it is only a short, clumsy thrust. So it is if the run
+  // has winded them, which it does to anyone whose heart was already at about 125 (`winded` less `chargeCost`).
   surgeFrom: 12,       // ticks into the charge...
   surgeLate: 4,        // ...until this long after it has ended
   surgeTicks: 14,      // it carries you for this long...
@@ -634,7 +635,7 @@ export class Duel {
   windUp(f, rush) {
     f.bufAttack = 0;
     f.rush = rush;
-    f.surge = rush && (f.state !== 'charge' || f.t >= TUNE.surgeFrom);
+    f.surge = rush && !f.winded && (f.state !== 'charge' || f.t >= TUNE.surgeFrom);
     f.ran = 999;
     this.enter(f, 'windup', this.windupFor(f));
     this.strain(f, TUNE.costThrust);

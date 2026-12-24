@@ -654,7 +654,7 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.clank();
         this.dust.explode(3, f.x, GROUND - 1);
       }
-      if (f.state === 'charge' && f.armed && f.t >= TUNE.surgeFrom && f.t - ticks < TUNE.surgeFrom) {
+      if (f.state === 'charge' && f.armed && !f.winded && f.t >= TUNE.surgeFrom && f.t - ticks < TUNE.surgeFrom) {
         this.sfx.plant();
         this.dust.explode(7, f.x + f.dir * 6, GROUND - 1);
       }
