@@ -204,13 +204,13 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.
-    const open = ['stagger', 'stumble', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    const open = ['stagger', 'stumble', 'splat', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
     if (!open) { punish = false; chase = null; }
     else if (noticed) punish = true;
     if (punish && gap < 68 && !spentMe) {
       // Pick a height they are not holding before the thrust, low if that is quicker.
       const side = duel.wounds && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
-      if (!['stagger', 'stumble'].includes(foe.state) && me.guard === foe.guard) aim(side);
+      if (!['stagger', 'stumble', 'splat'].includes(foe.state) && me.guard === foe.guard) aim(side);
       if (me.state === 'guard') out.attack = 1;
       return out;
     }

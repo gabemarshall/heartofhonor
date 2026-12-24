@@ -44,6 +44,30 @@ export class Patience {
   }
 }
 
+// For a knight they have gone off: `@` is the name. Nobody ever explains why.
+export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's @ going?", '@ is hiding!', 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
+// Along with something from the bottom of the basket.
+export const ROTTEN = ['Eat this!', 'Have a cabbage!', 'Fresh veg!', 'Catch!', 'Take that!'];
+const SCORN = [240, 480];
+
+/** Mutters about whoever is out of favour. `tick` returns a jeer, or null. */
+export class Scorn {
+  constructor(luck = Math.random) { this.luck = luck; this.left = 0; }
+
+  /** Whom they are jeering: 0, 1, or null when nobody has earned it or both have. */
+  static aim([a, b], limit) {
+    const low = a.favor < b.favor ? 0 : 1;
+    return Math.min(a.favor, b.favor) < limit && Math.abs(a.favor - b.favor) > 100 ? low : null;
+  }
+
+  tick(ticks, who, names) {
+    this.left -= ticks;
+    if (who === null || this.left > 0) return null;
+    this.left = SCORN[0] + this.luck() * (SCORN[1] - SCORN[0]);
+    return pick(JEERS, this.luck()).replace('@', names[who]);
+  }
+}
+
 const last = new Map();
 /** A line from the list, never the same one twice running. `roll` is 0 to 1. */
 export function pick(list, roll) {

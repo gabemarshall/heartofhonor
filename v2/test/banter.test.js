@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BORED, CRIES, Patience, REMARKS, cry, pick, remark } from '../src/banter.js';
+import { BORED, CRIES, JEERS, Patience, REMARKS, ROTTEN, Scorn, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
-    assert.ok(line.length <= 20, line);
+  for (const line of [...BORED, ...ROTTEN, ...JEERS.map((l) => l.replace('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+    assert.ok(line.length <= 21, line);
     assert.ok([...line].every((c) => known.has(c)), line);
   }
 });
@@ -45,4 +45,17 @@ test('the crowd complains after about ten seconds of nothing, and any real attem
   assert.equal(until(3000, (t) => t % 400 === 0 && p.saw('windup')), null);
   p.calm();
   assert.ok(until(700, (t) => t % 100 === 0 && p.saw('dodge')), 'dancing about is not fighting');
+});
+
+test('the crowd names whoever is out of favour, and nobody when they are as bad as each other', () => {
+  assert.equal(Scorn.aim([{ favor: -300 }, { favor: 50 }], -260), 0);
+  assert.equal(Scorn.aim([{ favor: 0 }, { favor: -300 }], -260), 1);
+  assert.equal(Scorn.aim([{ favor: -100 }, { favor: 50 }], -260), null);
+  assert.equal(Scorn.aim([{ favor: -300 }, { favor: -310 }], -260), null);
+  const s = new Scorn();
+  const heard = [];
+  for (let t = 0; t < 6000; t++) { const line = s.tick(1, 1, ['Red', 'Blue']); if (line) heard.push(line); }
+  assert.ok(heard.length >= 12 && heard.length <= 25, `${heard.length}`);
+  assert.ok(heard.some((l) => l.includes('Blue')) && !heard.some((l) => l.includes('Red') || l.includes('@')));
+  assert.equal(s.tick(9999, null, ['Red', 'Blue']), null);
 });

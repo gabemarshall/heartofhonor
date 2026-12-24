@@ -113,6 +113,7 @@ export class Knight {
         return ['throw', Math.round((90 - aimAngle(t)) / 10)];
       }
       case 'calloff': return ['idle', 0];
+      case 'splat': return this.at(f.armed ? 'stagger' : 'hurt_mid', t, { len: f.len });
       case 'dodge': return this.at(f.armed ? 'dodge' : 'bare_dodge', t, { len: f.len });
       case 'guard': {
         const cycle = (step) => ((Math.floor(f.walked / step) % 8) + 8) % 8;

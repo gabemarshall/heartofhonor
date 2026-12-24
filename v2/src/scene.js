@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Patience, cry, remark } from './banter.js';
+import { Patience, ROTTEN, Scorn, cry, pick, remark } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -22,6 +22,12 @@ import { addTouch } from './online/touch.js';
 const GROUND = 150;
 const TICK = 1000 / 60;
 const NAMES = ['Red', 'Blue'];
+// What the crowd keeps in its baskets, and what comes out of each.
+const VEG = [
+  { rows: ['..o..', '.xxx.', 'xoxxx', 'xxxxx', '.xxx.'], dye: { x: 0xc8402c, o: 0x7fa03a }, pulp: [0xc8402c, 0xe07848, 0x8a2a1c] },   // a tomato
+  { rows: ['.xxx.', 'xoxox', 'xxoxx', 'xoxox', '.xxx.'], dye: { x: 0x7f9a4a, o: 0xb4c878 }, pulp: [0x7f9a4a, 0xb4c878, 0x55682f] },   // a cabbage
+  { rows: ['...o.', '.xxo.', 'xxxx.', 'xoxx.', '.xx..'], dye: { x: 0x9a7a34, o: 0x5a4420 }, pulp: [0x9a7a34, 0xc8a85a, 0x5a4420] },   // a pear, once
+];
 
 // Who you face: a bot, or a friend at the same keyboard.
 const FOES = ['easy', 'medium', 'hard', null];
@@ -112,6 +118,21 @@ export class DuelScene extends Phaser.Scene {
       speed: { min: 8, max: 30 }, angle: { min: 200, max: 340 }, lifespan: 380, tint: [0xb79a7a, 0x8a6a50], emitting: false,
     });
 
+    VEG.forEach(({ rows, dye }, i) => {
+      const tex = this.textures.createCanvas(`veg_${i}`, 5, 5);
+      rows.forEach((row, y) => [...row].forEach((c, x) => {
+        if (c === '.') return;
+        tex.context.fillStyle = `#${dye[c].toString(16).padStart(6, '0')}`;
+        tex.context.fillRect(x, y, 1, 1);
+      }));
+      tex.refresh();
+    });
+    this.veg = [0, 1].map(() => this.add.image(0, 0, 'veg_0').setVisible(false));
+    this.pulp = VEG.map(({ pulp }) => this.add.particles(0, 0, 'px', {
+      speed: { min: 15, max: 80 }, angle: { min: 190, max: 350 }, gravityY: 280, lifespan: 750,
+      scale: { start: 2, end: 1 }, tint: pulp, emitting: false,
+    }));
+
     this.buildHud();
     this.controls = new Controls();
     this.sfx = new Sfx(this.sound);
@@ -123,6 +144,8 @@ export class DuelScene extends Phaser.Scene {
     this.act = null;       // the demo act being shown
     this.speech = [];      // what people are saying
     this.patience = new Patience();
+    this.scorn = new Scorn();
+    this.throwers = [null, null]; // who in the crowd threw what is in the air
     this.actIndex = 0;
     this.recorder = null;
     this.acc = 0;
@@ -170,7 +193,7 @@ export class DuelScene extends Phaser.Scene {
       this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 }),
       (this.tagline = this.text(W / 2, 48)),
       ...this.column(10, COLORS[0], ['RED', 'A D  move', 'A A  D D  sprint', 'W S  spear height', 'C  thrust', 'V  dodge', 'Hold W + C  throw']),
-      ...(this.blueKeys = this.column(230, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'Hold Up + M  throw'])),
+      ...(this.blueKeys = this.column(225, COLORS[1], ['BLUE', 'Arrows  move and', '      spear height', 'Tap twice  sprint', 'M  thrust', 'N  dodge', 'Hold Up + M  throw'])),
       this.text(W / 2, 84, 'Match their height to block.', { color: 0xe8c9a0 }),
       this.text(W / 2, 93, 'Match it late to parry.', { color: 0xe8c9a0 }),
       this.text(W / 2, 102, 'Walk in together to bind.', { color: 0xe8c9a0 }),
@@ -402,6 +425,7 @@ export class DuelScene extends Phaser.Scene {
     this.crowd.draw(ticks, at, !!this.duel.bind, scroll - town.x, cut);
     this.drawBind(lead, ticks);
     this.drawThrown();
+    this.drawPelts();
     this.trail(ticks);
     this.bleed(ticks);
     this.drawHeadshots(ticks);
@@ -512,6 +536,23 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
+  /** Something rotten, tumbling over the rail from whoever threw it. */
+  drawPelts() {
+    this.veg.forEach((img, side) => {
+      const p = this.duel.pelts.find((q) => q.at === side);
+      img.setVisible(!!p);
+      if (!p) return;
+      const f = this.duel.fighters[side];
+      const by = this.throwers[side];
+      const from = by ? by.x + this.view.planes.town.x : f.x - f.dir * 90;
+      const k = p.t / TUNE.peltFlight;
+      const to = f.x + p.off * f.dir;
+      const y0 = by ? by.y - 20 : GROUND - 34;
+      const y1 = GROUND - (p.off ? 2 : 27);
+      img.setTexture(`veg_${p.kind}`).setPosition(Math.round(from + (to - from) * k), Math.round(y0 + (y1 - y0) * k - 150 * k * (1 - k))).setAngle(Math.floor(k * 9) * 90);
+    });
+  }
+
   /** Afterimages behind a dodging knight, dust and clanking under a running one. */
   trail(ticks) {
     if (!ticks) return;
@@ -566,6 +607,17 @@ export class DuelScene extends Phaser.Scene {
         this.strike(16, e.x, spotY - 4);
         cam.shake(90, 0.005);
         this.callout(e.who, e.clean ? 'Swatted!' : 'Knocked away!');
+        break;
+      case 'pelt': {
+        const by = Phaser.Utils.Array.GetRandom(this.inSight());
+        this.throwers[e.who] = by ?? null;
+        if (by && !this.speech.some((s) => s.by)) this.say(pick(ROTTEN, Math.random()), { by });
+        break;
+      }
+      case 'splat':
+        this.pulp[e.kind].explode(16, e.x, GROUND - (e.hit ? 25 : 2));
+        this.sfx.splat();
+        if (e.hit) cam.shake(60, 0.004);
         break;
       case 'pickup':
         this.sfx.lift();
@@ -685,12 +737,16 @@ export class DuelScene extends Phaser.Scene {
   heckle(line) {
     if (this.speech.some((s) => s.by)) return;
     const off = this.view.planes.town.x - this.view.scroll;
-    const seen = [...this.village.folk, ...this.crowd.people.filter((p) => p.livery !== undefined)].filter((p) => {
-      const x = p.x + off;
-      return x > 24 && x < W - 24 && this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - x) > 62);
-    });
+    const seen = this.inSight(this.crowd.people.filter((p) => p.livery !== undefined))
+      .filter((p) => this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - p.x - off) > 62));
     const words = seen.length ? line() : null;
     if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
+  }
+
+  /** Villagers (and `others`) in the picture. Knights do not throw vegetables. */
+  inSight(others = []) {
+    const off = this.view.planes.town.x - this.view.scroll;
+    return [...this.village.folk, ...others].filter((p) => p.x + off > 24 && p.x + off < W - 24);
   }
 
   drawSpeech(ticks, cut) {
@@ -700,6 +756,10 @@ export class DuelScene extends Phaser.Scene {
     }
     const complaint = this.duel.phase === 'fight' && this.mode !== 'title' ? this.patience.tick(ticks) : null;
     if (complaint) this.heckle(() => complaint);
+    if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind) {
+      const jeer = this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
+      if (jeer) this.heckle(() => jeer);
+    }
     this.speech = this.speech.filter((s) => {
       s.t += ticks;
       const { t, text, by, side, half } = s;

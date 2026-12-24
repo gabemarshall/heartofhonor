@@ -112,6 +112,21 @@ export const TUNE = {
   pickup: 16,
   pickupReach: 14,
 
+  // The crowd's favour, which nobody is ever told about. It drains from whoever keeps backing off or does
+  // nothing, comes back with any honest attempt, and does nothing at all until it is very low.
+  // Whole numbers, about one a tick.
+  favorMost: 200,
+  favorTried: 90,      // for a thrust in reach, a leap, a throw, a bind, or taking one on the spear
+  triedWithin: 95,     // a thrust from further off than this fools nobody
+  shyAfter: 300,       // this long without trying anything counts as hanging back
+  scorned: -260,       // below this they start naming names
+  pelted: -640,        // below this something rotten is on its way
+  favorPelted: 330,    // which makes them feel better
+  peltRest: 420,       // and they have to find another
+  peltFlight: 48,
+  peltAim: 60,         // how many in a hundred find their mark
+  splat: 48,           // standing there with cabbage in your visor
+
   buffer: 8,           // early presses are remembered this long
 
   bpmRest: 70,
@@ -182,7 +197,7 @@ function freshState(side) {
   return {
     x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
     guard: 1,
-    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup dead
+    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup splat dead
     t: 0,               // ticks spent in this state
     len: 0,             // how long this state lasts
     spent: false,       // this strike has already connected
@@ -209,6 +224,8 @@ function freshState(side) {
     mute: 0,            // ticks left of ignoring thrust presses
     walked: 0,          // drives the walk cycle
     armed: true,        // false once the spear is thrown
+    favor: 0,           // what the crowd thinks of them
+    idle: 0,            // ticks since they last tried anything
   };
 }
 
@@ -224,6 +241,8 @@ export class Duel {
     this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
     this.bindCd = 0;
     this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
+    this.pelts = [];        // rotten things in the air: { at (whose head), t, off (by how much it will miss), kind }
+    this.peltCd = 0;
     this.winner = null;     // 0, 1 or 'both' once a round is decided
     this.events = [];
   }
@@ -276,7 +295,9 @@ export class Duel {
     this.moveBoth(moves);
     if (this.bindCd > 0) this.bindCd--;
     this.stepThrown();
+    this.stepPelts();
     if (live) {
+      this.judge(moves);
       if (this.bind) this.stepBind();
       else if (this.shouldBind()) this.startBind();
       else if (this.phase === 'fight') this.resolveSpears();
@@ -297,7 +318,7 @@ export class Duel {
 
     // Holding up becomes aiming, but never while a thrust is on its way: then it is just a raised guard, and
     // stays one. Nor does a press from before a bind or a wound count.
-    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'stagger'].includes(f.state)) f.lift = 0;
+    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'stagger', 'splat'].includes(f.state)) f.lift = 0;
     else if (!f.lifting) f.lift = 1;
     else if (f.lift > 0) f.lift++;
     f.lifting = !!input.upHeld;
@@ -348,13 +369,14 @@ export class Duel {
       this.enter(f, 'leap', TUNE.leap);
       this.strain(f, TUNE.leapCost);
       this.emit('leap', { who: f.side });
+      this.tried(f);
     } else if ((f.state === 'windup' || f.state === 'leap') && f.t > f.len) {
       this.enter(f, 'strike', TUNE.strike);
       f.spent = false;
       this.emit('strike', { who: f.side });
     } else if (f.state === 'strike' && f.t > f.len) {
       this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0) + this.overrun(f));
-    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup'].includes(f.state) && f.t > f.len) {
+    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup', 'splat'].includes(f.state) && f.t > f.len) {
       this.enter(f, 'guard', 0);
     }
 
@@ -388,7 +410,7 @@ export class Duel {
   moveGuard(f, input) {
     const want = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     if (want === 0 || !f.armed) return;
-    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind'
+    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat'
       || f.state === 'charge' || f.state === 'retreat' || (f.state === 'windup' && f.rush) // a run commits you to a height
       || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
     const next = f.guard + want;
@@ -427,6 +449,7 @@ export class Duel {
       vx: f.dir * vx, vy, a: -aimAngle(f.t),
     });
     this.emit('throw', { who: f.side });
+    this.tried(f);
   }
 
   takeUp(f) {
@@ -524,6 +547,7 @@ export class Duel {
     this.enter(f, 'windup', this.windupFor(f));
     this.strain(f, TUNE.costThrust);
     this.emit('windup', { who: f.side });
+    if (this.gap <= TUNE.triedWithin) this.tried(f);
   }
 
   /** Momentum costs extra balance when a thrust on the run comes to nothing. */
@@ -541,6 +565,54 @@ export class Duel {
       f.winded = true;
       this.emit('winded', { who: f.side });
     }
+  }
+
+  // ---- the crowd ----
+
+  tried(f) {
+    f.idle = 0;
+    f.favor = Math.min(TUNE.favorMost, f.favor + TUNE.favorTried);
+  }
+
+  /** What the crowd makes of this tick. Getting your breath back, or running for a spear, is fair enough. */
+  judge(moves) {
+    if (this.bind || this.phase !== 'fight') return;
+    this.fighters.forEach((f, i) => {
+      f.idle++;
+      const back = moves[i] * f.dir < 0 && (f.state === 'guard' || f.state === 'retreat');
+      if (back && f.armed && !f.winded) f.favor -= f.state === 'retreat' ? 2 : 1;
+      else if (f.advancing) f.favor = Math.min(TUNE.favorMost, f.favor + 1);
+      if (f.idle > TUNE.shyAfter) f.favor--;
+    });
+    if (this.peltCd > 0) { this.peltCd--; return; }
+    const [a, b] = this.fighters;
+    const least = Math.min(a.favor, b.favor);
+    if (least > TUNE.pelted) return;
+    // The one they like least gets it; if they cannot choose, both do. Luck here must come out the same on
+    // every machine and for either side, so it is stirred from the state of the fight.
+    const stir = (n) => (this.t * 7919 + this.round * 1009 + (a.favor + b.favor) * -31 + n * 53) % 100;
+    for (const f of this.fighters) {
+      if (f.favor > least) continue;
+      this.pelts.push({ at: f.side, t: 0, off: stir(0) < TUNE.peltAim ? 0 : stir(1) < 50 ? 17 : -17, kind: stir(2) % 3 });
+      this.emit('pelt', { who: f.side });
+      f.favor += TUNE.favorPelted;
+    }
+    this.peltCd = TUNE.peltRest;
+  }
+
+  stepPelts() {
+    for (const p of this.pelts) {
+      if (++p.t < TUNE.peltFlight) continue;
+      const f = this.fighters[p.at];
+      const hit = p.off === 0 && this.phase === 'fight' && !['dodge', 'slip', 'dead'].includes(f.state);
+      this.emit('splat', { who: p.at, x: f.x + p.off * f.dir, kind: p.kind, hit });
+      // It only stops someone who was not busy fighting.
+      if (hit && ['guard', 'throw', 'calloff', 'retreat'].includes(f.state)) {
+        f.bufAttack = f.bufDodge = f.bufSprint = 0;
+        this.enter(f, 'splat', TUNE.splat);
+      }
+    }
+    this.pelts = this.pelts.filter((p) => p.t < TUNE.peltFlight);
   }
 
   // ---- both fighters ----
@@ -591,6 +663,7 @@ export class Duel {
     this.bind = { t: 0, push: rush * TUNE.bindRush };
     for (const f of this.fighters) {
       this.enter(f, 'bind', TUNE.bindTicks);
+      this.tried(f);
       f.taps = 0;
       f.tapAge = 999;
       f.wantSlip = false;
@@ -719,6 +792,7 @@ export class Duel {
       if (res === 'hit') {
         (this.lethal(atk, def) ? dead : wounded).push(def);
       } else if (res === 'parry') {
+        this.tried(def);
         this.enter(atk, 'stagger', TUNE.stagger + this.overrun(atk));
         this.strain(atk, TUNE.costParried);
         this.freeze = 9;
@@ -726,6 +800,7 @@ export class Duel {
       } else {
         this.enter(atk, 'recoil', TUNE.recoil + this.overrun(atk));
         this.strain(def, TUNE.costBlock);
+        this.tried(def);
         this.freeze = 4;
         this.emit('block', { who: def.side, x: x + def.dir * 14, height: def.guard });
       }
@@ -784,7 +859,9 @@ export class Duel {
     this.winner = null;
     this.bindCd = 0;
     this.spears = [];
-    this.fighters.forEach((f) => Object.assign(f, freshState(f.side)));
+    this.pelts = [];
+    this.peltCd = 0;
+    this.fighters.forEach((f) => Object.assign(f, freshState(f.side), { favor: Math.trunc(f.favor / 2) })); // they half remember
     this.setPhase('ready');
     this.emit('ready');
   }

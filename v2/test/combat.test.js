@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { doubleTap } from '../src/input.js';
 import { ARENA, Duel, TUNE, aimAngle } from '../src/combat.js';
+import { makeBot } from '../src/bots.js';
 
 /** A duel already in the fight phase, with the knights `gap` apart. */
 function duel(gap = 60, options) {
@@ -444,11 +445,12 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
       assert.deepEqual([f.wound, f.body, f.legs], [g.wound, g.body, g.legs]);
       assert.equal(f.bpm, g.bpm);
       assert.equal(f.armed, g.armed);
+      assert.equal(f.favor, g.favor);
     }
     if (m.phase === 'match') { m.fighters.forEach((f) => (f.wins = 0)); n.fighters.forEach((f) => (f.wins = 0)); m.nextRound(); n.nextRound(); }
   }
   console.log('random play:', JSON.stringify(stats));
-  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
+  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', 'pelt', 'splat', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
 });
 
 // ---- throwing the spear ----
@@ -710,6 +712,87 @@ test('two unarmed knights can always get at a spear lying between them', () => {
     d.spears = [0, 1].map((side) => ({ side, dir: side ? -1 : 1, state: 'flat', x: at, y: 1, a: 0, t: 0, at }));
     assert.ok(has(run(d, 200, {}, [{ right: true }, { left: true }]), 'pickup'), `spear at ${at}`);
   }
+});
+
+// ---- the crowd's favour ----
+
+/** Runs a fight on two rules for what to press, and returns every event with its tick. */
+function watch(red, blue, ticks = 2400, gap = 100) {
+  const d = duel(gap, W);
+  const ev = [];
+  for (let i = 0; i < ticks && d.phase === 'fight'; i++) ev.push(...d.step(red(i, d), blue(i, d)).map((e) => ({ ...e, at: i })));
+  return [d, ev];
+}
+const rest = () => ({});
+
+test('backing away from a knight who comes on loses favour, and only the shy one is pelted', () => {
+  const [d, ev] = watch(() => ({ left: true }), () => ({ left: true }), 700);
+  const thrown = ev.filter((e) => e.type === 'pelt');
+  assert.ok(thrown.length > 0 && thrown.every((e) => e.who === 0));
+  assert.ok(thrown[0].at > 400, `not before ${thrown[0].at}`);
+  assert.ok(d.fighters[1].favor > 0 && d.fighters[0].favor < 0);
+});
+
+test('a stalemate ends up with vegetables; if nobody is worse, both get them', () => {
+  const [, ev] = watch(rest, rest, 1200);
+  const thrown = ev.filter((e) => e.type === 'pelt');
+  assert.deepEqual(thrown.map((e) => e.who), [0, 1]);
+  assert.ok(thrown[0].at > 800, 'the crowd is patient');
+  const [, other] = watch((i) => (i % 200 === 0 ? { left: i % 400 === 0, right: i % 400 !== 0, attack: 1 } : {}), rest, 1200, 80);
+  assert.ok(other.filter((e) => e.type === 'pelt').every((e) => e.who === 1), 'one of them is trying');
+});
+
+test('it stuns when it finds its mark, which is not every time, and it can be dodged', () => {
+  let hits = 0; let misses = 0;
+  for (let k = 0; k < 60; k++) {
+    const d = duel(100, W);
+    d.t = k * 7;
+    d.fighters[0].favor = TUNE.pelted;
+    const ev = run(d, TUNE.peltFlight + 2);
+    const e = ev.find((x) => x.type === 'splat');
+    assert.equal(e.who, 0);
+    assert.equal(d.fighters[0].state, e.hit ? 'splat' : 'guard');
+    if (e.hit) hits++; else misses++;
+    const dodged = duel(100, W);
+    dodged.t = k * 7;
+    dodged.fighters[0].favor = TUNE.pelted;
+    assert.ok(!run(dodged, TUNE.peltFlight + 2, { [TUNE.peltFlight - 6]: [{ dodge: true }, {}] }).find((x) => x.type === 'splat').hit);
+  }
+  assert.ok(hits > 20 && misses > 10, `${hits} ${misses}`);
+  const d = duel(56, W);
+  Object.assign(d.fighters[0], { state: 'splat', t: 0 });
+  d.fighters[0].len = TUNE.splat;
+  assert.ok(has(run(d, 40, { 0: [{}, A] }), 'wound'), 'and cannot block');
+});
+
+test('trying, or catching your breath, or having no spear, is not shyness', () => {
+  const [tries, ev] = watch(() => ({ left: true }), rest, 60);
+  assert.ok(tries.fighters[0].favor < 0 && ev.length === 0);
+  for (const why of [{ winded: true, bpm: 178 }, { armed: false }]) {
+    const d = duel(100);
+    Object.assign(d.fighters[0], why);
+    run(d, 60, {}, [{ left: true }, {}]);
+    assert.equal(d.fighters[0].favor, 0);
+  }
+  const d = duel(60);
+  d.fighters[0].favor = -500;
+  run(d, 20, { 0: [A, {}] });
+  assert.ok(d.fighters[0].favor > -420);
+  const far = duel(200);
+  far.fighters[0].favor = -500;
+  run(far, 20, { 0: [A, {}] });
+  assert.ok(far.fighters[0].favor <= -500, 'stabbing the air from across the field fools nobody');
+});
+
+test('ordinary fights hardly ever come to vegetables', () => {
+  let thrown = 0;
+  for (let i = 1; i <= 120; i++) {
+    const d = duel(110, W);
+    const styles = ['balanced', 'aggressive', 'defensive', 'patient'];
+    const bots = [makeBot(0, i, styles[i % 4]), makeBot(1, i + 77, styles[(i >> 2) % 4])];
+    for (let t = 0; t < 7200 && d.phase === 'fight'; t++) thrown += d.step(bots[0](d), bots[1](d)).filter((e) => e.type === 'pelt').length;
+  }
+  assert.ok(thrown <= 3, `${thrown}`);
 });
 
 // ---- sprinting ----
