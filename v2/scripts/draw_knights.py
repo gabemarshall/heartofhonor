@@ -22,6 +22,9 @@ BLUE = {**RED, "a": "5f87fa", "b": "b3c6fc", "d": "b2c5fc", "g": "3b6dfa", "h": 
 # Rows of the original sprite, columns 14-17 (the tunic) and the head.
 HEAD = {8: "cccc", 9: "cded", 10: "ccec", 11: "ccec", 12: ".ff."}
 PLUME = {4: ".a..", 5: "aba.", 6: "b.a.", 7: "..a."}
+BARE_HEAD = {8: ".jj.", 9: "jjje", 10: "jees", 11: ".ese", 12: ".ss."}   # helmet gone, and the worse for it
+HELMET = {8: "cccc", 9: "cccc", 10: "ccff", 11: "ccff"}
+GUSH = [(15, 13), (16, 13), (16, 14), (15, 14), (16, 15), (15, 15), (16, 16), (14, 14), (15, 16), (16, 17), (15, 17), (16, 18), (16, 19)]
 TORSO = {13: "gggg", 14: "gghg", 15: "ghhh", 16: "gghg", 17: "gghg", 18: "gghg", 19: "gghg", 20: "jjkj"}
 SKIRT = {21: "gghg", 22: "gghg", 23: ".ghg", 24: ".ghg", 25: ".ggg", 26: ".ggg", 27: ".ggg", 28: "..gg", 29: "..gg"}
 STAIN = {
@@ -44,6 +47,8 @@ REST = dict(
     flat=1.0,                      # how much of the guard angle survives
     rh=0, fh=9,                    # where each hand grips, along the shaft from its balance point
     rfree=None, ffree=None,        # or a free hand, at a point relative to the shoulders
+    bare=0,                        # helmet knocked off; the number is how far the blood has run
+    fall=0,                        # degrees toppled over backwards, about the heel
 )
 
 
@@ -111,6 +116,9 @@ def render(pose, height, stain=None):
             for n, xy in enumerate(stage):
                 stained[xy] = "t" if n % 3 == 2 else "s"
 
+    for n, xy in enumerate(GUSH[: p["bare"]]):
+        stained[xy] = "t" if n % 4 == 3 else "s"
+
     def lean_at(row):
         return hip + round(lean * (20 - row) / 7)
 
@@ -136,11 +144,11 @@ def render(pose, height, stain=None):
 
     sx, sy = lean_at(13), 13 + sink + chest
     hx, hyy = sx + p["head"][0], sink + chest + p["head"][1]
-    for row, text in HEAD.items():
+    for row, text in (BARE_HEAD if p["bare"] else HEAD).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + (sx if row == 12 else hx), row + hyy, ch)
-    for row, text in PLUME.items():
+    for row, text in ({} if p["bare"] else PLUME).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + hx - round(p["plume"] * (8 - row) / 4), row + hyy, ch)
@@ -333,6 +341,29 @@ def retreat(h):
     return out
 
 
+def headshot(h):
+    """Struck in the head: snapped back, helmet gone, swaying on dead legs, then flat on their back."""
+    limp_arms = dict(rfree=(-1, 8), ffree=(1, 8))
+    return [
+        (3, P(bare=1, lean=-3, hip=0, head=(-2, 0), rfree=(-6, 1), ffree=(6, -1), back=(11, 31), front=(20, 30), kf=1, skirt=2)),
+        (6, P(bare=3, lean=-5, hip=-1, head=(-2, 1), rfree=(-5, 5), ffree=(5, 3), back=(9, 31), front=(19, 30), kf=1, kb=-1, skirt=2)),
+        (9, P(bare=5, lean=-1, sink=1, head=(0, 1), back=(12, 31), front=(19, 31), kf=1, kb=1, **limp_arms)),
+        (9, P(bare=8, lean=2, hip=1, sink=1, head=(1, 1), back=(12, 31), front=(19, 31), kf=2, kb=1, rfree=(1, 8), ffree=(2, 8))),
+        (8, P(bare=11, lean=0, hip=0, sink=3, head=(0, 1), back=(12, 31), front=(18, 31), kf=3, kb=2, **limp_arms)),
+        (5, P(bare=12, lean=-3, hip=-1, sink=2, head=(-1, 1), back=(12, 31), front=(17, 31), kf=1, rfree=(-3, 6), ffree=(4, 3), fall=12)),
+        (4, P(bare=13, back=(13, 31), front=(17, 31), head=(-1, 0), rfree=(-4, 3), ffree=(5, -2), fall=38)),
+        (3, P(bare=13, back=(13, 31), front=(17, 31), head=(-1, 0), rfree=(-4, -1), ffree=(4, -5), fall=66)),
+        (3, P(bare=13, back=(13, 31), front=(17, 31), rfree=(-2, -2), ffree=(6, -3), fall=90)),
+        (4, P(bare=13, back=(13, 31), front=(18, 29), rfree=(-1, 6), ffree=(6, 1), fall=84)),
+        (99, P(bare=13, back=(13, 31), front=(17, 31), rfree=(0, 8), ffree=(3, 7), fall=90)),
+    ]
+
+
+def helmet(h):
+    """The helmet on its own, a quarter turn per frame, centred on (16, 20)."""
+    return [(4, P(turn=k)) for k in range(4)]
+
+
 def bind(h):
     # 0-1 straining, 2 heave, 3-4 losing, 5 slipping free
     b = dict(flat=0.4, rh=-1, fh=7)
@@ -509,14 +540,46 @@ def victory(h):
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
-             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch)
+             bare_dodge=bare_dodge, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet)
 
 
-BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win")   # no spear in hand
+BARE = ("thrown", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet")   # no spear in hand
+
+
+def topple(cv, deg, heel=(12, 31)):
+    """Turns the drawn knight backwards about the heel, and rests the body on the ground (a limp arm may lie under it)."""
+    s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
+    out = {}
+    for X in range(-OX, W - OX):
+        for up in range(-12, 40):
+            dx = X - heel[0]
+            q = (round(heel[0] + dx * c + up * s), round(heel[1] - (up * c - dx * s)))
+            if q in cv:
+                out[(X, 31 - up)] = cv[q]
+    low = max(y for (_, y), v in out.items() if v not in "fi")
+    return {(x, y - low + 31): v for (x, y), v in out.items() if y <= low}
+
+
+def just_helmet(turn):
+    out = {}
+    for rows in (HELMET, PLUME):
+        for row, text in rows.items():
+            for i, ch in enumerate(text):
+                if ch != ".":
+                    x, y = i - 1.5, row - 8.5
+                    for _ in range(turn):
+                        x, y = y, -x           # tumbling backwards
+                    out[(int(math.floor(16 + x)), int(math.floor(20 + y)))] = ch
+    return out
 
 
 def draw(pose, height, stain=None):
     pose = dict(pose)
+    if "turn" in pose:
+        return just_helmet(pose["turn"]), dict(x=0, y=0, a=0)
+    if pose.get("fall"):
+        cv, sp = render(pose, height, stain)
+        return topple(cv, pose["fall"]), sp
     shift = pose.pop("shift", None)
     if shift is None:
         return render(pose, height, stain)

@@ -88,6 +88,9 @@ export class DuelScene extends Phaser.Scene {
     this.drips = this.add.particles(0, 0, 'px', {
       speedX: { min: -8, max: 8 }, speedY: { min: 0, max: 15 }, gravityY: 260, lifespan: 300, tint: 0xc41f1f, emitting: false,
     });
+    this.spurt = this.add.particles(0, 0, 'px', {
+      speedX: { min: -28, max: 28 }, speedY: { min: -95, max: -45 }, gravityY: 280, lifespan: 700, tint: [0xff2a2a, 0xc41f1f, 0x7d1010], emitting: false,
+    });
     this.dust = this.add.particles(0, 0, 'px', {
       speed: { min: 8, max: 30 }, angle: { min: 200, max: 340 }, lifespan: 380, tint: [0xb79a7a, 0x8a6a50], emitting: false,
     });
@@ -364,6 +367,8 @@ export class DuelScene extends Phaser.Scene {
   /** Everything that follows from the duel's state. `ticks`: how many just passed. */
   drawFight(ticks) {
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
+    // Until the blow is confirmed (online it may be a guess), go by the height it came in at.
+    this.duel.fighters.forEach((f, i) => { if (f.state === 'dead') this.knights[i].headshot ??= this.duel.fighters[1 - i].guard === 2; });
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], ticks, i === 0 ? lead : -lead));
     const at = (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2;
     this.village.draw(ticks, at);
@@ -372,8 +377,26 @@ export class DuelScene extends Phaser.Scene {
     this.drawThrown();
     this.trail(ticks);
     this.bleed(ticks);
+    this.drawHeadshots(ticks);
     this.ground.flush();
     this.drawHud(ticks);
+  }
+
+  /** What follows a blow to the head: a fountain, a clattering helmet, and a body hitting the grass. */
+  drawHeadshots(ticks) {
+    if (!ticks) return;
+    this.knights.forEach((k, i) => {
+      const f = this.duel.fighters[i];
+      if (f.state !== 'dead' || !k.headshot || !k.landed) return;
+      const { body, helmet, spurting } = k.landed;
+      if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - 23);
+      if (helmet) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
+      if (!body) return;
+      this.sfx.thud();
+      this.dust.explode(12, f.x - f.dir * 12, GROUND - 1);
+      this.ground.splash(f.x - f.dir * 20, 30, 12);
+      this.cameras.main.shake(70, 0.004);
+    });
   }
 
   /** Wounded knights drip, and leave a trail. */
@@ -569,8 +592,13 @@ export class DuelScene extends Phaser.Scene {
         this.callout(e.who, e.crippled && e.kind === 'low' ? 'Crippled!' : e.kind === 'low' ? 'Leg wound!' : 'Bleeding!', 0xff6a5a);
         break;
       case 'hit':
+        this.knights[e.who].headshot = e.height === 2;
         this.blood.explode(34, e.x, spotY);
-        this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
+        if (e.height === 2) {
+          this.sfx.helm();
+          this.sparks.explode(12, e.x, spotY);
+          this.ground.splash(e.x - this.duel.fighters[e.who].dir * 14, 14, 20);
+        } else this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
         this.sound.play('die', { volume: 0.8 });
         cam.shake(220, 0.014);
         cam.flash(90, 255, 230, 220);

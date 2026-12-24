@@ -52,6 +52,9 @@ export class Sfx {
   parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
   lock() { this.noise(3200, 0.3, 0.4); this.tone('sawtooth', 420, 260, 0.25, 0.05); }
   push(ahead) { this.noise(2600, 0.06, 0.25); this.tone('square', 240 + ahead * 160, 200 + ahead * 140, 0.05, 0.05); }
+  helm() { this.noise(2400, 0.08, 0.5); this.tone('square', 880, 860, 0.3, 0.07); this.tone('triangle', 1410, 1390, 0.45, 0.1, 0.01); } // struck like a bell
+  clink(vol) { this.tone('triangle', 1250, 1180, 0.12, 0.12 * vol); this.noise(3000, 0.04, 0.25 * vol); }
+  thud() { this.noise(160, 0.18, 0.9); this.noise(2200, 0.07, 0.2); }
   shove() { this.noise(300, 0.22, 0.7); }
   wound() { this.noise(900, 0.14, 0.7); this.tone('sawtooth', 190, 70, 0.18, 0.12); }
   hurl() { // off it goes, with a cartoon whistle up and down
