@@ -3,6 +3,8 @@
 // The sky is worked out from the time of day and nothing else, so everyone in an
 // online fight is under the same cloud at the same moment, with nothing to send.
 
+import { span } from './view.js';
+
 export const MOON = { x: 62, y: 62, r: 13 };
 
 // One line of clouds each: middle height, pixels a second, and pixels from one cloud to the next.
@@ -45,7 +47,7 @@ export const CLOUDS = LANES.flatMap((lane, l) => lane.sizes.map(([w, h], i) => (
 /** Left edge of a cloud at a time in seconds. They come in from the left, one lane's clouds taking turns. */
 export function leftEdge(c, seconds) {
   const lap = c.gap * c.of;
-  return ((seconds * c.speed + c.gap * c.i + c.l * 211) % lap) - c.w - 20;
+  return ((seconds * c.speed + c.gap * c.i + c.l * 211) % lap) - c.w - 40;
 }
 
 // Where to look at the moon to see how much of it is showing.
@@ -73,6 +75,8 @@ export function moonlight(seconds) {
   const m = Math.max(0, Math.min(1, (1 - hidden / FACE.length - 0.06) / 0.88));
   return m * m * (3 - 2 * m);
 }
+
+const RIGHT = span('sky')[0] + span('sky')[1];
 
 export class Sky {
   constructor(scene) {
@@ -107,7 +111,7 @@ export class Sky {
       // Brighter as it nears the moon.
       const near = Math.max(0, 1 - Math.abs(x + cloud.w / 2 - MOON.x) / 110);
       const shade = Math.round(205 + 50 * near);
-      img.setX(x).setVisible(x < 320).setTint((shade << 16) | (shade << 8) | Math.min(255, shade + 18));
+      img.setX(x).setVisible(x < RIGHT).setTint((shade << 16) | (shade << 8) | Math.min(255, shade + 18));
     }
   }
 }

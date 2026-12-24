@@ -4,6 +4,7 @@ import { STREET } from './village.js';
 import { wind } from './light.js';
 
 const SPOTS = [58, 262];      // clear of where the fighters start
+const PACE = 0.8;             // walking along the rail to keep the fight in view
 const SHADE = 0xd9cbd6;       // a touch of dusk, so nobody mistakes them for a fighter
 
 // Frames of the `watch` move in scripts/draw_knights.py.
@@ -50,7 +51,7 @@ export class Crowd {
     this.y = groundY - STREET;
     this.clock = 0;
     this.people = SPOTS.map((x, i) => ({
-      x,
+      x, spot: x,
       phase: i * 37,
       shadow: scene.add.rectangle(x, this.y, 16, 2, 0x000000, 0.3).setVisible(false),
       spear: scene.add.image(0, 0, 'spear').setTint(SHADE).setVisible(false),
@@ -104,10 +105,15 @@ export class Crowd {
   }
 
   /** `at` is where the fight is, so they can face it; `tense` while the spears are locked. */
-  draw(ticks, at, tense = false) {
+  /** `slid` is how far the street has slid by; they walk to stay in the picture, or are simply there after a `cut`. */
+  draw(ticks, at, tense = false, slid = 0, cut = false) {
     this.clock += ticks;
     for (const p of this.people) {
       if (p.livery === undefined) continue;
+      const off = p.spot + slid - p.x;
+      if (cut) { p.x += off; p.walking = false; }
+      else if (Math.abs(off) > 46) p.walking = true;
+      if (p.walking) { this.walk(p, off, ticks); continue; }
       if (!p.steps && this.clock > p.next && !tense) this.start(p, p.temper.fidgets[Math.floor(Math.random() * p.temper.fidgets.length)]);
       let frame = null;
       if (p.steps) {
@@ -121,8 +127,23 @@ export class Crowd {
       if (Math.abs(at - p.x) > 10) p.dir = at > p.x ? 1 : -1; // no dithering when it is right in front
       const { dir = 1 } = p;
       const [sx, sy] = this.spears[frame];
-      p.body.setFrame(frame).setFlipX(dir < 0);
-      p.spear.setPosition(p.x + sx * dir, this.y + sy).setAngle(-90);
+      const x = Math.round(p.x);
+      p.shadow.setX(x);
+      p.body.setTexture(outfit(p.livery, 0).moves, frame).setX(x).setFlipX(dir < 0);
+      p.spear.setPosition(x + sx * dir, this.y + sy).setAngle(-90).setFlipX(false);
     }
+  }
+
+  walk(p, off, ticks) {
+    const dir = Math.sign(off);
+    p.steps = null;
+    p.x += dir * Math.min(Math.abs(off), PACE * ticks * (Math.abs(off) > 90 ? 1.8 : 1));
+    p.next = this.clock + between(p.temper.every);
+    if (Math.abs(off) < 4) p.walking = false;
+    const x = Math.round(p.x);
+    p.gone = (p.gone ?? 0) + PACE * ticks;
+    p.shadow.setX(x);
+    p.body.setTexture(outfit(p.livery, 0).walk, 20 + Math.floor(p.gone / 1.3) % 20).setX(x).setFlipX(dir < 0);
+    p.spear.setPosition(x + 7 * dir, this.y - 19).setAngle(-90).setFlipX(false); // carried upright
   }
 }

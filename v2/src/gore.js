@@ -4,14 +4,15 @@ const REDS = ['#c41f1f', '#a01616', '#7d1010'];
 
 /** Blood on the ground. It builds up over a match. */
 export class Ground {
-  constructor(scene, w, groundY) {
+  constructor(scene, left, w, groundY) {
+    this.left = left;
     this.w = w;
     this.tex = scene.textures.createCanvas('bloodied', w, 5);
-    scene.add.image(0, groundY - 1, 'bloodied').setOrigin(0);
+    scene.add.image(left, groundY - 1, 'bloodied').setOrigin(0);
   }
 
   drop(x, spread = 0) {
-    const px = Math.round(x + (Math.random() - 0.5) * 2 * spread);
+    const px = Math.round(x - this.left + (Math.random() - 0.5) * 2 * spread);
     const c = this.tex.getContext();
     c.fillStyle = REDS[Math.floor(Math.random() * 3)];
     c.fillRect(px, Math.floor(Math.random() * Math.random() * 5), 1 + Math.round(Math.random()), 1);

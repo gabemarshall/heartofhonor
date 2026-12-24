@@ -3,7 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { TUNE, aimAngle, dodgeSafe } from './combat.js';
+import { ARENA, TUNE, aimAngle, dodgeSafe } from './combat.js';
 import { outfit } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
@@ -224,7 +224,7 @@ export class Knight {
     const h = helmetAt(t);
     const { start, ticks: turns } = moves.helmet;
     this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
-      .setPosition(Math.max(5, Math.min(315, Math.round(x - this.dir * h.x))), Math.round(this.groundY - h.y));
+      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - h.y));
     const passed = (at) => before < at && t >= at;
     this.landed = { body: passed(HEADSHOT_LANDS), helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8 };
   }

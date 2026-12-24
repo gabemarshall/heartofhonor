@@ -2,6 +2,7 @@
 // came to watch. Kept darker and duller than the knights, who must stand out.
 
 import { Candle, drift, wind } from './light.js';
+import { span } from './view.js';
 
 export const STREET = 9;             // how far above the fight's ground line the onlookers stand
 const WALL = '#3a2640';
@@ -15,6 +16,12 @@ const FOLK = [
   { x: 132, look: 'maid', zeal: 0.7 }, { x: 147, look: 'hood', zeal: 0.3 },
   { x: 176, look: 'elder', zeal: 0.15 }, { x: 190, look: 'child2', zeal: 0.9 },
   { x: 288, look: 'maid2', zeal: 0.8 }, { x: 304, look: 'farmer', zeal: 0.6 },
+  // down the street to the left
+  { x: -196, look: 'farmer', zeal: 0.7 }, { x: -181, look: 'child2', zeal: 1 }, { x: -140, look: 'hood', zeal: 0.4 },
+  { x: -126, look: 'maid2', zeal: 0.6 }, { x: -92, look: 'elder', zeal: 0.2 }, { x: -44, look: 'maid', zeal: 0.8 }, { x: -29, look: 'child', zeal: 0.9 },
+  // and to the right
+  { x: 346, look: 'elder', zeal: 0.2 }, { x: 361, look: 'maid', zeal: 0.7 }, { x: 386, look: 'child', zeal: 1 },
+  { x: 424, look: 'smith', zeal: 0.6 }, { x: 440, look: 'maid2', zeal: 0.7 }, { x: 488, look: 'hood', zeal: 0.3 }, { x: 503, look: 'farmer', zeal: 0.8 }, { x: 518, look: 'child2', zeal: 0.9 },
 ];
 const LOOKS = {
   smith: { tall: 21, wide: 7, top: '#6b4a3c', apron: '#3d2a2a', legs: '#2a1c28', hat: null, hair: '#2b1a1c' },
@@ -27,6 +34,7 @@ const LOOKS = {
   child2: { tall: 13, wide: 5, top: '#4b6350', legs: '#352433', hair: '#3a221e' },
 };
 const SKIN = '#b98a72';
+const TORCHES = [-68, 78, 242, 400];
 const FW = 18;                       // villager frame size
 const FH = 32;
 const [REST, BREATHE, GLANCE, HANDS, SHOUT] = [0, 1, 2, 3, 4];
@@ -86,8 +94,10 @@ function drawFolk(scene, key, k) {
 }
 
 /** Paints the houses and street; returns where the windows, chimneys and torches are. */
-function paint(scene, w, groundY) {
+function paint(scene, groundY) {
+  const [start, w] = span('town');
   const tex = scene.textures.createCanvas('village', w, groundY + 4);
+  tex.getContext().translate(-start, 0);
   const box = tools(tex.getContext());
   const street = groundY - 13;
   const windows = [];
@@ -135,9 +145,11 @@ function paint(scene, w, groundY) {
 
   // Hedges and a tree between the houses, against the hills.
   const bush = (cx, cy, r, color) => { for (let y = -r; y <= 0; y++) { const h = Math.floor(Math.sqrt(r * r - y * y) * 1.3); box(color, cx - h, cy + y, h * 2 + 1, 1); } };
-  for (const [x, r] of [[74, 7], [88, 5], [200, 6], [214, 8], [230, 6], [246, 8], [264, 6]]) bush(x, street, r, '#2c1c34');
-  box('#24162b', 209, street - 27, 3, 27);
-  for (const [dx, dy, r] of [[0, -22, 9], [-6, -19, 6], [7, -18, 7], [1, -30, 6]]) { bush(210 + dx, street + dy, r, '#2a1b33'); }
+  for (const [x, r] of [[-214, 9], [-138, 8], [-126, 6], [-76, 7], [-64, 5], [-8, 6], [338, 7], [398, 6], [404, 8], [466, 7], [474, 5], [536, 8], [74, 7], [88, 5], [200, 6], [214, 8], [230, 6], [246, 8], [264, 6]]) bush(x, street, r, '#2c1c34');
+  for (const tree of [210, -134, 470]) {
+    box('#24162b', tree - 1, street - 27, 3, 27);
+    for (const [dx, dy, r] of [[0, -22, 9], [-6, -19, 6], [7, -18, 7], [1, -30, 6]]) bush(tree + dx, street + dy, r, '#2a1b33');
+  }
 
   chimney(40, 70, 16);
   house({ x: 3, y: 96, ww: 54, rh: 18 });                      // the tavern
@@ -162,12 +174,39 @@ function paint(scene, w, groundY) {
   chimney(300, 80, 12);
   window(291, 111, 5, 6); door(303); window(314, 111, 4, 6);
 
+  // Down the street to the left: a barn, a cottage, a tall house.
+  house({ x: -206, y: 100, ww: 60, rh: 24, step: 15 });
+  box(DARK, -188, street - 23, 24, 23); box('#4a2f38', -187, street - 22, 11, 22); box('#4a2f38', -175, street - 22, 11, 22);
+  for (let i = 0; i < 11; i++) { box('#36222c', -187 + i, street - 22 + i * 2, 1, 2); box('#36222c', -165 - i, street - 22 + i * 2, 1, 2); }
+  window(-202, 108, 5, 5); window(-158, 108, 5, 5);
+  chimney(-98, 84, 20);
+  house({ x: -120, y: 111, ww: 38, rh: 20, gable: true, step: 13 });
+  window(-104, 100, 5, 5); window(-114, 117, 5, 6); door(-98);
+  chimney(-24, 64, 16);
+  house({ x: -58, y: 90, ww: 44, rh: 18, step: 11 });
+  box(DARK, -58, 112, 44, 1);
+  window(-52, 97, 5, 6); window(-41, 97, 5, 6); window(-26, 97, 5, 6, false); window(-52, 119, 5, 6); door(-38); window(-24, 119, 5, 6);
+
+  // And to the right: a bakery, a hall, a cottage.
+  chimney(380, 80, 22);
+  house({ x: 350, y: 108, ww: 42, rh: 20, gable: true, step: 14 });
+  window(368, 96, 5, 5); window(355, 115, 5, 6); door(367); window(381, 115, 5, 6);
+  chimney(446, 66, 14);
+  house({ x: 410, y: 92, ww: 50, rh: 18, step: 10 });
+  box(DARK, 410, 113, 50, 1);
+  window(416, 99, 5, 6); window(431, 99, 5, 6, false); window(446, 99, 5, 6); window(414, 120, 5, 6); door(431); window(449, 120, 5, 6);
+  house({ x: 482, y: 106, ww: 46, rh: 16, step: 12 });
+  window(488, 113, 5, 6); door(502); window(517, 113, 5, 6);
+
   // Street, cobbles, and light spilling from the doors.
-  box('#3b2838', 0, street, w, groundY + 4 - street);
-  box('#4a3342', 0, street, w, 1);
-  for (let i = 0; i < 150; i++) box(rnd() < 0.5 ? '#46303f' : '#322130', rnd() * w, street + 2 + rnd() * 13, 2 + Math.floor(rnd() * 2), 1);
+  box('#3b2838', start, street, w, groundY + 4 - street);
+  box('#4a3342', start, street, w, 1);
+  for (let i = 0; i < 360; i++) box(rnd() < 0.5 ? '#46303f' : '#322130', start + rnd() * w, street + 2 + rnd() * 13, 2 + Math.floor(rnd() * 2), 1);
   tex.refresh();
-  return { windows, chimneys };
+  // Which pixels are houses, so a light behind one does not shine through it.
+  const { data } = tex.getContext().getImageData(0, 0, w, groundY + 4);
+  const solid = (x, y) => (data[((Math.round(y) * w + Math.round(x) - start) << 2) + 3] ?? 0) > 200;
+  return { windows, chimneys, solid };
 }
 
 /** The rail that keeps the onlookers out of the fight. */
@@ -183,11 +222,13 @@ function paintRail(scene, w) {
 const FLAMES = [['..#..', '.##..', '.###.', '#####', '.###.'], ['...#.', '..##.', '.###.', '#####', '.###.'], ['.#...', '.##..', '####.', '#####', '.###.']];
 
 export class Village {
-  constructor(scene, w, groundY) {
+  constructor(scene, groundY) {
     this.clock = 0;
-    const { windows, chimneys } = paint(scene, w, groundY);
+    const [start, w] = span('town');
+    const { windows, chimneys, solid } = paint(scene, groundY);
+    this.solid = solid;
     paintRail(scene, w);
-    scene.add.image(0, 0, 'village').setOrigin(0);
+    scene.add.image(start, 0, 'village').setOrigin(0);
     this.windows = windows.map((at, i) => Object.assign(new Candle(i * 1.7), at, { shade: scene.add.rectangle(at.x, at.y, at.ww, at.wh, 0x24162b, 0).setOrigin(0) }));
     this.smoke = chimneys.map(({ x, y }, i) => ({ x, y, puffs: [0, 1, 2, 3].map((k) => ({ age: k * 55 + i * 20, img: scene.add.image(x, y, 'px').setTint(0x8d7a9c).setAlpha(0) })) }));
 
@@ -198,22 +239,27 @@ export class Village {
     }));
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
-    this.torches = [78, 242].map((x, i) => {
+    this.torches = [];
+    TORCHES.forEach((x) => {
       scene.add.rectangle(x, groundY - 4, 2, 27, 0x38242e).setOrigin(0.5, 1);
-      scene.add.rectangle(x, groundY - 30, 6, 3, 0x5d4046).setOrigin(0.5, 0);
-      return {
-        x, y: groundY - 30, seed: i * 17, level: 1,
-        outer: scene.add.image(x, groundY - 30, 'flame_0').setOrigin(0.5, 1).setTint(0xf08a3c),
-        inner: scene.add.rectangle(x, groundY - 30, 2, 2, 0xffe39a).setOrigin(0.5, 1),
-      };
+      this.addTorch(scene, x, groundY - 30);
     });
   }
 
-  /** In front of the onlookers and behind the fighters, so it is added after both. */
-  addRail(scene, groundY) { scene.add.image(0, groundY - 13, 'rail').setOrigin(0); }
+  /** A flame in its bracket. It joins whatever plane is being built. */
+  addTorch(scene, x, y) {
+    scene.add.rectangle(x, y, 6, 3, 0x5d4046).setOrigin(0.5, 0);
+    const torch = {
+      x, y, seed: this.torches.length * 17, level: 1,
+      outer: scene.add.image(x, y, 'flame_0').setOrigin(0.5, 1).setTint(0xf08a3c),
+      inner: scene.add.rectangle(x, y, 2, 2, 0xffe39a).setOrigin(0.5, 1),
+    };
+    this.torches.push(torch);
+    return torch;
+  }
 
-  /** Everything that gives light. */
-  get lamps() { return [...this.torches, ...this.windows]; }
+  /** In front of the onlookers and behind the fighters, so it is added after both. */
+  addRail(scene, groundY) { scene.add.image(span('town')[0], groundY - 13, 'rail').setOrigin(0); }
 
   /** Something happened in the fight. `loud`: 0 to 1. */
   cheer(loud) {

@@ -38,6 +38,9 @@ run, and in plate armour it costs more breath than a thrust: three from fresh le
 
 **The dodge** is a sway: briefly untouchable, but it gives little ground, so there is a chance to strike back at a thrust that misses.
 
+**The field** is three screens wide, with a castle wall at either end. You can drive someone the whole way, but nobody can back
+further than one screen from the other knight.
+
 **The bind:** if both knights walk forward at the same height, the spears lock. Tap thrust to push. First
 to nine taps ahead wins (or whoever leads after two seconds). The loser is shoved back with their
 spear beaten down low, tires badly and cannot dodge for a second.
@@ -79,6 +82,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind,
   each with their own temper.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
+- `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.
 - `src/light.js`: dusk, and the torches and windows that push it back. It only paints; it never touches the fight.
 - `src/sky.js`: clouds, and how much moon they leave. It runs off the time of day, so everyone online sees the same sky.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.

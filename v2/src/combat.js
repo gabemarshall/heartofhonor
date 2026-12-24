@@ -7,7 +7,8 @@
 
 import { atan2, cos, sin } from './trig.js';
 
-export const ARENA = { left: 14, right: 306, startGap: 110 };
+// Three screens wide. The middle one is x 0 to 320, so the ends lie equally far to either side.
+export const ARENA = { left: -306, right: 626, startGap: 110 };
 export const HEIGHTS = ['low', 'mid', 'high'];
 
 // ---- Tuning (ticks are 1/60s, distances are pixels) ----
@@ -15,6 +16,7 @@ export const TUNE = {
   walkForward: 0.875,
   walkBack: 0.75,
   minGap: 46,          // a levelled spear keeps the other knight this far away
+  maxGap: 292,         // nobody backs out of sight: one screen apart at most. The fight can still go anywhere.
   spearReach: 41,      // body centre to spear tip while on guard
   strikeReach: 18,     // extra reach at full extension, plus the target's body
   lunge: 2,            // forward step per tick...
@@ -396,9 +398,9 @@ export class Duel {
   letFly(f) {
     const [forward, upward] = throwVelocity(aimAngle(f.t));
     const exact = (n) => Math.round(n * 64) / 64; // so both sides fly identically
-    // Never out of the arena: an overshoot comes down at the far edge, where someone can still reach it.
+    // Never out of the arena or out of sight: an overshoot comes down where someone can still reach it.
     const vy = exact(upward);
-    const room = (f.side === 0 ? ARENA.right - f.x : f.x - ARENA.left) + 12;
+    const room = Math.min(TUNE.maxGap, f.side === 0 ? ARENA.right - f.x : f.x - ARENA.left) + 12;
     let vx = exact(forward);
     while (vx > 0 && landsAfter(vx, vy) > room) vx -= 1 / 64;
     f.armed = false;
@@ -539,6 +541,17 @@ export class Duel {
       backA = Math.min(inA, over - backB);
       a.x -= backA;
       b.x += backB;
+    }
+    // And nobody leaves the fight: whoever stepped away stays where they were.
+    const apart = this.gap - TUNE.maxGap;
+    if (apart > 0) {
+      const outA = Math.max(0, from[0] - a.x);
+      const outB = Math.max(0, b.x - from[1]);
+      let backA = Math.min(outA, apart / 2);
+      const backB = Math.min(outB, apart - backA);
+      backA = Math.min(outA, apart - backB);
+      a.x += backA;
+      b.x -= backB;
     }
     a.walked += (a.x - from[0]) * a.dir;
     b.walked += (b.x - from[1]) * b.dir;

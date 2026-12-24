@@ -3,12 +3,12 @@
 //   bot    against a stand-in that runs on this machine, with no lag at all
 //   watch  someone else's fight, replayed from both players' buttons
 import { Online, TICK } from './fight.js';
-import { atLevel, makeBot } from '../bots.js';
+import { STAND_INS, atLevel, makeBot } from '../bots.js';
 import { decode, encode } from './rollback.js';
 
-/** A stand-in. Not a patient one: they win too often, even at this level. */
+/** A stand-in for a missing player. */
 function beginner(side) {
-  const style = ['balanced', 'aggressive', 'defensive'][Math.floor(Math.random() * 3)];
+  const style = STAND_INS[Math.floor(Math.random() * STAND_INS.length)];
   const bot = makeBot(side, 1 + Math.floor(Math.random() * 1e6), style, { ...atLevel(style, 'beginner'), throws: 0 });
   return (duel) => encode(bot(duel));
 }

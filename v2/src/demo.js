@@ -92,7 +92,7 @@ export const ACTS = [
     title: 'Mind the angle', note: 'What goes up...', wounds: true, gap: 230, bpm: [150, 80], hurt: ['mid', null], ticks: 560,
     red: (t) => ({ throw: t >= 10 && t < 210 }), blue: nothing, expect: ['throwing', 'throw', 'hit'],
   },
-  { title: 'Put it all together', bots: 2005, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
+  { title: 'Put it all together', bots: 129, styles: ['aggressive', 'defensive'], wounds: true, gap: 110, ticks: 2400, expect: ['bind', 'slip', 'leap', 'parry', 'wound', 'sprint', 'hit'] },
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 200 },
 ];
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { doubleTap } from '../src/input.js';
-import { Duel, TUNE, aimAngle } from '../src/combat.js';
+import { ARENA, Duel, TUNE, aimAngle } from '../src/combat.js';
 
 /** A duel already in the fight phase, with the knights `gap` apart. */
 function duel(gap = 60, options) {
@@ -527,19 +527,36 @@ test('stepping aside, raising the spear, or a timed dodge all save you', () => {
 });
 
 test('every spear comes down where a knight can reach it', () => {
-  for (const x of [14, 100, 200, 250]) for (let hold = TUNE.throwReady; hold < 100; hold += 3) {
+  // From mid-field and with the far wall close, at every distance.
+  for (const foe of [306, ARENA.right]) for (const gap of [TUNE.maxGap, 206, 106, 56]) for (let hold = TUNE.throwReady; hold < 100; hold += 3) {
     const d = duel(200);
+    const x = foe - gap;
     d.fighters[0].x = x;
-    d.fighters[1].x = 306;
-    d.fighters[1].state = 'dodge';     // out of the way
-    d.fighters[1].len = 999;
-    d.fighters[1].t = -999;
-    run(d, hold + 150, Object.fromEntries(Array.from({ length: hold }, (_, i) => [i, [HOLD, {}]])));
-    if (306 - x < TUNE.throwGap) { assert.equal(d.spears.length, 0); continue; }
+    d.fighters[1].x = foe;
+    const still = () => Object.assign(d.fighters[1], { state: 'dodge', len: 999, t: 1, x: foe }); // out of the way, and staying put
+    for (let i = 0; i < hold + 150; i++) { still(); d.step(i < hold ? HOLD : {}, {}); }
+    if (gap < TUNE.throwGap) { assert.equal(d.spears.length, 0); continue; }
     if (d.fighters[0].armed) continue;  // planted at their own feet, and picked up again
     assert.equal(d.spears[0].state, 'stuck');
-    assert.ok(d.spears[0].at <= 306 + TUNE.pickupReach && d.spears[0].at > x, `lands at ${d.spears[0].at}`);
+    const { at } = d.spears[0];
+    assert.ok(at > x && at <= ARENA.right + TUNE.pickupReach && at <= x + TUNE.maxGap + TUNE.pickupReach, `lands at ${at}`);
   }
+});
+
+test('nobody can back out of sight, but the fight can go anywhere', () => {
+  const d = duel(100);
+  const flee = [{ left: true }, { right: true }];
+  for (let i = 0; i < 900; i++) { d.step(...flee); assert.ok(d.gap <= TUNE.maxGap + 1e-9); }
+  assert.equal(d.gap, TUNE.maxGap);
+  assert.equal(d.fighters[0].x + d.fighters[1].x, 320, 'both give up the same ground');
+  // One stands still: the other cannot leave.
+  const { x } = d.fighters[0];
+  for (let i = 0; i < 60; i++) d.step({ left: true }, {});
+  assert.equal(d.fighters[0].x, x);
+  // Chased, they can go all the way to the wall.
+  for (let i = 0; i < 1500; i++) d.step({ left: true }, { left: true });
+  assert.equal(d.fighters[0].x, ARENA.left);
+  assert.equal(d.gap, TUNE.minGap);
 });
 
 test('letting go too soon keeps your spear, and it cannot be done up close', () => {

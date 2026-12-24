@@ -19,6 +19,9 @@ export const STYLES = {
 };
 
 // How good a one-player opponent is: slower or quicker to react, and likelier to do the right thing.
+/** Who stands in for a missing player online. Not a patient one: they win too often, even as beginners. */
+export const STAND_INS = ['balanced', 'aggressive', 'defensive'];
+
 export const LEVELS = {
   // Fills empty places in an online tournament. Nobody wants to lose to it.
   beginner: { react: [30, 46], nerve: [34, 60], defend: 0.22, attack: 0.33, tap: 2.3, slip: 0, leap: 0 },

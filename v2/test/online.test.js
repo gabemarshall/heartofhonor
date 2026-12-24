@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duel } from '../src/combat.js';
-import { STYLES, atLevel, makeBot } from '../src/bots.js';
+import { STAND_INS, STYLES, atLevel, makeBot } from '../src/bots.js';
 import { MAX_INPUT, Rollback, decode, encode, hashState, save } from '../src/online/rollback.js';
 import * as trig from '../src/trig.js';
 import * as server from '../server/room.js';
@@ -76,7 +76,7 @@ test('a reloaded page replays its own past', () => {
 
 test('the beginner bot loses to an ordinary player', () => {
   let won = 0; let n = 0;
-  for (const wounds of [true, false]) for (const style of Object.keys(STYLES)) for (let i = 1; i <= 30; i++) {
+  for (const wounds of [true, false]) for (const style of STAND_INS) for (let i = 1; i <= 40; i++) {
     const d = new Duel({ wounds });
     const bots = [makeBot(0, i, 'balanced', atLevel('balanced', 'medium')), makeBot(1, i + 77, style, { ...atLevel(style, 'beginner'), throws: 0 })];
     for (let t = 0; t < 30000 && d.phase !== 'match'; t++) d.step(...(d.phase === 'fight' ? bots.map((b) => b(d)) : []));
