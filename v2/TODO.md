@@ -4,12 +4,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 ## Next
 
-- **Run smoothly on phones.** The game was sluggish in Safari and Chrome on phones, and fine on a desktop. The lighting was over 90% of
-  our own work in a frame, and now takes half the time, spread out, with the same picture. Find out whether that was enough: open the
-  game with `?speed` on the end of the address and read the numbers off a real phone.
-  - If "work" is still high, look at the lighting while sparks fly, then at the replaying that hides lag online (`src/online/rollback.js`).
-  - If "work" is low but the frames are not coming, the graphics chip is the trouble, or Phaser. Then the lighting can move into a shader.
-  - Last resort: a plain dark tint in place of the lighting, as an option. William Lawrence may have better ideas.
+- **A joystick on phones,** in place of the four boxes: put a thumb down anywhere on the left and drag. Left and right walk, up and down
+  change the height of the spear, one step for each push, and holding up still aims a throw. A quick flick left or right could be the
+  sprint, which now takes a double tap. Keep it as quick as a key: the parry and the lunge depend on it.
 
 ## Later
 

@@ -29,7 +29,7 @@ const CSS = `
 #chat.open{display:block}
 #chat input{font:16px ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box;width:min(340px,86vw);height:40px;padding:0 12px;border-radius:0;border:2px solid #ffe9a0;background:#1e1536f0;color:#fff;outline:none}
 #chat.wait input{border-color:#a01616}
-@media (pointer:coarse){#chat{bottom:auto;top:max(60px,calc(env(safe-area-inset-top) + 56px))}}`;
+@media (pointer:coarse){#chat{bottom:auto;top:max(12px,env(safe-area-inset-top))}}`;
 
 export class Chat {
   constructor(scene) {

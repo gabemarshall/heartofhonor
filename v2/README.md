@@ -141,6 +141,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   Add `?speed` to the address to see how fast everything runs.
 - `src/sky.js`: clouds, and how much moon they leave. It runs off the time of day, so everyone online sees the same sky.
 - `src/menu.js`: how the menus work. What is on them is `screens` in `src/scene.js`. `src/help.js`: the How to Play pages.
+- `src/phone.js`: a bigger picture on phones, the whole screen, and none of a web page's habits. `public/manifest.json` makes it an app
+  on the Home Screen.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.

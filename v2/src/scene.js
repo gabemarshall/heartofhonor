@@ -22,6 +22,7 @@ import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
 import { Chat } from './online/chat.js';
+import { LIFT, canFill } from './phone.js';
 
 const GROUND = 150;
 const TICK = 1000 / 60;
@@ -153,6 +154,7 @@ export class DuelScene extends Phaser.Scene {
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
     this.level = 1;        // index into LEVELS
     this.bot = null;
+    this.fullScreen = true; // whether a phone may take over the whole screen
     this.chatty = true;    // whether to show what others say online
     this.remember();
     this.act = null;       // the demo act being shown
@@ -219,8 +221,8 @@ export class DuelScene extends Phaser.Scene {
     this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
     this.note = this.text(W / 2, 171, '');
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
-    this.prompt = this.text(W / 2, 155, '');
-    this.hint = this.text(W / 2, 167, 'H  help', { color: 0xe8c9a0 });
+    this.prompt = this.text(W / 2, 155 - LIFT, '');
+    this.hint = this.text(W / 2, 167 - LIFT, 'H  help', { color: 0xe8c9a0 });
     this.credits = [
       this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
       this.text(W / 2, 101, 'Game Design by Gabe Marshall & Joe Figg', { color: 0xe8c9a0 }),
@@ -287,11 +289,12 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted, chat: this.chatty }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted, chat: this.chatty, full: this.fullScreen }));
       else {
-        const { foe, mute, chat } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { foe, mute, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (foe in LEVELS) this.level = foe;
         this.chatty = chat !== false;
+        this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
       }
     } catch { /* private browsing, or opened from disk */ }
@@ -333,6 +336,7 @@ export class DuelScene extends Phaser.Scene {
   }
 
   show() {
+    this.events.emit('framed');
     const title = this.mode === 'title' || !!this.act?.spec.card;
     this.dim.setVisible(title || this.mode === 'match');
     this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
@@ -368,6 +372,7 @@ export class DuelScene extends Phaser.Scene {
         { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
         { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
         { text: () => `Online chat  < ${this.chatty ? 'on' : 'off'} >`, turn: () => this.toggleChat() },
+        ...(canFill() ? [{ text: () => `Full screen  < ${this.fullScreen ? 'on' : 'off'} >`, turn: () => this.toggleFull() }] : []),
         { text: 'Watch the demo', go: () => this.startDemo(false) },
         { text: 'Back', go: () => this.openMenu('title', 4) },
       ],
@@ -377,7 +382,7 @@ export class DuelScene extends Phaser.Scene {
       back: () => this.closeHelp(),
       items: [
         { y: 14, text: () => `<  ${HELP[this.helpPage].name}  >`, turn: (d) => { this.helpPage = Phaser.Math.Wrap(this.helpPage + d, 0, HELP.length); this.showHelp(); } },
-        { y: 160, text: 'Back', go: () => this.closeHelp() },
+        { y: 160 - LIFT, text: 'Back', go: () => this.closeHelp() },
       ],
     }),
     paused: () => ({
@@ -390,7 +395,7 @@ export class DuelScene extends Phaser.Scene {
       ],
     }),
     match: () => ({
-      y: 154,
+      y: LIFT ? 126 : 154, // clear of an iPhone's swipe bar
       back: () => this.toTitle(),
       items: [
         { text: 'Rematch', go: () => this.startMatch() },
@@ -428,6 +433,12 @@ export class DuelScene extends Phaser.Scene {
   toggleChat() {
     this.chatty = !this.chatty;
     if (!this.chatty) this.speech.forEach((s) => { if (s.real) s.t = 9999; });
+    this.remember(true);
+  }
+
+  toggleFull() {
+    this.fullScreen = !this.fullScreen;
+    if (!this.fullScreen && document.fullscreenElement) document.exitFullscreen();
     this.remember(true);
   }
 
