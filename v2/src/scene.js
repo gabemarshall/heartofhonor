@@ -27,6 +27,12 @@ const VEG = [
   { rows: ['..o..', '.xxx.', 'xoxxx', 'xxxxx', '.xxx.'], dye: { x: 0xc8402c, o: 0x7fa03a }, pulp: [0xc8402c, 0xe07848, 0x8a2a1c] },   // a tomato
   { rows: ['.xxx.', 'xoxox', 'xxoxx', 'xoxox', '.xxx.'], dye: { x: 0x7f9a4a, o: 0xb4c878 }, pulp: [0x7f9a4a, 0xb4c878, 0x55682f] },   // a cabbage
   { rows: ['...o.', '.xxo.', 'xxxx.', 'xoxx.', '.xx..'], dye: { x: 0x9a7a34, o: 0x5a4420 }, pulp: [0x9a7a34, 0xc8a85a, 0x5a4420] },   // a pear, once
+  { rows: ['.xx..', 'xxxx.', 'xxoxx', 'xxxxx', '.xxx.'], dye: { x: 0xe8dcc0, o: 0xf6f0e0 }, pulp: [0xf0c040, 0xe8dcc0, 0xd89a28] },   // an egg
+  { rows: ['o....', 'xo...', 'xxx..', '.xxx.', '...xx'], dye: { x: 0xd87830, o: 0x6f9a40 }, pulp: [0xd87830, 0xf0a050, 0x9a5420] },   // a carrot
+  { rows: ['..o..', '.ooo.', 'xxxxx', 'xxxxx', '.xxx.'], dye: { x: 0xe0d0d8, o: 0x9a5a8a }, pulp: [0xe0d0d8, 0x9a5a8a, 0xb890a8] },   // a turnip
+  { rows: ['.....', 'x.xx.', 'xxxxo', 'x.xx.', '.....'], dye: { x: 0x8aa0b0, o: 0x202830 }, pulp: [0x8aa0b0, 0xc0d0d8, 0x5a7080] },   // a fish
+  { rows: ['.....', '.xxx.', 'xoxox', 'xxxxx', '.....'], dye: { x: 0xb07838, o: 0xe0b070 }, pulp: [0xb07838, 0xe0b070, 0x7a5020] },   // a stale loaf
+  { rows: ['.xx..', '.xx..', '.xx..', '.xxxx', 'ooooo'], dye: { x: 0x6a4428, o: 0x3a2414 }, pulp: [0x8a6a4a, 0x6a4428, 0x3a2414] },   // somebody's boot
 ];
 
 // Who you face: a bot, or a friend at the same keyboard.
@@ -127,7 +133,8 @@ export class DuelScene extends Phaser.Scene {
       }));
       tex.refresh();
     });
-    this.veg = [0, 1].map(() => this.add.image(0, 0, 'veg_0').setVisible(false));
+    this.landings = Array.from({ length: 24 }, () => this.add.rectangle(0, GROUND + 1, 4, 1, 0x000000).setVisible(false)); // where each will land
+    this.veg = this.landings.map(() => this.add.image(0, 0, 'veg_0').setVisible(false));
     this.pulp = VEG.map(({ pulp }) => this.add.particles(0, 0, 'px', {
       speed: { min: 15, max: 80 }, angle: { min: 190, max: 350 }, gravityY: 280, lifespan: 750,
       scale: { start: 2, end: 1 }, tint: pulp, emitting: false,
@@ -146,7 +153,7 @@ export class DuelScene extends Phaser.Scene {
     this.patience = new Patience();
     this.scorn = new Scorn();
     this.mood = new Mood();
-    this.throwers = [null, null]; // who in the crowd threw what is in the air
+    this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
     this.actIndex = 0;
     this.recorder = null;
     this.acc = 0;
@@ -539,16 +546,21 @@ export class DuelScene extends Phaser.Scene {
 
   /** Something rotten, tumbling over the rail from whoever threw it. */
   drawPelts() {
-    this.veg.forEach((img, side) => {
-      const p = this.duel.pelts.find((q) => q.at === side);
+    const { pelts } = this.duel;
+    this.veg.forEach((img, i) => {
+      const p = pelts[i];
       img.setVisible(!!p);
+      this.landings[i].setVisible(!!p);
       if (!p) return;
-      const by = this.throwers[side];
-      const from = by ? by.x + this.view.planes.town.x : p.x - this.duel.fighters[side].dir * 90;
+      const by = this.throwers.get(p.id);
+      const from = by ? by.x + this.view.planes.town.x : this.view.scroll + (p.id % 2 ? W + 8 : -8);
       const k = p.t / TUNE.peltFlight;
+      const near = Math.min(1, k);
       const y0 = by ? by.y - 20 : GROUND - 34;
       const y1 = GROUND - 27; // head height; if nobody is there it drops on into the grass
-      img.setTexture(`veg_${p.kind}`).setPosition(Math.round(from + (p.x - from) * Math.min(1, k)), Math.round(Math.min(GROUND - 2, y0 + (y1 - y0) * k - 150 * k * (1 - k)))).setAngle(Math.floor(k * 9) * 90);
+      const high = 110 + p.id * 37 % 60; // no two throw alike
+      img.setTexture(`veg_${p.kind}`).setPosition(Math.round(from + (p.x - from) * near), Math.round(Math.min(GROUND - 2, y0 + (y1 - y0) * k - high * k * (1 - k)))).setAngle(Math.floor(k * 9) * 90);
+      this.landings[i].setPosition(Math.round(p.x), GROUND + 1).setAlpha(0.35 + 0.5 * near).setSize(5 + Math.round(near * 4) * 2, 2);
     });
   }
 
@@ -609,18 +621,21 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'pelt': {
         const by = Phaser.Utils.Array.GetRandom(this.inSight());
-        this.throwers[e.who] = by ?? null;
+        this.throwers.set(e.id, by ?? null);
+        if (by) this.village.hurl(by);
         if (by && !this.speech.some((s) => s.by)) this.say(pick(ROTTEN, Math.random()), { by });
         break;
       }
       case 'splat':
-        this.pulp[e.kind].explode(16, e.x, GROUND - (e.hit ? 25 : 2));
-        this.sfx.splat();
+        this.pulp[e.kind].explode(e.hit ? 16 : 9, e.x, GROUND - (e.hit ? 25 : 2));
+        this.sfx.splat(e.hit ? 1 : 0.5);
+        this.ground.splash(e.x, 7, 7, VEG[e.kind].pulp.map((c) => `#${c.toString(16).padStart(6, '0')}`));
+        this.throwers.delete(e.id);
         if (e.hit) cam.shake(60, 0.004);
         break;
       case 'cry':
         this.sfx.cry();
-        this.say(warcry(e), { side: e.who });
+        this.say(warcry(e), { side: e.who, wait: 14, lasts: 100 });
         break;
       case 'heard':
         this.heckle(() => pick(HEARD[e.how], Math.random()).replaceAll('@', this.called[e.who]));
@@ -736,10 +751,10 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */
-  say(str, { side, by, wait = 0 }) {
+  say(str, { side, by, wait = 0, lasts = by ? 100 : 75 }) {
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
     const text = this.text(0, 0, str, { color: side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
-    this.speech.push({ text, side, by, t: -wait, half: text.width / 2 + 4 });
+    this.speech.push({ text, side, by, lasts, t: -wait, half: text.width / 2 + 4 });
   }
 
   /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */
@@ -777,8 +792,7 @@ export class DuelScene extends Phaser.Scene {
     }
     this.speech = this.speech.filter((s) => {
       s.t += ticks;
-      const { t, text, by, side, half } = s;
-      const lasts = by ? 100 : 75;
+      const { t, text, by, side, half, lasts } = s;
       if (t > lasts) { text.destroy(); return false; }
       const x = by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
       const y = by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - 46;

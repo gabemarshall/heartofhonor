@@ -226,8 +226,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     }
     if (me.state !== 'guard' || plan) return out;
 
-    // Room to spare: some like the sound of their own voice.
-    if (gap > 104 && foe.state === 'guard' && me.cries === 0 && nerve < 110 && vain() < (taste.vain ?? 0.006)) { out.cry = true; return out; }
+    // Some like the sound of their own voice: from a safe distance, or over somebody with no spear.
+    const safe = gap > 125 || (gap > 90 && !foe.armed);
+    if ((safe || gap > 106) && foe.state === 'guard' && me.cries === 0 && nerve < 120 && vain() < (taste.vain ?? (safe ? 0.03 : 0.004))) { out.cry = true; return out; }
 
     if (luck() < 0.02) {
       near = between(taste.range);

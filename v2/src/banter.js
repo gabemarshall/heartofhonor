@@ -59,7 +59,7 @@ export const FED_UP = ['Finish it!', 'End it!', 'My feet hurt!', "It's past bedt
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
 export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", "@'s running away!", 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
 // Along with something from the bottom of the basket.
-export const ROTTEN = ['Eat this!', 'Have a cabbage!', 'Fresh veg!', 'Catch!', 'Take that!'];
+export const ROTTEN = ['Eat this!', 'Have a cabbage!', 'Fresh veg!', 'Catch!', 'Take that!', 'And another!', 'Mind your head!', 'From my garden!', 'Dinner is served!'];
 const SCORN = [240, 480];
 
 /** Mutters about whoever is out of favour. `tick` returns a jeer, or null. */

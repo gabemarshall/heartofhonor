@@ -67,12 +67,14 @@ to) and does not follow anyone: moving off that spot, changing direction or dodg
 neither is worse, both get it. Ordinary fights hardly ever come to that. The numbers are in `TUNE` under `favor`, the lines in `src/banter.js`.
 
 **The battle cry** is not mentioned in the game either: F for Red, full stop for Blue, a pad's left shoulder, the small button on a phone.
-It takes most of a second, during which nothing can be blocked, and a sliver of breath. The first of a round wins real favour, the second
-some, and after that they have heard it. From someone who has been running away it only makes things worse. It never causes a throw by itself,
-but whoever is better liked is spared first.
+It takes nearly two seconds, during which nothing can be blocked, and a sliver of breath, so it is only for when there is plenty of room.
+The first of a round wins real favour, the second some, and after that they have heard it. From someone who has been running away it only
+makes things worse. It never causes a throw by itself, but whoever is better liked is spared first.
 
-**A round that drags on:** after 45 seconds the crowd has had enough, however hard both are trying. First they only shout; from 55 seconds
-they throw things, more often and with better aim up to 85 seconds. Only ever at one knight at a time, so the other can make something of it.
+**A round that drags on:** after 45 seconds the crowd has had enough, however hard both are trying. First they only shout. From 55 they
+throw things at one knight at a time. From 70 everybody joins in, at both of them and all over the place, and by 90 there are seven or
+eight things in the air at once. A shadow marks where each will land. A hit only stuns for a moment by then, and nobody can be stunned
+again straight away, so there is always a way through.
 
 **Demo:** on the title screen, 1 plays a scripted showcase and 2 records it to a video file (about a
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.

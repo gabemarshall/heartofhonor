@@ -261,6 +261,12 @@ export class Village {
   /** In front of the onlookers and behind the fighters, so it is added after both. */
   addRail(scene, groundY) { scene.add.image(span('town')[0], groundY - 13, 'rail').setOrigin(0); }
 
+  /** Somebody throws something: arms up. */
+  hurl(p) {
+    p.act = HANDS;
+    p.t = 10;
+  }
+
   /** Something happened in the fight. `loud`: 0 to 1. */
   cheer(loud) {
     for (const p of this.folk) {

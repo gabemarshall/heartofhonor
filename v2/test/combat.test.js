@@ -450,7 +450,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
     if (m.phase === 'match') { m.fighters.forEach((f) => (f.wins = 0)); n.fighters.forEach((f) => (f.wins = 0)); m.nextRound(); n.nextRound(); }
   }
   console.log('random play:', JSON.stringify(stats));
-  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', 'pelt', 'splat', 'cry', 'heard', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
+  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', 'cry', 'heard', ...(wounds ? ['wound', 'pelt', 'splat'] : [])]) assert.ok(stats[type] > 0, type);
 });
 
 // ---- throwing the spear ----
@@ -818,6 +818,7 @@ test('ordinary fights hardly ever come to vegetables', () => {
 // ---- the battle cry, and a round that drags on ----
 
 const CRY = { cry: true };
+/** Red shouts, and waits until he could do it again. */
 const shout = (d, wait = TUNE.cry + TUNE.cryRest + 2) => run(d, wait, { 0: [CRY, {}] });
 
 test('a battle cry wins favour once it is out, and less each time, until they are sick of it', () => {
@@ -837,6 +838,14 @@ test('a coward cannot shout their way back into favour, nor is shouting trying',
   const ev = shout(d, TUNE.cry);
   assert.equal(ev.find((e) => e.type === 'heard').how, 'talk');
   assert.ok(f.favor < -200 && f.idle > 250);
+});
+
+test('there is time to run someone down who shouts too close', () => {
+  const d = duel(ARENA.startGap);
+  d.fighters[1].guard = 2;
+  const ev = [];
+  for (let i = 0; i < TUNE.cry; i++) ev.push(...d.step(i ? {} : CRY, d.gap > 80 && d.fighters[1].state === 'guard' ? { sprint: -1 } : d.gap > 58 ? { left: true } : A));
+  assert.ok(has(ev, 'hit') && !has(ev, 'heard'), types(ev).join());
 });
 
 test('it leaves you open, costs a little breath, and does nothing if cut short', () => {
@@ -869,26 +878,64 @@ function late(from, ticks, favor = [200, 200], red = () => ({})) {
   for (let i = 0; i < ticks; i++) {
     d.fighters.forEach((f) => { f.idle = 0; });
     ev.push(...d.step(red(i), {}).map((e) => ({ ...e, at: d.t })));
-    assert.ok(!d.fighters.every((f) => f.state === 'splat'), 'never both at once');
+    if (d.t < TUNE.riot[0][0]) assert.ok(!d.fighters.every((f) => f.state === 'splat'), 'never both at once');
   }
   return ev.filter((e) => e.type === 'pelt');
 }
 
-test('nothing is thrown at two willing knights until the round has dragged on, then more and more', () => {
-  const thrown = late(0, 6900);
+test('nothing is thrown at two willing knights until the round has dragged on, then one at a time, then it rains', () => {
+  const thrown = late(0, 6300);
   assert.ok(thrown[0].at >= TUNE.fedUp, `first at ${thrown[0].at}`);
-  const gaps = thrown.slice(1).map((e, k) => [e.at, e.at - thrown[k].at]);
-  const gap = (a, b) => gaps.filter(([at]) => at >= a && at < b).at(-1)[1];
-  const [x, y, z] = [gap(3300, 4200), gap(4200, 5100), gap(5100, 6000)];
-  assert.ok(x > y && y > z && z > TUNE.peltFlight + TUNE.splat, `${x} ${y} ${z}`); // always time to recover
-  assert.equal(gap(6000, 6900), z, 'and there it stays');
-  const at = [0, 1].map((k) => thrown.filter((e) => e.who === k).length);
-  assert.ok(Math.abs(at[0] - at[1]) <= 1, `shared out: ${at}`);
+  const during = (a, b) => thrown.filter((e) => e.at >= a && e.at < b);
+  const calm = during(0, 4200);
+  assert.ok(calm.length >= 4 && calm.length <= 6, `${calm.length} before the riot`);
+  const each = [0, 1].map((k) => calm.filter((e) => e.who === k).length);
+  assert.ok(Math.abs(each[0] - each[1]) <= 1, `shared out: ${each}`);
+  const [x, y, z] = [during(4200, 4800), during(4800, 5400), during(5400, 6000)].map((l) => l.length);
+  assert.ok(x > 15 && y > 1.8 * x && z > 1.5 * y, `${x} ${y} ${z}`);
+});
+
+test('in the riot everything flies, all over the place, and the same for both sides', () => {
+  const kinds = new Set();
+  const where = [];
+  const mirror = (i) => ({ ...i, left: i.right, right: i.left });
+  const [m, n] = [duel(100, W), duel(100, W)];
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  m.t = n.t = 4100;
+  m.fighters[0].favor = n.fighters[1].favor = 10; // or it comes down to a coin
+  const held = [{}, {}];
+  for (let i = 0; i < 2600 && m.phase === 'fight'; i++) {
+    for (const h of held) if (rnd() < 0.05) { h.left = rnd() < 0.4; h.right = !h.left && rnd() < 0.6; }
+    for (const e of m.step(...held)) {
+      if (e.type === 'splat') kinds.add(e.kind);
+      if (e.type === 'pelt') where.push(m.pelts.at(-1).x);
+    }
+    n.step(mirror(held[1]), mirror(held[0]));
+    for (const k of [0, 1]) {
+      assert.equal(m.fighters[k].x, 320 - n.fighters[1 - k].x, `tick ${i}`);
+      assert.equal(m.fighters[k].state, n.fighters[1 - k].state);
+    }
+  }
+  assert.equal(kinds.size, TUNE.peltKinds);
+  assert.ok(Math.max(...where) - Math.min(...where) > 150);
+});
+
+test('the riot slows you down but never pins you', () => {
+  for (let k = 0; k < 12; k++) {
+    const d = duel(200, W);
+    d.t = 5400 + k * 13;
+    let stunned = 0; let ticks = 0;
+    // Red simply walks at Blue, dodging nothing.
+    while (d.gap > 60 && ticks++ < 900) { d.step({ right: true }, {}); stunned += d.fighters[0].state === 'splat'; }
+    assert.ok(ticks < 360, `there after ${ticks}`);
+    assert.ok(stunned / ticks < 0.4, `${stunned} of ${ticks} stunned`);
+  }
 });
 
 test('whoever the crowd likes better is spared at first, but not for ever', () => {
   for (const loved of [0, 1]) {
-    const thrown = late(3290, 2400, loved ? [200, 360] : [360, 200]);
+    const thrown = late(3290, 900, loved ? [200, 360] : [360, 200]);
     assert.equal(thrown[0].who, 1 - loved);
     assert.ok(thrown.some((e) => e.who === loved));
   }

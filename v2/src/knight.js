@@ -113,7 +113,11 @@ export class Knight {
         return ['throw', Math.round((90 - aimAngle(t)) / 10)];
       }
       case 'calloff': return ['idle', 0];
-      case 'cry': return f.armed ? this.at('victory', t, { len: f.len }) : this.at('bare_win', t);
+      case 'cry': {
+        if (!f.armed) return this.at('bare_win', t);
+        const down = f.len - t; // up, shake it at the sky, and back down
+        return ['victory', t < 9 ? 0 : t < 17 ? 1 : down < 8 ? 0 : down < 16 ? 1 : (t - 17) % 24 < 16 ? 2 : 1];
+      }
       case 'splat': return this.at(f.armed ? 'stagger' : 'hurt_mid', t, { len: f.len });
       case 'dodge': return this.at(f.armed ? 'dodge' : 'bare_dodge', t, { len: f.len });
       case 'guard': {

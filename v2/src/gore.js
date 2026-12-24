@@ -1,4 +1,4 @@
-// Blood that stays on the grass. (Stains on the knights are in the sprite sheets.)
+// Blood, and lately vegetables, that stay on the grass. (Stains on the knights are in the sprite sheets.)
 
 const REDS = ['#c41f1f', '#a01616', '#7d1010'];
 
@@ -11,16 +11,16 @@ export class Ground {
     scene.add.image(left, groundY - 1, 'bloodied').setOrigin(0);
   }
 
-  drop(x, spread = 0) {
+  drop(x, spread = 0, dyes = REDS) {
     const px = Math.round(x - this.left + (Math.random() - 0.5) * 2 * spread);
     const c = this.tex.getContext();
-    c.fillStyle = REDS[Math.floor(Math.random() * 3)];
+    c.fillStyle = dyes[Math.floor(Math.random() * dyes.length)];
     c.fillRect(px, Math.floor(Math.random() * Math.random() * 5), 1 + Math.round(Math.random()), 1);
     this.dirty = true;
   }
 
-  splash(x, n, spread) {
-    for (let i = 0; i < n; i++) this.drop(x, spread * Math.random());
+  splash(x, n, spread, dyes) {
+    for (let i = 0; i < n; i++) this.drop(x, spread * Math.random(), dyes);
   }
 
   clear() {

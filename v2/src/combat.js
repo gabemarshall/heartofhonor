@@ -129,8 +129,8 @@ export const TUNE = {
   peltStray: 14,       // how far off their throw can be, either way
   peltWidth: 9,        // it hits if it comes down this close
   // The battle cry looks like nothing but noise. It plays to the crowd, if they are in the mood.
-  cry: 48,
-  cryHeard: 40,        // it has to be got out this far to count
+  cry: 105,            // nobody hurries one: only for when there is plenty of room
+  cryHeard: 84,        // it has to be got out this far to count
   cryCost: 8,
   cryRest: 90,
   cryFavor: [160, 60, 0, -50], // the first of the round, the second... and nobody likes a show-off
@@ -141,9 +141,14 @@ export const TUNE = {
 
   // However hard both are trying, nobody wants to stand here all night. From `fedUp` they only shout.
   fedUp: 2700,         // 45 seconds
-  rain: [[3300, 360, 14], [4200, 240, 9], [5100, 150, 5]], // from this tick of the round: how often something is thrown, and how far off
+  rain: [[3300, 270], [3900, 130]], // from this tick of the round, something is thrown at one of them this often...
+  riot: [[4200, 30], [4800, 14], [5400, 8]], // ...and from these everyone joins in, at both of them and all over the place
+  riotAim: 25,         // how many in a hundred of those are thrown at somebody, rather than just thrown
+  riotSplat: 38,       // there is no time to be stunned for long
   pity: 120,           // what being hit by that is worth when they choose whom to throw at next
 
+  wiped: 75,           // once hit, nothing stuns them again for this long after: there is always a way through
+  peltKinds: 9,        // what is in the baskets: see VEG in scene.js
   splat: 48,           // standing there with cabbage in your visor
 
   buffer: 8,           // early presses are remembered this long
@@ -246,6 +251,7 @@ function freshState(side) {
     favor: 0,           // what the crowd thinks of them
     idle: 0,            // ticks since they last tried anything
     pity: 0,            // how much they have had thrown at them for the fight dragging on
+    wiped: 0,           // ticks for which nothing thrown can stun them
     cries: 0,           // battle cries this round
     cryCd: 0,
     bufCry: 0,
@@ -264,7 +270,8 @@ export class Duel {
     this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
     this.bindCd = 0;
     this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
-    this.pelts = [];        // rotten things in the air: { at (whom), x (where it comes down), t, kind }
+    this.pelts = [];        // rotten things in the air: { id, at (whom), x (where it comes down), t, kind }
+    this.peltN = 0;
     this.peltCd = 0;
     this.winner = null;     // 0, 1 or 'both' once a round is decided
     this.events = [];
@@ -322,6 +329,7 @@ export class Duel {
     this.stepPelts();
     if (live) {
       this.judge(moves);
+      this.pelting(moves);
       if (this.bind) this.stepBind();
       else if (this.shouldBind()) this.startBind();
       else if (this.phase === 'fight') this.resolveSpears();
@@ -338,6 +346,7 @@ export class Duel {
     if (f.dodgeCd > 0) f.dodgeCd--;
     if (f.mute > 0) f.mute--;
     if (f.cryCd > 0) f.cryCd--;
+    if (f.wiped > 0) f.wiped--;
     f.advancing = false;
     this.moveGuard(f, input);
 
@@ -632,27 +641,40 @@ export class Duel {
       if (f.favor > TUNE.favorMost && this.t % TUNE.favorFades === 0) f.favor--;
       if (f.idle > TUNE.shyAfter) f.favor--;
     });
-    const raining = TUNE.rain.filter(([from]) => this.t >= from).pop();
-    if (raining) this.peltCd = Math.min(this.peltCd, raining[1]);
+  }
+
+  /** What comes over the rail, and at whom. */
+  pelting(moves) {
+    const now = (stages) => stages.filter(([from]) => this.t >= from).pop()?.[1];
+    const riot = now(TUNE.riot);
+    const every = riot ?? now(TUNE.rain);
+    if (this.phase !== 'fight' || (this.bind && !riot)) return;
+    if (every) this.peltCd = Math.min(this.peltCd, every);
     if (this.peltCd > 0) { this.peltCd--; return; }
-    const [a, b] = this.fighters;
-    const least = Math.min(a.favor, b.favor);
-    if (!raining && least > TUNE.pelted) return;
+    const { fighters } = this;
+    const least = Math.min(fighters[0].favor, fighters[1].favor);
+    if (!every && least > TUNE.pelted) return;
     // Luck here must come out the same on every machine and for either side, so it is stirred from the state of the fight.
-    const stir = (n) => (this.t * 7919 + this.round * 1009 + (a.favor + b.favor) * -31 + n * 53) % 100;
+    const stir = (n) => {
+      let h = Math.imul(this.t + this.round * 8191, 0x9e3779b1) ^ Math.imul((fighters[0].favor + fighters[1].favor) * 131 + this.peltN * 17 + n + 1, 0x85ebca6b);
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+      h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+      return ((h ^ (h >>> 15)) >>> 0) % 100;
+    };
     // The one they like least gets it. If a stalemate leaves nothing to choose, both do; but once they are only
-    // fed up it is always one at a time, so that the other can make something of it.
-    const targets = raining ? [this.unluckier(stir(3))] : this.fighters.filter((f) => f.favor === least);
+    // fed up it is one at a time, so that the other can make something of it. In a riot nobody is choosing much.
+    const worse = every ? this.unluckier(stir(3)) : null;
+    const targets = riot ? [stir(4) < 60 ? worse : fighters[1 - worse.side]] : worse ? [worse] : fighters.filter((f) => f.favor === least);
     for (const f of targets) {
+      const aimed = !riot || stir(5) < TUNE.riotAim;
       const walk = stir(0) < TUNE.peltLead ? moves[f.side] * TUNE.peltFlight : 0;
-      const wide = raining ? raining[2] : TUNE.peltStray;
-      const stray = (stir(1) % (2 * wide + 1) - wide) * f.dir;
-      this.pelts.push({ at: f.side, x: Math.max(ARENA.left, Math.min(ARENA.right, f.x + walk + stray)), t: 0, kind: stir(2) % 3 });
-      this.emit('pelt', { who: f.side });
-      if (raining) f.pity += TUNE.pity;
+      const off = aimed ? walk + (stir(1) % (2 * TUNE.peltStray + 1) - TUNE.peltStray) * f.dir : (Math.trunc(stir(1) * 1.3) - 45) * f.dir;
+      this.pelts.push({ id: ++this.peltN, at: f.side, x: Math.max(ARENA.left, Math.min(ARENA.right, f.x + off)), t: 0, kind: stir(2) % TUNE.peltKinds });
+      this.emit('pelt', { who: f.side, id: this.peltN });
+      if (every && !riot) f.pity += TUNE.pity;
       if (f.favor <= TUNE.pelted) f.favor += TUNE.favorPelted;
     }
-    this.peltCd = raining ? raining[1] : TUNE.peltRest;
+    this.peltCd = every ?? TUNE.peltRest;
   }
 
   /** Whoever they would sooner throw at: out of favour first, then whoever has come forward least, then a coin. */
@@ -663,17 +685,20 @@ export class Duel {
   }
 
   stepPelts() {
+    const riot = this.t >= TUNE.riot[0][0];
     for (const p of this.pelts) {
       p.t++;
-      const f = this.fighters[p.at];
-      const hit = p.t === TUNE.peltFlight && Math.abs(f.x - p.x) <= TUNE.peltWidth && this.phase === 'fight' && !['dodge', 'slip', 'dead'].includes(f.state);
-      if (!hit && p.t < TUNE.peltFlight + TUNE.peltFall) continue;
+      const under = p.t === TUNE.peltFlight && this.phase === 'fight'
+        && this.fighters.find((f) => Math.abs(f.x - p.x) <= TUNE.peltWidth && !['dodge', 'slip', 'dead'].includes(f.state));
+      if (!under && p.t < TUNE.peltFlight + TUNE.peltFall) continue;
       p.done = true;
-      this.emit('splat', { who: p.at, x: p.x, kind: p.kind, hit });
+      this.emit('splat', { who: under ? under.side : p.at, x: p.x, kind: p.kind, hit: !!under, id: p.id });
       // It only stops someone who was not busy fighting.
-      if (hit && ['guard', 'throw', 'calloff', 'retreat', 'cry'].includes(f.state)) {
-        f.bufAttack = f.bufDodge = f.bufSprint = f.bufCry = 0;
-        this.enter(f, 'splat', TUNE.splat);
+      if (under && under.wiped === 0 && ['guard', 'throw', 'calloff', 'retreat', 'cry'].includes(under.state)) {
+        const len = riot ? TUNE.riotSplat : TUNE.splat;
+        under.bufAttack = under.bufDodge = under.bufSprint = under.bufCry = 0;
+        under.wiped = len + TUNE.wiped;
+        this.enter(under, 'splat', len);
       }
     }
     this.pelts = this.pelts.filter((p) => !p.done);
