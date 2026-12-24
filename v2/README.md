@@ -61,7 +61,8 @@ Pressing 3 plays a shorter reel of the newest moves and three full fights, for p
 people, and beginner bots fill the empty places. On phones there are buttons on the screen; tap a direction twice to sprint.
 
 - The bracket: two first fights, the winners meet, the losers meet. Then whoever lost the winners' fight meets whoever won
-  the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight.
+  the losers', for a place in the championship against the undefeated knight. Everyone else watches the current fight,
+  and their knights stand in the background. Each knight keeps one set of colours for the whole bracket.
 - Two bots drawn together settle it with a coin. Leave your own fight for 20 seconds, or 60 when it is called, and you
   forfeit and a bot takes your place.
 - There is no slow motion online: it would pull the two machines apart.
@@ -74,6 +75,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 
 - `src/combat.js`: the rules, with no Phaser. All balance numbers are in `TUNE` at the top.
 - `src/scene.js`: screens, HUD, effects. `src/knight.js`: how each move is drawn.
+- `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.

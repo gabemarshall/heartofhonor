@@ -3,6 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import { TUNE, aimAngle, dodgeSafe } from './combat.js';
+import { outfit } from './livery.js';
 
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
@@ -16,10 +17,10 @@ export class Knight {
     this.side = side;
     this.dir = side === 0 ? 1 : -1;
     this.groundY = groundY;
-    this.key = side === 0 ? 'red' : 'blue';
 
     this.shadow = scene.add.rectangle(0, groundY, 18, 2, 0x000000, 0.35);
-    this.body = scene.add.sprite(0, groundY, `${this.key}_moves`, 0).setOrigin(0.5, 1);
+    this.body = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1);
+    this.wear(side);
     this.stains = ['mid', 'low'].map((kind) => ({
       kind, age: 0, sprite: scene.add.sprite(0, groundY, `stain_${kind}_0`, 0).setOrigin(0.5, 1).setFlipX(side === 1).setVisible(false),
     }));
@@ -27,6 +28,12 @@ export class Knight {
     this.glint = scene.add.image(0, 0, 'glint').setVisible(false).setDepth(5);
     this.gleam = scene.add.image(0, 0, 'gleam_0').setVisible(false).setDepth(5);
     this.reset();
+  }
+
+  /** Dress in one of the LIVERIES. */
+  wear(livery) {
+    this.outfit = outfit(livery, this.side);
+    this.body.setTexture(this.outfit.moves, 0).setFlipX(this.outfit.flip);
   }
 
   reset() {
@@ -143,14 +150,14 @@ export class Knight {
       const { start, ticks: lengths } = this.data.moves[move];
       const frame = start + f.guard * lengths.length + i;
       spear = this.data.spears[frame];
-      this.body.setTexture(`${this.key}_moves`, frame);
+      this.body.setTexture(this.outfit.moves, frame);
       for (const s of this.stains) {
         const stage = s.age < 40 ? 0 : s.age < 180 ? 1 : 2;
         s.sprite.setTexture(`stain_${s.kind}_${stage}`, frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
       }
     } else {
       const step = ((Math.floor(f.walked / 1.3) % 20) + 20) % 20;
-      this.body.setTexture(this.key, f.guard * 20 + step);
+      this.body.setTexture(this.outfit.walk, f.guard * 20 + step);
     }
     this.stains.forEach((s) => s.sprite.setVisible(s.age > 0 && !!picked));
 
@@ -161,7 +168,7 @@ export class Knight {
   }
 
   drawDead(x, ticks) {
-    this.body.setTexture(this.key, 120 + Math.min(19, Math.floor(this.drop / 5)));
+    this.body.setTexture(this.outfit.walk, 120 + Math.min(19, Math.floor(this.drop / 5)));
     this.stains.forEach((s) => s.sprite.setVisible(false));
     this.drop += ticks;
     const fall = Math.min(1, this.drop / 30);

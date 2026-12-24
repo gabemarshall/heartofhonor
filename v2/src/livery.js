@@ -1,0 +1,48 @@
+// The knights' colours. There is one drawing of a knight; the others are the
+// red one with five colours changed: plume (two shades), eyes, tunic and cross.
+//
+// The match is exact, so the art must not carry a colour profile.
+//
+// To add a knight, add a line here. `tint` colours their name and score.
+
+const RED = ['e84e48', 'ea6b67', 'a5f788', 'f1fcb4', 'e63830'];
+
+export const LIVERIES = [
+  { key: 'red', name: 'Red', tint: 0xff5050, dye: RED },
+  { key: 'blue', name: 'Blue', tint: 0x6f9bff, dye: ['5f87fa', 'b3c6fc', 'b2c5fc', '3b6dfa', 'ffffff'] },
+  { key: 'green', name: 'Green', tint: 0x62d26f, dye: ['3fae55', '8fe39a', 'd8ffb0', '2c7d43', 'f3efc6'] },
+  { key: 'gold', name: 'Gold', tint: 0xffcf4a, dye: ['f0a92a', 'ffe08a', 'fff3c0', 'e9b52c', '3a1c12'] },
+];
+
+const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** Makes `green_dyed`, `green_moves_dyed` and so on: every livery, facing right. */
+export function dyeKnights(scene) {
+  for (const [sheet, frameWidth, frameHeight] of [['red', 32, 32], ['red_moves', 64, 44]]) {
+    const image = scene.textures.get(sheet).getSourceImage();
+    for (const { key, dye } of LIVERIES) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const c = canvas.getContext('2d', { willReadFrequently: true });
+      c.drawImage(image, 0, 0);
+      const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
+      const to = new Map(RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]));
+      const d = pixels.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+        if (next) [d[i], d[i + 1], d[i + 2]] = next;
+      }
+      c.putImageData(pixels, 0, 0);
+      scene.textures.addSpriteSheet(`${sheet.replace('red', key)}_dyed`, canvas, { frameWidth, frameHeight });
+    }
+  }
+}
+
+/** Which sheets to use for a livery on a side, and whether they need turning round.
+ *  Red on the left and Blue on the right are the original art, untouched. */
+export function outfit(livery, side) {
+  const { key } = LIVERIES[livery];
+  if (livery === side) return { walk: key, moves: `${key}_moves`, flip: false };
+  return { walk: `${key}_dyed`, moves: `${key}_moves_dyed`, flip: side === 1 };
+}

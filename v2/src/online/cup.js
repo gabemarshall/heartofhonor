@@ -2,7 +2,8 @@
 //   duel   against a person, over rollback
 //   bot    against a stand-in that runs on this machine, with no lag at all
 //   watch  someone else's fight, replayed from both players' buttons
-import { Online, TICK, TINTS } from './fight.js';
+import { Online, TICK } from './fight.js';
+import { LIVERIES } from '../livery.js';
 import { atLevel, makeBot } from '../bots.js';
 import { decode, encode } from './rollback.js';
 
@@ -82,9 +83,10 @@ export class Cup extends Online {
     if (this.kind === 'bot') this.session = null;
     const { scene } = this;
     this.result = null;
-    scene.names.forEach((t, i) => t.setText(this.names[i]));
+    // Your place in the bracket is your livery, whichever side you fight on.
+    scene.dress(places, this.names, [0, 1, 2, 3].filter((p) => !places.includes(p)));
     if (this.seat === null) scene.sub.setText('You are watching').setTint(0xffe9a0);
-    else scene.sub.setText(`You are ${['Red', 'Blue'][this.seat]}`).setTint(TINTS[this.seat]);
+    else scene.sub.setText(`You are ${LIVERIES[places[this.seat]].name}`).setTint(scene.colors[this.seat]);
     if (!this.awaiting) this.flush();
   }
 

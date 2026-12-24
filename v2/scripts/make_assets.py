@@ -14,6 +14,12 @@ for src, dst in [("media/redknight/red.png", "red.png"), ("media/blueknight/blue
                  ("media/crappydeathsong.mp3", "death.mp3"), ("media/crappydeathsong.ogg", "death.ogg"),
                  ("media/Hit1.ogg", "hit.ogg"), ("media/die.ogg", "die.ogg")]:
     shutil.copyfile(ROOT / src, OUT / dst)
+# The 2013 files carry a colour profile, which browsers apply: the knights would change shade between
+# these frames and the ones from draw_knights.py. Drop it; the pixels stay as drawn.
+for n in ("red", "blue"):
+    img = Image.open(OUT / f"{n}.png")
+    img.info.clear()
+    img.save(OUT / f"{n}.png")
 for n in ("hit", "die"):  # mp3 fallback for browsers without ogg
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / f"{n}.ogg", OUT / f"{n}.mp3"], check=True)
 

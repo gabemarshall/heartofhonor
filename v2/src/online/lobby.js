@@ -1,6 +1,7 @@
 // The online menu, drawn as page elements over the game.
 import { Online, serverUrl } from './fight.js';
 import { Cup, savedSeat } from './cup.js';
+import { LIVERIES } from '../livery.js';
 
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
@@ -189,7 +190,8 @@ export class Lobby {
     const label = (p) => (p === undefined ? '...' : `${slots[p].name}${slots[p].id ? '' : ' (bot)'}`);
     const card = (i) => {
       const g = games[i];
-      const line = (seat) => el('div', { textContent: label(g?.[seat ? 'b' : 'a']), className: !g ? 'tbd' : g.w === null ? '' : g.w === seat ? 'won' : 'lost' });
+      const place = (seat) => g?.[seat ? 'b' : 'a'];
+      const line = (seat) => el('div', { style: g ? `border-left:8px solid #${LIVERIES[place(seat)].tint.toString(16)}` : '', textContent: label(place(seat)), className: !g ? 'tbd' : g.w === null ? '' : g.w === seat ? 'won' : 'lost' });
       return el('div', { className: `game${phase === 'ready' && i === now ? ' now' : ''}` }, line(0), line(1));
     };
     const head = (t) => el('b', { textContent: t });
