@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BORED, CRIES, JEERS, Patience, REMARKS, ROTTEN, Scorn, cry, pick, remark } from '../src/banter.js';
+import { BORED, CRIES, FED_UP, HEARD, JEERS, LOVED, Mood, Patience, REMARKS, ROTTEN, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...ROTTEN, ...JEERS.map((l) => l.replace('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...ROTTEN, ...WARCRIES, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= 21, line);
     assert.ok([...line].every((c) => known.has(c)), line);
   }
@@ -58,4 +58,12 @@ test('the crowd names whoever is out of favour, and nobody when they are as bad 
   assert.ok(heard.length >= 12 && heard.length <= 25, `${heard.length}`);
   assert.ok(heard.some((l) => l.includes('Blue')) && !heard.some((l) => l.includes('Red') || l.includes('@')));
   assert.equal(s.tick(9999, null, ['Red', 'Blue']), null);
+});
+
+test('the crowd grumbles only once a round has dragged on, and then more and more', () => {
+  const m = new Mood(() => 0.5);
+  const count = (from) => { let n = 0; for (let t = 0; t < 1200; t++) n += m.mutter(1, from + t) !== null; return n; };
+  assert.equal(count(-1200), 0);
+  const [early, later] = [count(0), count(2400)];
+  assert.ok(early >= 4 && later > early && later <= 11, `${early} ${later}`);
 });

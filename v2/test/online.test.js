@@ -7,7 +7,7 @@ import * as trig from '../src/trig.js';
 import * as server from '../server/room.js';
 
 test('every button survives the wire', () => {
-  for (const b of [{ left: true }, { right: true }, { up: true }, { down: true }, { dodge: true }, { upHeld: true }, { sprint: 1 }, { sprint: -1 }, { attack: 2 }, { attack: true, sprint: -1, right: true }]) {
+  for (const b of [{ left: true }, { right: true }, { up: true }, { down: true }, { dodge: true }, { cry: true }, { upHeld: true }, { sprint: 1 }, { sprint: -1 }, { attack: 2 }, { attack: true, sprint: -1, right: true }]) {
     const back = decode(encode(b));
     for (const [k, v] of Object.entries(b)) assert.equal(back[k], k === 'attack' ? Number(v) : v);
     assert.ok(encode(b) <= MAX_INPUT);

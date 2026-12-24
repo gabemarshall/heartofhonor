@@ -6,7 +6,7 @@ import { claim } from '../src/livery.js';
 const GRACE = 15000;      // how long a dropped player can take to come back
 const LOBBY_GRACE = 60000; // longer before the fight: phones drop the page while a link is being sent
 const MAX_BYTES = 40000;
-export const MAX_INPUT = 1023; // as in src/online/rollback.js
+export const MAX_INPUT = 2047; // as in src/online/rollback.js
 const NAME = 10; // letters after the Sir; the lobby's box allows as many
 const RATE = 240, BURST = 480; // messages a second
 

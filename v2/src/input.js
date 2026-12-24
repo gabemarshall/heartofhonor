@@ -4,8 +4,8 @@
 // Attack is a count, so fast tapping survives a low frame rate.
 
 const KEYS = [
-  { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge' },
-  { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge' },
+  { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge', KeyF: 'cry' },
+  { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge', Period: 'cry' },
 ];
 const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'demo', Digit2: 'record', Digit3: 'reel', Digit4: 'online', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
@@ -72,9 +72,9 @@ export class Controls {
       const now = {
         left: down(14) || ax < -0.4, right: down(15) || ax > 0.4,
         up: down(12) || ay < -0.6, down: down(13) || ay > 0.6,
-        attack: down(0) || down(2), dodge: down(1) || down(3), pause: down(9),
+        attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), pause: down(9),
       };
-      for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge']) {
+      for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge', 'cry']) {
         if (now[k] && !this.padState[i][k]) this.press(i, k);
       }
       for (const k of ['pause', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
@@ -89,7 +89,7 @@ export class Controls {
     const p = this.pressed[i];
     const input = {
       left: holding('left'), right: holding('right'),
-      up: p.has('up'), down: p.has('down'), attack: this.attacks[i], dodge: p.has('dodge'), sprint: this.sprint[i],
+      up: p.has('up'), down: p.has('down'), attack: this.attacks[i], dodge: p.has('dodge'), cry: p.has('cry'), sprint: this.sprint[i],
       upHeld: holding('up'),
     };
     p.clear();

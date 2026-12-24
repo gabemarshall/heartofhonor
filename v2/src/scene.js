@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Patience, ROTTEN, Scorn, cry, pick, remark } from './banter.js';
+import { HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Light } from './light.js';
@@ -145,6 +145,7 @@ export class DuelScene extends Phaser.Scene {
     this.speech = [];      // what people are saying
     this.patience = new Patience();
     this.scorn = new Scorn();
+    this.mood = new Mood();
     this.throwers = [null, null]; // who in the crowd threw what is in the air
     this.actIndex = 0;
     this.recorder = null;
@@ -617,6 +618,16 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.splat();
         if (e.hit) cam.shake(60, 0.004);
         break;
+      case 'cry':
+        this.sfx.cry();
+        this.say(warcry(e), { side: e.who });
+        break;
+      case 'heard':
+        this.heckle(() => pick(HEARD[e.how], Math.random()).replaceAll('@', this.called[e.who]));
+        if (e.how !== 'cheer') break;
+        this.sfx.cheer();
+        this.village.cheer(0.6);
+        break;
       case 'pickup':
         this.sfx.lift();
         this.callout(e.who, 'Got it!');
@@ -757,6 +768,12 @@ export class DuelScene extends Phaser.Scene {
     if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind) {
       const jeer = this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
       if (jeer) this.heckle(() => jeer);
+      const fed = this.mood.mutter(ticks, this.duel.t - TUNE.fedUp);
+      if (fed) this.heckle(() => fed);
+      const [a, b] = this.duel.fighters;
+      const star = Math.max(a.favor, b.favor) >= TUNE.favorLoved && a.favor !== b.favor ? Number(b.favor > a.favor) : null;
+      const cheer = this.mood.cheer(ticks, star, this.called);
+      if (cheer) this.heckle(() => cheer);
     }
     this.speech = this.speech.filter((s) => {
       s.t += ticks;

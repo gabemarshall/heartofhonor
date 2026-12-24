@@ -44,6 +44,18 @@ export class Patience {
   }
 }
 
+// The battle cry, and how it goes down: `@` is the name.
+export const WARCRIES = ['For honor!', 'Raaagh!', 'Have at thee!', 'Huzzah!', 'By my spear!', 'Stand and fight!', 'I fear nothing!', 'To glory!'];
+export const HEARD = {
+  cheer: ['Huzzah, @!', 'Go on, @!', '@! @! @!', "That's it, @!", 'Good old @!'],
+  again: ['Heard it!', 'Yes, yes...', 'Again?', 'So you said!', 'Less talk!'],
+  talk: ['All talk, @!', 'Says who, @?', 'Prove it, @!', 'Ha! You, @?'],
+};
+// For a favourite, now and then.
+export const LOVED = ['Go on, @!', 'We love you, @!', 'My coin is on @!', 'Get them, @!', '@ for king!'];
+// When it has gone on far too long, however hard they are trying.
+export const FED_UP = ['Finish it!', 'End it!', 'My feet hurt!', "It's past bedtime!", 'One of you, fall!', 'I have cows to milk!', 'Still?!', 'Enough!', 'Get on with it!', "I've grown a beard!"];
+
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
 export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", "@'s running away!", 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
 // Along with something from the bottom of the basket.
@@ -65,6 +77,33 @@ export class Scorn {
     if (who === null || this.left > 0) return null;
     this.left = SCORN[0] + this.luck() * (SCORN[1] - SCORN[0]);
     return pick(JEERS, this.luck()).replace('@', names[who]);
+  }
+}
+
+/** What a knight bellows. From the fight, not from chance, so online both players read the same. */
+export function warcry({ x, who, n }) {
+  const v = Math.sin((x * 64 + who * 31 + n * 577) * 12.9898) * 43758.5453;
+  return WARCRIES[Math.floor((v - Math.floor(v)) * WARCRIES.length)];
+}
+
+/** Cheers for a favourite, and the grumbling when a round will not end. Each `tick` returns a line, or null. */
+export class Mood {
+  constructor(luck = Math.random) { this.luck = luck; this.fan = this.grumble = 0; }
+
+  cheer(ticks, who, names) {
+    this.fan -= ticks;
+    if (who === null || this.fan > 0) return null;
+    this.fan = 500 + this.luck() * 400;
+    return pick(LOVED, this.luck()).replace('@', names[who]);
+  }
+
+  /** `late`: ticks since they had had enough. The later it is, the less they keep it in. */
+  mutter(ticks, late) {
+    this.grumble -= ticks;
+    if (late < 0) { this.grumble = 0; return null; }
+    if (this.grumble > 0) return null;
+    this.grumble = Math.max(110, 260 - late / 12) * (0.8 + this.luck() * 0.4);
+    return pick(FED_UP, this.luck());
   }
 }
 

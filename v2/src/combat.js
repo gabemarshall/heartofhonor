@@ -115,7 +115,7 @@ export const TUNE = {
   // The crowd's favour, which nobody is ever told about. It drains from whoever keeps backing off or does
   // nothing, comes back with any honest attempt, and does nothing at all until it is very low.
   // Whole numbers, about one a tick.
-  favorMost: 200,
+  favorMost: 200,      // as much as fighting alone can earn
   favorTried: 90,      // for a thrust in reach, a leap, a throw, a bind, or taking one on the spear
   triedWithin: 95,     // a thrust from further off than this fools nobody
   shyAfter: 300,       // this long without trying anything counts as hanging back
@@ -128,6 +128,22 @@ export const TUNE = {
   peltLead: 50,        // how many in a hundred throwers aim where you are walking to, not where you stand
   peltStray: 14,       // how far off their throw can be, either way
   peltWidth: 9,        // it hits if it comes down this close
+  // The battle cry looks like nothing but noise. It plays to the crowd, if they are in the mood.
+  cry: 48,
+  cryHeard: 40,        // it has to be got out this far to count
+  cryCost: 8,
+  cryRest: 90,
+  cryFavor: [160, 60, 0, -50], // the first of the round, the second... and nobody likes a show-off
+  crySour: -110,       // from someone they are already going off it is only talk...
+  cryTalk: -60,        // ...and makes it worse
+  favorLoved: 230,     // more than fighting alone can earn: now and then they cheer the name
+  favorFades: 30,      // ticks to lose each point above that most
+
+  // However hard both are trying, nobody wants to stand here all night. From `fedUp` they only shout.
+  fedUp: 2700,         // 45 seconds
+  rain: [[3300, 360, 14], [4200, 240, 9], [5100, 150, 5]], // from this tick of the round: how often something is thrown, and how far off
+  pity: 120,           // what being hit by that is worth when they choose whom to throw at next
+
   splat: 48,           // standing there with cabbage in your visor
 
   buffer: 8,           // early presses are remembered this long
@@ -200,7 +216,7 @@ function freshState(side) {
   return {
     x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
     guard: 1,
-    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup splat dead
+    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup splat cry dead
     t: 0,               // ticks spent in this state
     len: 0,             // how long this state lasts
     spent: false,       // this strike has already connected
@@ -229,6 +245,10 @@ function freshState(side) {
     armed: true,        // false once the spear is thrown
     favor: 0,           // what the crowd thinks of them
     idle: 0,            // ticks since they last tried anything
+    pity: 0,            // how much they have had thrown at them for the fight dragging on
+    cries: 0,           // battle cries this round
+    cryCd: 0,
+    bufCry: 0,
   };
 }
 
@@ -253,7 +273,7 @@ export class Duel {
   get gap() { return this.fighters[1].x - this.fighters[0].x; }
 
   /** Inputs: left/right are held; sprint is 1 (right) or -1 (left) on the tick a direction is double-tapped; `upHeld` is true for as
-   *  long as up is; up/down/dodge are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
+   *  long as up is; up/down/dodge/cry are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
   step(in0 = NO_INPUT, in1 = NO_INPUT) {
     this.events = [];
     const inputs = [in0, in1];
@@ -269,6 +289,7 @@ export class Duel {
         }
         if (inputs[i].attack && f.mute === 0) f.bufAttack = TUNE.buffer;
         if (inputs[i].dodge) f.bufDodge = TUNE.buffer;
+        if (inputs[i].cry) f.bufCry = TUNE.buffer;
         if (inputs[i].sprint) { f.bufSprint = TUNE.buffer; f.sprintWay = inputs[i].sprint; }
       });
     }
@@ -316,6 +337,7 @@ export class Duel {
     f.parryAge++;
     if (f.dodgeCd > 0) f.dodgeCd--;
     if (f.mute > 0) f.mute--;
+    if (f.cryCd > 0) f.cryCd--;
     f.advancing = false;
     this.moveGuard(f, input);
 
@@ -355,6 +377,12 @@ export class Duel {
         this.enter(f, back ? 'retreat' : 'charge', TUNE.sprintTicks);
         this.strain(f, TUNE.sprintCost);
         this.emit('sprint', { who: f.side, back });
+      } else if (f.bufCry > 0 && f.cryCd === 0 && !f.winded) {
+        f.bufCry = 0;
+        f.cryCd = TUNE.cry + TUNE.cryRest;
+        this.enter(f, 'cry', TUNE.cry);
+        this.strain(f, TUNE.cryCost);
+        this.emit('cry', { who: f.side, x: f.x, n: f.cries });
       } else {
         const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         if (want !== 0) {
@@ -379,10 +407,11 @@ export class Duel {
       this.emit('strike', { who: f.side });
     } else if (f.state === 'strike' && f.t > f.len) {
       this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0) + this.overrun(f));
-    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup', 'splat'].includes(f.state) && f.t > f.len) {
+    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup', 'splat', 'cry'].includes(f.state) && f.t > f.len) {
       this.enter(f, 'guard', 0);
     }
 
+    if (f.state === 'cry' && f.t === TUNE.cryHeard) this.heard(f);
     if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * TUNE.lunge;
     if (f.state === 'leap' && f.t < TUNE.leapTicks) move = f.dir * TUNE.leapSpeed;
     if (f.state === 'dodge') move = -f.dir * TUNE.sway[f.t < 4 ? 0 : f.t < 10 ? 1 : 2] * (f.legs ? TUNE.limpDodge : 1);
@@ -399,6 +428,7 @@ export class Duel {
     if (f.bufAttack > 0 && f.state !== 'slip' && f.state !== 'calloff') f.bufAttack--; // a thrust asked for mid-slip, or behind a faked throw, always comes
     if (f.bufDodge > 0) f.bufDodge--;
     if (f.bufSprint > 0) f.bufSprint--;
+    if (f.bufCry > 0) f.bufCry--;
     if (f.leap > 0) f.leap--;
 
     const still = f.state === 'guard' && move === 0;
@@ -413,7 +443,7 @@ export class Duel {
   moveGuard(f, input) {
     const want = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     if (want === 0 || !f.armed) return;
-    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat'
+    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat' || f.state === 'cry'
       || f.state === 'charge' || f.state === 'retreat' || (f.state === 'windup' && f.rush) // a run commits you to a height
       || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
     const next = f.guard + want;
@@ -574,7 +604,21 @@ export class Duel {
 
   tried(f) {
     f.idle = 0;
-    f.favor = Math.min(TUNE.favorMost, f.favor + TUNE.favorTried);
+    this.please(f, TUNE.favorTried);
+  }
+
+  /** Fighting wins favour up to a point, and never costs any already won by other means. */
+  please(f, n) {
+    f.favor = Math.max(f.favor, Math.min(TUNE.favorMost, f.favor + n));
+  }
+
+  /** What they make of a battle cry. It never counts as trying: shouting is not fighting. */
+  heard(f) {
+    const sour = f.favor <= TUNE.crySour;
+    const worth = sour ? TUNE.cryTalk : TUNE.cryFavor[Math.min(f.cries, TUNE.cryFavor.length - 1)];
+    f.favor += worth;
+    f.cries++;
+    this.emit('heard', { who: f.side, how: sour ? 'talk' : worth > 0 ? 'cheer' : 'again', n: f.cries });
   }
 
   /** What the crowd makes of this tick. Getting your breath back, or running for a spear, is fair enough. */
@@ -584,25 +628,38 @@ export class Duel {
       f.idle++;
       const back = moves[i] * f.dir < 0 && (f.state === 'guard' || f.state === 'retreat');
       if (back && f.armed && !f.winded) f.favor -= f.state === 'retreat' ? 2 : 1;
-      else if (f.advancing) f.favor = Math.min(TUNE.favorMost, f.favor + 1);
+      else if (f.advancing) this.please(f, 1);
+      if (f.favor > TUNE.favorMost && this.t % TUNE.favorFades === 0) f.favor--;
       if (f.idle > TUNE.shyAfter) f.favor--;
     });
+    const raining = TUNE.rain.filter(([from]) => this.t >= from).pop();
+    if (raining) this.peltCd = Math.min(this.peltCd, raining[1]);
     if (this.peltCd > 0) { this.peltCd--; return; }
     const [a, b] = this.fighters;
     const least = Math.min(a.favor, b.favor);
-    if (least > TUNE.pelted) return;
-    // The one they like least gets it; if they cannot choose, both do. Luck here must come out the same on
-    // every machine and for either side, so it is stirred from the state of the fight.
+    if (!raining && least > TUNE.pelted) return;
+    // Luck here must come out the same on every machine and for either side, so it is stirred from the state of the fight.
     const stir = (n) => (this.t * 7919 + this.round * 1009 + (a.favor + b.favor) * -31 + n * 53) % 100;
-    for (const f of this.fighters) {
-      if (f.favor > least) continue;
+    // The one they like least gets it. If a stalemate leaves nothing to choose, both do; but once they are only
+    // fed up it is always one at a time, so that the other can make something of it.
+    const targets = raining ? [this.unluckier(stir(3))] : this.fighters.filter((f) => f.favor === least);
+    for (const f of targets) {
       const walk = stir(0) < TUNE.peltLead ? moves[f.side] * TUNE.peltFlight : 0;
-      const stray = (stir(1) % (2 * TUNE.peltStray + 1) - TUNE.peltStray) * f.dir;
+      const wide = raining ? raining[2] : TUNE.peltStray;
+      const stray = (stir(1) % (2 * wide + 1) - wide) * f.dir;
       this.pelts.push({ at: f.side, x: Math.max(ARENA.left, Math.min(ARENA.right, f.x + walk + stray)), t: 0, kind: stir(2) % 3 });
       this.emit('pelt', { who: f.side });
-      f.favor += TUNE.favorPelted;
+      if (raining) f.pity += TUNE.pity;
+      if (f.favor <= TUNE.pelted) f.favor += TUNE.favorPelted;
     }
-    this.peltCd = TUNE.peltRest;
+    this.peltCd = raining ? raining[1] : TUNE.peltRest;
+  }
+
+  /** Whoever they would sooner throw at: out of favour first, then whoever has come forward least, then a coin. */
+  unluckier(coin) {
+    const [a, b] = this.fighters;
+    const by = (a.favor + a.pity) - (b.favor + b.pity) || a.walked - b.walked || b.idle - a.idle || coin % 2 * 2 - 1;
+    return by < 0 ? a : b;
   }
 
   stepPelts() {
@@ -614,8 +671,8 @@ export class Duel {
       p.done = true;
       this.emit('splat', { who: p.at, x: p.x, kind: p.kind, hit });
       // It only stops someone who was not busy fighting.
-      if (hit && ['guard', 'throw', 'calloff', 'retreat'].includes(f.state)) {
-        f.bufAttack = f.bufDodge = f.bufSprint = 0;
+      if (hit && ['guard', 'throw', 'calloff', 'retreat', 'cry'].includes(f.state)) {
+        f.bufAttack = f.bufDodge = f.bufSprint = f.bufCry = 0;
         this.enter(f, 'splat', TUNE.splat);
       }
     }

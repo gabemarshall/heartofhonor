@@ -432,7 +432,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
     const ins = held.map((h, s) => {
       if (rnd() < 0.05) { h.left = rnd() < (s ? 0.6 : 0.3); h.right = !h.left && rnd() < 0.8; }
       if (rnd() < (h.upHeld ? 0.012 : 0.005)) h.upHeld = !h.upHeld;
-      return { ...h, up: rnd() < 0.03, down: rnd() < 0.03, attack: rnd() < (m.bind ? [0.15, 0.05][s] : m.fighters[s].leap ? 0.2 : 0.02), sprint: rnd() < 0.01 ? (rnd() < 0.5 ? 1 : -1) * (s === 0 ? 1 : -1) : 0, dodge: rnd() < (m.bind ? (Math.abs(m.bind.push) >= 7 ? 0.2 : 0.001) : 0.008) };
+      return { ...h, up: rnd() < 0.03, down: rnd() < 0.03, attack: rnd() < (m.bind ? [0.15, 0.05][s] : m.fighters[s].leap ? 0.2 : 0.02), cry: rnd() < 0.003, sprint: rnd() < 0.01 ? (rnd() < 0.5 ? 1 : -1) * (s === 0 ? 1 : -1) : 0, dodge: rnd() < (m.bind ? (Math.abs(m.bind.push) >= 7 ? 0.2 : 0.001) : 0.008) };
     });
     for (const e of m.step(ins[0], ins[1])) stats[e.type] = (stats[e.type] ?? 0) + 1;
     n.step(mirror(ins[1]), mirror(ins[0]));
@@ -450,7 +450,7 @@ for (const wounds of [false, true]) test(`neither side has an advantage: mirrore
     if (m.phase === 'match') { m.fighters.forEach((f) => (f.wins = 0)); n.fighters.forEach((f) => (f.wins = 0)); m.nextRound(); n.nextRound(); }
   }
   console.log('random play:', JSON.stringify(stats));
-  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', 'pelt', 'splat', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
+  for (const type of ['hit', 'block', 'parry', 'clash', 'dodge', 'sprint', 'winded', 'bind', 'shove', 'slip', 'leap', 'throw', 'fake', 'stick', 'pickup', 'pelt', 'splat', 'cry', 'heard', ...(wounds ? ['wound'] : [])]) assert.ok(stats[type] > 0, type);
 });
 
 // ---- throwing the spear ----
@@ -813,6 +813,85 @@ test('ordinary fights hardly ever come to vegetables', () => {
     for (let t = 0; t < 7200 && d.phase === 'fight'; t++) thrown += d.step(bots[0](d), bots[1](d)).filter((e) => e.type === 'pelt').length;
   }
   assert.ok(thrown <= 3, `${thrown}`);
+});
+
+// ---- the battle cry, and a round that drags on ----
+
+const CRY = { cry: true };
+const shout = (d, wait = TUNE.cry + TUNE.cryRest + 2) => run(d, wait, { 0: [CRY, {}] });
+
+test('a battle cry wins favour once it is out, and less each time, until they are sick of it', () => {
+  const d = duel(200);
+  const f = d.fighters[0];
+  const got = [];
+  for (let i = 0; i < 5; i++) { f.idle = 0; const was = f.favor; const ev = shout(d); got.push([ev.find((e) => e.type === 'heard').how, f.favor - was]); }
+  assert.deepEqual(got.map(([how]) => how), ['cheer', 'cheer', 'again', 'again', 'again']);
+  assert.ok(got[0][1] > got[1][1] && got[1][1] > 0 && got[2][1] <= 0 && got[4][1] < 0, JSON.stringify(got));
+});
+
+test('a coward cannot shout their way back into favour, nor is shouting trying', () => {
+  const d = duel(200);
+  const f = d.fighters[0];
+  f.favor = -200;
+  f.idle = 250;
+  const ev = shout(d, TUNE.cry);
+  assert.equal(ev.find((e) => e.type === 'heard').how, 'talk');
+  assert.ok(f.favor < -200 && f.idle > 250);
+});
+
+test('it leaves you open, costs a little breath, and does nothing if cut short', () => {
+  const d = duel(56);
+  const ev = run(d, 60, { 0: [CRY, A] });
+  assert.ok(has(ev, 'cry') && has(ev, 'hit') && !has(ev, 'heard'));
+  const e = duel(200);
+  shout(e, 5);
+  assert.ok(e.fighters[0].bpm > TUNE.bpmRest);
+  assert.ok(!has(run(e, 30, {}, [{ dodge: true, attack: true, up: true }, {}]), 'windup'), 'no taking it back');
+});
+
+test('fighting never costs favour won by a cry, and a cry never brings on a vegetable', () => {
+  const d = duel(200);
+  d.fighters[0].favor = TUNE.favorMost;
+  const ev = shout(d);
+  assert.ok(d.fighters[0].favor >= TUNE.favorLoved);
+  const { favor } = d.fighters[0];
+  d.tried(d.fighters[0]);
+  assert.equal(d.fighters[0].favor, favor);
+  assert.ok(!has(ev, 'pelt'));
+});
+
+/** Both knights stay content and out of reach; who has things thrown at them, and when? */
+function late(from, ticks, favor = [200, 200], red = () => ({})) {
+  const d = duel(200);
+  d.t = from;
+  const ev = [];
+  d.fighters.forEach((f, i) => { f.favor = favor[i]; });
+  for (let i = 0; i < ticks; i++) {
+    d.fighters.forEach((f) => { f.idle = 0; });
+    ev.push(...d.step(red(i), {}).map((e) => ({ ...e, at: d.t })));
+    assert.ok(!d.fighters.every((f) => f.state === 'splat'), 'never both at once');
+  }
+  return ev.filter((e) => e.type === 'pelt');
+}
+
+test('nothing is thrown at two willing knights until the round has dragged on, then more and more', () => {
+  const thrown = late(0, 6900);
+  assert.ok(thrown[0].at >= TUNE.fedUp, `first at ${thrown[0].at}`);
+  const gaps = thrown.slice(1).map((e, k) => [e.at, e.at - thrown[k].at]);
+  const gap = (a, b) => gaps.filter(([at]) => at >= a && at < b).at(-1)[1];
+  const [x, y, z] = [gap(3300, 4200), gap(4200, 5100), gap(5100, 6000)];
+  assert.ok(x > y && y > z && z > TUNE.peltFlight + TUNE.splat, `${x} ${y} ${z}`); // always time to recover
+  assert.equal(gap(6000, 6900), z, 'and there it stays');
+  const at = [0, 1].map((k) => thrown.filter((e) => e.who === k).length);
+  assert.ok(Math.abs(at[0] - at[1]) <= 1, `shared out: ${at}`);
+});
+
+test('whoever the crowd likes better is spared at first, but not for ever', () => {
+  for (const loved of [0, 1]) {
+    const thrown = late(3290, 2400, loved ? [200, 360] : [360, 200]);
+    assert.equal(thrown[0].who, 1 - loved);
+    assert.ok(thrown.some((e) => e.who === loved));
+  }
 });
 
 // ---- sprinting ----

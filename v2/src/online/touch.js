@@ -14,6 +14,7 @@ const CSS = `
 #touch .r{right:max(12px,env(safe-area-inset-right));border-radius:50%}
 #touch .thrust{width:84px;height:84px;bottom:max(16px,env(safe-area-inset-bottom))}
 #touch .dodge{width:68px;height:68px;bottom:max(16px,env(safe-area-inset-bottom));margin-right:92px}
+#touch .cry{width:44px;height:44px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px);margin-right:20px;font-size:18px;opacity:.7}
 #touch .top{top:max(8px,env(safe-area-inset-top));height:44px;min-width:44px;padding:0 10px}
 #touch .menu{right:max(12px,env(safe-area-inset-right))}
 #touch .online{left:max(12px,env(safe-area-inset-left))}`;
@@ -60,6 +61,7 @@ export function addTouch(scene) {
   add('up', '&#9650;', ['KeyW']);
   const thrust = add('r thrust', 'THRUST', ['KeyC']);
   add('r dodge', 'DODGE', ['KeyV']);
+  add('r cry', '!', ['KeyF']);
   const online = add('top online', 'PLAY ONLINE');
   online.addEventListener('click', () => scene.lobby.available && scene.lobby.menu());
   const menu = add('top menu', 'II', ['Escape']);

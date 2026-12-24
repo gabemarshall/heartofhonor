@@ -64,6 +64,8 @@ export class Sfx {
   }
   stick() { this.noise(260, 0.12, 0.7); this.tone('triangle', 210, 160, 0.3, 0.12); }
   lift() { this.noise(1500, 0.06, 0.2); this.tone('triangle', 390, 520, 0.12, 0.12); }
+  cry() { this.noise(700, 0.35, 0.35); this.tone('sawtooth', 150, 215, 0.16, 0.09); this.tone('sawtooth', 215, 120, 0.3, 0.08, 0.15); }
+  cheer() { for (const f of [650, 900, 1300]) this.noise(f, 0.7, 0.16); }
   splat() { this.noise(500, 0.1, 0.8); this.noise(1400, 0.16, 0.25); this.tone('sine', 170, 60, 0.12, 0.25); }
   start() { this.tone('triangle', 330, 325, 0.3, 0.2); this.tone('triangle', 495, 490, 0.4, 0.2, 0.12); }
   beat(vol) { this.tone('sine', 75, 40, 0.12, vol); this.tone('sine', 60, 35, 0.12, vol * 0.7, 0.14); }

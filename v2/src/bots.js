@@ -51,6 +51,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   const luck = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const between = ([a, b]) => a + luck() * (b - a);
   luck(); luck();
+  let v = (seed * 6271 + side * 7907 + 5) % 2147483647; // their mouths have a mind of their own
+  const vain = () => (v = (v * 16807) % 2147483647) / 2147483647;
   let near = between(taste.range);
   let plan = null;     // answer to the thrust coming in
   let bind = null;     // plan for the current bind
@@ -204,13 +206,13 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.
-    const open = ['stagger', 'stumble', 'splat', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    const open = ['stagger', 'stumble', 'splat', 'cry', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
     if (!open) { punish = false; chase = null; }
     else if (noticed) punish = true;
     if (punish && gap < 68 && !spentMe) {
       // Pick a height they are not holding before the thrust, low if that is quicker.
       const side = duel.wounds && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
-      if (!['stagger', 'stumble', 'splat'].includes(foe.state) && me.guard === foe.guard) aim(side);
+      if (!['stagger', 'stumble', 'splat', 'cry'].includes(foe.state) && me.guard === foe.guard) aim(side);
       if (me.state === 'guard') out.attack = 1;
       return out;
     }
@@ -223,6 +225,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       }
     }
     if (me.state !== 'guard' || plan) return out;
+
+    // Room to spare: some like the sound of their own voice.
+    if (gap > 104 && foe.state === 'guard' && me.cries === 0 && nerve < 110 && vain() < (taste.vain ?? 0.006)) { out.cry = true; return out; }
 
     if (luck() < 0.02) {
       near = between(taste.range);
