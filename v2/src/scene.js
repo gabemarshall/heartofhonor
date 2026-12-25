@@ -12,6 +12,7 @@ import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Marshal } from './marshal.js';
 import { Dummy } from './dummy.js';
+import { Practice } from './practice.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { LIVERIES, dyeKnights } from './livery.js';
@@ -276,6 +277,26 @@ export class DuelScene extends Phaser.Scene {
     this.show();
   }
 
+  /** On your own with a straw dummy, from the menu. */
+  startPractice() {
+    this.mode = 'play';
+    this.bot = null;
+    this.ground.clear();
+    this.knights.forEach((k) => k.reset());
+    this.playMusic('battle');
+    this.sfx.start();
+    this.setYard(0);
+  }
+
+  /** Puts `side` in the practice yard, with the dummy where the other would stand. */
+  setYard(side) {
+    const yard = this.duel = new Practice(side);
+    this.dummy.stand(yard.dummy.x, yard.dummy.dir);
+    this.show();
+    this.big.setText('Practice').setTint(0xffffff);
+    this.time.delayedCall(900, () => this.duel === yard && this.big.setText(''));
+  }
+
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
     const level = this.online || this.players === 2 ? null : LEVELS[this.level];
@@ -285,9 +306,11 @@ export class DuelScene extends Phaser.Scene {
   /** Both players' buttons. Alone, you may use either side of the keyboard. */
   buttons() {
     const [a, b] = [this.controls.take(0), this.controls.take(1)];
-    if (!this.bot) return [a, b];
+    const { practice, me } = this.duel;
+    if (!this.bot && !practice) return [a, b];
     const you = {};
     for (const k of Object.keys(a)) you[k] = k === 'attack' ? a.attack + b.attack : a[k] || b[k];
+    if (practice) return me ? [{}, you] : [you, {}];
     return [you, this.duel.phase === 'fight' ? this.bot(this.duel) : {}];
   }
 
@@ -366,6 +389,7 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { text: '1 Player', go: () => this.startMatch(1) },
         { text: '2 Players', go: () => this.startMatch(2) },
+        { text: 'Practice', go: () => this.startPractice() },
         { text: 'Play Online', go: () => this.lobby.menu() },
         { text: 'How to Play', go: () => this.openHelp() },
         { text: 'Options', go: () => this.openMenu('options') },
@@ -373,14 +397,14 @@ export class DuelScene extends Phaser.Scene {
     }),
     options: () => ({
       y: 68,
-      back: () => this.openMenu('title', 4),
+      back: () => this.openMenu('title', 5),
       items: [
         { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
         { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
         { text: () => `Online chat  < ${this.chatty ? 'on' : 'off'} >`, turn: () => this.toggleChat() },
         ...(canFill() ? [{ text: () => `Full screen  < ${this.fullScreen ? 'on' : 'off'} >`, turn: () => this.toggleFull() }] : []),
         { text: 'Watch the demo', go: () => this.startDemo(false) },
-        { text: 'Back', go: () => this.openMenu('title', 4) },
+        { text: 'Back', go: () => this.openMenu('title', 5) },
       ],
     }),
     help: () => ({

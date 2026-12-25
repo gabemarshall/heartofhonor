@@ -2,7 +2,6 @@
 import { TICK } from './fight.js';
 import { Table } from './table.js';
 import { FAREWELL, KEPT } from './halt.js';
-import { Practice } from '../practice.js';
 import { Arrival } from './arrival.js';
 import { LIVERIES } from '../livery.js';
 
@@ -83,12 +82,8 @@ export class Ring extends Table {
     this.stage(this.match);
     this.session = null; // there is nobody to agree with
     this.blank();
-    const yard = scene.duel = new Practice(this.seat);
     scene.dress([me.livery, me.livery], this.names);
-    scene.dummy.stand(yard.dummy.x, yard.dummy.dir);
-    scene.show();
-    scene.big.setText('Practice').setTint(0xffffff);
-    scene.time.delayedCall(900, () => scene.duel === yard && scene.big.setText(''));
+    scene.setYard(this.seat);
   }
 
   drill(dt) {
