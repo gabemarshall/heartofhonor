@@ -112,7 +112,7 @@ export const TUNE = {
   bleedMore: 300,      // what another low thrust takes off that...
   lastBreath: 90,      // ...though never the last of it
   finishWithin: 84,    // this close counts as staying to finish it
-  shirkAfter: 100,     // ticks of hanging back before the crowd turns, unless out of breath or without a spear
+  shirkAfter: 300,     // ticks of hanging back (five seconds) before the crowd turns, unless out of breath or without a spear
   shirkCost: 5,        // favour lost for each tick after that...
   shirkLeast: -900,    // ...down to this
   shirkRest: 110,      // and they do not have to look far for another cabbage
@@ -1118,7 +1118,7 @@ export class Duel {
       if (this.stir(7) >= (how === 'thrust' ? TUNE.inHead : TUNE.thrownInHead)) return 'head';
       return how === 'thrust' || how === 'thrown' ? 'spike' : 'pole';
     }
-    if (how === 'bled') return f.armed ? 'kneel' : 'fold';
+    if (how === 'bled') return 'fold'; // off their knees and onto their face
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
     const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => w !== 'kneel' || f.armed);
     const ways = could.filter((w) => w !== last);

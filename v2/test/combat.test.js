@@ -93,6 +93,7 @@ test('on one knee you bleed to death in about twenty seconds, but only while the
     assert.equal(ev.find((e) => e.type === 'bled')?.who, f.side);
     assert.ok(!has(ev, 'hit') && ev.find((e) => e.type === 'over').how === 'bled');
     assert.equal(d.winner, 1 - f.side);
+    assert.equal(f.fate.way, 'fold', 'and falls flat, spear or no spear');
   }
   const { d, f } = kneeling(130);
   run(d, 2000);
@@ -144,7 +145,7 @@ test('the crowd turns on anyone who backs off from someone on one knee, and on n
   for (const why of [{ winded: true, bpm: 180 }, { armed: false }]) {
     const { d, foe } = kneeling(130);
     Object.assign(foe, why);
-    run(d, 200);
+    run(d, TUNE.shirkAfter + 100);
     assert.equal(d.shirker, null);
   }
 });

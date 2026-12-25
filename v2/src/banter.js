@@ -118,7 +118,7 @@ export class Scorn {
   }
 }
 
-/** Uproar at someone who will not finish it: several at once, and more often the longer it lasts. `tick` returns a line, or null. */
+/** Uproar at someone who will not finish it: a voice or two at first, then several at once, the longer it lasts. `tick` returns a line, or null. */
 export class Outrage {
   constructor(luck = Math.random) { this.luck = luck; this.left = this.felt = 0; }
 
@@ -127,7 +127,7 @@ export class Outrage {
     this.felt += ticks;
     this.left -= ticks;
     if (this.left > 0) return null;
-    this.left = Math.max(28, 75 - this.felt / 8) * (0.7 + this.luck() * 0.6);
+    this.left = Math.max(28, 130 - this.felt / 5) * (0.7 + this.luck() * 0.6);
     return pick(FINISH, this.luck()).replace('@', names[who]);
   }
 }

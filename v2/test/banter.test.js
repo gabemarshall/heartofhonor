@@ -92,7 +92,7 @@ test('the street is in uproar at whoever will not finish it, louder the longer i
   const lines = (n, who) => { let k = 0; for (let i = 0; i < n; i++) if (outrage.tick(1, who, ['Red', 'Blue'])) k++; return k; };
   assert.equal(lines(600, null), 0);
   const [first, later] = [lines(300, 0), lines(300, 0)];
-  assert.ok(first >= 4 && later > first, `${first} then ${later}`);
+  assert.ok(first >= 2 && later > first * 1.5, `${first} then ${later}`);
   assert.equal(lines(600, null), 0);
   assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
 });

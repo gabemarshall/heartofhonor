@@ -80,6 +80,7 @@ export class Knight {
   reset() {
     this.tilt = 0;
     this.drop = 0;
+    this.skipped = 0;     // how much of a fall was left out, for someone already on one knee
     this.landed = null;   // what has just hit the ground, for the scene to make something of
     this.entered = null;  // the angle at which a thrown spear struck
     this.clock = 0;
@@ -295,7 +296,7 @@ export class Knight {
     const move = low ? `low_die_${way}` : `die_${way}`;
     const { start, ticks: lengths } = this.data.moves[move];
     // On one knee already: they go down from there.
-    if (downed(f) && !low && this.drop === 0) this.drop = sum(lengths.slice(0, knees[0]));
+    if (downed(f) && !low && this.drop === 0) this.drop = this.skipped = sum(lengths.slice(0, knees[0]));
     const before = this.drop;
     this.drop += ticks;
     const t = this.drop;
@@ -331,8 +332,9 @@ export class Knight {
 
   /** It slips from their hands. */
   dropSpear(x, along) {
-    const fall = Math.min(1, this.drop / 22);
-    this.spear.setPosition(x + this.dir * along * fall, this.groundY - GRIP + (GRIP - 2) * fall * fall).setRotation(this.tilt * (1 - fall) * DEG * this.dir);
+    const fall = Math.min(1, (this.drop - this.skipped) / 22);
+    const from = this.skipped ? GRIP - 6 : GRIP; // held lower on one knee
+    this.spear.setPosition(x + this.dir * along * fall, this.groundY - from + (from - 2) * fall * fall).setRotation(this.tilt * (1 - fall) * DEG * this.dir);
   }
 
   drawDead(x, ticks) {
