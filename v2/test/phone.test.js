@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { fit } from '../src/phone.js';
+import { boxedIn, fit } from '../src/phone.js';
 
 const SCREENS = [ // width, height and density of phones held sideways, with and without the browser's bars
   [844, 390, 3], [844, 340, 3], [932, 430, 3], [852, 332, 3], [667, 375, 2], [667, 331, 2], [915, 412, 2.625], [915, 356, 2.625], [800, 360, 3], [740, 300, 3],
@@ -33,4 +33,13 @@ test('the app manifest points at icons that exist', () => {
   const { icons } = JSON.parse(readFileSync(new URL('manifest.json', root)));
   for (const { src } of icons) assert.ok(existsSync(new URL(src, root)), src);
   for (const [, src] of readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/href="(icons[^"]+)"/g)) assert.ok(existsSync(new URL(src, root)), src);
+});
+
+test('only an iPhone in its browser is told about the Home Screen', () => {
+  const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const chrome = safari.replace('Version/18.5', 'CriOS/143.0.0.0');
+  assert.ok(boxedIn(safari, false) && boxedIn(chrome, undefined));
+  assert.ok(!boxedIn(safari, true), 'already there');
+  assert.ok(!boxedIn('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36', false));
+  assert.ok(!boxedIn('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.5 Safari/605.1.15', false));
 });
