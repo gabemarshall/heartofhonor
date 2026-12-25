@@ -34,3 +34,18 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *The server:* a Rails API for accounts, purchases and who owns what. Fights stay where they are, on Cloudflare, and never wait for
     it: at sign-in it hands out a signed list of what a player owns, which the game server can check for itself.
   - *First:* agree in writing with everyone whose art, music and code is in the game. Check Apple's cut and rules at the time.
+- **A reputation that follows you.** Needs accounts, so it comes after them. The crowd remembers how each knight fights.
+  - *Shown, never numbered:* you see it in the street before the fight. A favourite has a bigger crowd, and fans wearing a ribbon of their
+    colour. A disliked one gets a crowd that came to throw fruit. The most hated get nobody at all: an empty, silent street. (A mob
+    is a sort of reward for whoever likes playing the villain. Silence is not.)
+  - *What counts:* how they fight, not whether they win. Up for finishing cleanly, stepping in, and long close fights. Down for letting
+    people bleed to death and for always running away. Old deeds fade, so anyone can win the crowd back.
+  - *Bleeding out:* once this exists, stop pausing it when the other knight backs off. Be as cruel as you like; it will be remembered.
+    Not before: without a reputation to lose, waiting is simply the safest way to win.
+  - *In the fight:* almost all for show. At most a favourite starts a little fired up, with a touch more breath. It must never be enough to
+    decide a fight between equals, or good players only pull further ahead.
+  - *Nerves:* when everyone is cheering for the other knight, a faint tremble in your hands, and in your phone. It never spoils
+    anyone's aim, and it can be turned off. iPhones probably need the app for it; Android can do it from the website.
+  - *Dropped connections* are not cowardice, unless it happens every time someone is losing.
+- **Hired cheers,** perhaps, for the shop. Pay a few villagers to turn up and shout for you. Only ever for show: no breath, no
+  reputation, and no fans' ribbons, which can only be earned. They could be plainly paid, and bad at it: "Is this the one we cheer for?"
