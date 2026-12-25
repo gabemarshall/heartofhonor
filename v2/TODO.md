@@ -65,3 +65,14 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *A banner in other people's fights,* maybe $10 for so many online fights: ten plain letters, like GO BEARS, for no reason anyone can
     see. Every one approved by us first, or picked from a list. No businesses, links, politics or digs at other players, so that it
     stays a joke and never becomes an ad. Rare enough to be a surprise. Check the use of team names before selling any.
+- **Save that fight, and a fight of the week.** After a really good one, the game offers to keep it.
+  - *How:* keep the buttons, not the picture. The rules play out the same every time from the same buttons, so a whole fight is a few
+    kilobytes, and can be watched again in the game or turned into a video afterwards. Nobody has to press record first.
+  - *Beware:* it only replays under the rules it was fought with. Note the version with each one, and keep old rules playable or make the
+    video soon. The crowd's shouts are partly chance, so they will differ unless those are kept too.
+  - *Knowing a good one:* the crowd already half knows (`thrill`). Also a long exchange, both badly hurt, a comeback from one knee, a
+    counter turned aside, the last round of a close match. Ask rarely, only once the match is over, and never in the way of a rematch.
+  - *Steps:* first save and share your own, with a link that opens it. Then send one in. Then a few of the best each week, on the website
+    and wherever else we post, picked by a person.
+  - *Names:* left out unless that player has said yes; "Red" and "Blue" otherwise. Both should agree before a fight is posted. What
+    was typed in chat is never included.
