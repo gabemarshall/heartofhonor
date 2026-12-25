@@ -27,6 +27,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   harder to read or a thrust harder to see.
   - *The pack:* one payment, kept for good: colours, a plume or crest, a victory pose, and a second pack to give to a friend.
   - *The shop:* single things for about a dollar: a ribbon on the plate, a suit of armour nobody else has.
+  - *Metals:* the same armour in blackened steel, with gilded trim, or battle-worn and rusty. Mostly a change of colours, so far less work
+    than a new shape, which means redrawing most of a knight's 280 or so frames. A new shape should be the rare, dearer thing.
+  - *Earned, never sold:* a ribbon for winning a tournament, and the like. Then a fine knight does not always mean somebody paid.
   - Never interrupt play to sell, always show what you get, no random boxes, no made-up currency.
   - *The server:* a Rails API for accounts, purchases and who owns what. Fights stay where they are, on Cloudflare, and never wait for
     it: at sign-in it hands out a signed list of what a player owns, which the game server can check for itself.
