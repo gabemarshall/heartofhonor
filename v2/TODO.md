@@ -23,3 +23,11 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
      haptics and invite links that open it. Apple turns away bare websites, so those extras matter; check its rules at the time.
      Beware: online players need identical rules, and an app will lag behind the website. Either it fetches new game code itself,
      or the server keeps older versions playable for a while.
+- **A supporter pack, and a small shop.** The game stays free everywhere, with no ads. What is sold is only looks, and never makes a knight
+  harder to read or a thrust harder to see.
+  - *The pack:* one payment, kept for good: colours, a plume or crest, a victory pose, and a second pack to give to a friend.
+  - *The shop:* single things for about a dollar: a ribbon on the plate, a suit of armour nobody else has.
+  - Never interrupt play to sell, always show what you get, no random boxes, no made-up currency.
+  - *The server:* a Rails API for accounts, purchases and who owns what. Fights stay where they are, on Cloudflare, and never wait for
+    it: at sign-in it hands out a signed list of what a player owns, which the game server can check for itself.
+  - *First:* agree in writing with everyone whose art, music and code is in the game. Check Apple's cut and rules at the time.
