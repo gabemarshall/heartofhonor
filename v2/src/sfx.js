@@ -76,6 +76,7 @@ export class Sfx {
   lift() { this.noise(1500, 0.06, 0.2); this.tone('triangle', 390, 520, 0.12, 0.12); }
   cry() { this.noise(700, 0.8, 0.3); this.tone('sawtooth', 140, 210, 0.3, 0.08, 0.1); this.tone('sawtooth', 210, 190, 0.6, 0.08, 0.35); this.tone('sawtooth', 190, 105, 0.5, 0.07, 0.8); }
   cheer() { for (const f of [650, 900, 1300]) this.noise(f, 0.7, 0.16); }
+  boo() { for (const [f, at] of [[196, 0], [165, 0.05], [147, 0.12]]) this.tone('sawtooth', f, f * 0.72, 0.8, 0.03, at); this.noise(330, 0.8, 0.35); } // a whole street of it
   splat(vol = 1) { this.noise(500, 0.1, 0.8 * vol); this.noise(1400, 0.16, 0.25 * vol); this.tone('sine', 170, 60, 0.12, 0.25 * vol); }
   tick() { this.tone('square', 330, 320, 0.05, 0.04); } // the menu cursor
   pick() { this.tone('square', 440, 440, 0.07, 0.05); this.tone('square', 660, 650, 0.12, 0.05, 0.07); }

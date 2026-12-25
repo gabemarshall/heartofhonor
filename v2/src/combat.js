@@ -94,7 +94,7 @@ export const TUNE = {
   bindMute: 14,        // ignore leftover tapping so it can't become a thrust
 
   // Wounds mode: high kills. Mid bleeds, and finishes anyone already wounded.
-  // Low goes for the legs: once is a limp, twice cripples, and only the third kills.
+  // Low goes for the legs and never kills: once is a limp, twice cripples, and the third puts you on one knee, bleeding to death.
   woundWindup: [15, 18, 24],   // low is quick; high kills, so it is slow and easy to read
   hurt: 24,            // reeling (and untouchable) after a wound
   shock: 15,           // heart rate jump when wounded
@@ -103,7 +103,19 @@ export const TUNE = {
   seep: 1 / 64,        // per wound per tick: about one beat a second
   seepMost: [0, 122, 140], // ...as far as this, by number of wounds. Past `recovered`, breath once lost never comes back.
   legsToCripple: 2,    // leg wounds that leave you winded for the rest of the round...
-  legsToKill: 3,       // ...and that finish you
+  legsToKneel: 3,      // ...and that bring you down on one knee. A low thrust into someone stumbling does it at once.
+  crawl: 0.625,        // on one knee: what is left of even a cripple's walk...
+  kneelLunge: 1,       // ...and of the step into a thrust
+  // From there you bleed to death, but only while the other knight stays close enough to be in danger. Nobody is told that
+  // backing off stops it. What they do find out is what the crowd thinks of anyone who will not finish what they started.
+  bleedOut: 1200,      // 20 seconds
+  bleedMore: 300,      // what another low thrust takes off that...
+  lastBreath: 90,      // ...though never the last of it
+  finishWithin: 84,    // this close counts as staying to finish it
+  shirkAfter: 100,     // ticks of hanging back before the crowd turns, unless out of breath or without a spear
+  shirkCost: 5,        // favour lost for each tick after that...
+  shirkLeast: -900,    // ...down to this
+  shirkRest: 110,      // and they do not have to look far for another cabbage
   limp: 0.625,         // low wound: walking speed
   limpDodge: 0.5,      // low wound: dodge distance...
   limpDodgeSafe: 7,    // ...and how long it is safe
@@ -237,6 +249,9 @@ export function landsAfter(vx, vy) {
 
 export const crippled = (f) => f.legs >= TUNE.legsToCripple;
 
+/** On one knee, and bleeding to death. */
+export const downed = (f) => f.legs >= TUNE.legsToKneel;
+
 /** The heart never settles below this. A cripple's stays too fast to ever catch their breath. */
 export function restingRate(f) {
   if (crippled(f)) return TUNE.winded;
@@ -279,6 +294,8 @@ function freshState(side) {
     body: 0,            // body wounds, in wounds mode
     legs: 0,            // leg wounds
     bled: 0,            // how far open wounds have pushed up the resting heart rate
+    ebb: TUNE.bleedOut, // on one knee: ticks of life left
+    shirk: 0,           // ticks spent keeping away from someone on one knee
     fate: null,         // once dead: { way (see WAYS), height, how }
     wound: null,        // the latest: 'mid' or 'low'
     advancing: false,   // walking forward this tick
@@ -379,6 +396,7 @@ export class Duel {
     if (this.bindCd > 0) this.bindCd--;
     this.stepThrown();
     this.stepPelts();
+    if (live && this.phase === 'fight') this.bleedOut();
     if (live) {
       this.judge(moves);
       this.pelting(moves);
@@ -430,7 +448,7 @@ export class Duel {
         this.emit('dodge', { who: f.side });
       } else if (f.bufAttack > 0 && f.armed) {
         this.windUp(f, f.ran <= TUNE.surgeLate);
-      } else if (f.lift > TUNE.throwHold) {
+      } else if (f.lift > TUNE.throwHold && !downed(f)) {
         f.bufSprint = 0;
         this.enter(f, 'throw', 0);
         this.emit('throwing', { who: f.side });
@@ -450,7 +468,7 @@ export class Duel {
         const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         if (want !== 0) {
           const speed = want === f.dir ? TUNE.walkForward : TUNE.walkBack;
-          move = want * speed * (f.winded ? 0.5 : 1) * (f.legs ? TUNE.limp : 1) * (f.armed ? 1 : TUNE.bareSpeed);
+          move = want * speed * (f.winded ? 0.5 : 1) * (f.legs ? TUNE.limp : 1) * (downed(f) ? TUNE.crawl : 1) * (f.armed ? 1 : TUNE.bareSpeed);
           f.advancing = want === f.dir;
         }
       }
@@ -487,7 +505,7 @@ export class Duel {
     if (move !== 0 || f.beg === 0 || f.armed || f.state !== 'guard') f.begging = false;
 
     if (f.state === 'cry' && f.t === TUNE.cryHeard) this.heard(f);
-    if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * TUNE.lunge;
+    if (f.state === 'strike' && f.t < TUNE.lungeTicks) move = f.dir * (downed(f) ? TUNE.kneelLunge : TUNE.lunge);
     if (f.state === 'leap' && f.t < TUNE.leapTicks) move = f.dir * TUNE.leapSpeed;
     if (f.state === 'dodge') move = -f.dir * TUNE.sway[f.t < 4 ? 0 : f.t < 10 ? 1 : 2] * (f.legs ? TUNE.limpDodge : 1);
     if (f.state === 'charge') move = f.dir * TUNE.chargeSpeed * (f.legs ? TUNE.limp : 1);
@@ -711,6 +729,12 @@ export class Duel {
   judge(moves) {
     if (this.bind || this.phase !== 'fight') return;
     this.fighters.forEach((f, i) => {
+      if (downed(f)) return; // nobody asks more of them than that
+      const foe = this.fighters[1 - i];
+      if (downed(foe) && this.gap > TUNE.finishWithin && !f.advancing) {
+        if (f.armed && !f.winded) f.shirk = Math.min(TUNE.shirkAfter + 60, f.shirk + 1); // so that coming back is soon forgiven
+        if (f.shirk > TUNE.shirkAfter) f.favor = Math.min(f.favor, Math.max(TUNE.shirkLeast, f.favor - TUNE.shirkCost));
+      } else f.shirk = Math.max(0, f.shirk - 2);
       f.idle++;
       const back = moves[i] * f.dir < 0 && (f.state === 'guard' || f.state === 'retreat');
       const cost = f.state === 'retreat' ? 2 : 1;
@@ -727,6 +751,23 @@ export class Duel {
     });
   }
 
+  /** Whoever has someone at their mercy and will not come and finish it: 0, 1 or null. */
+  get shirker() {
+    const i = this.fighters.findIndex((f) => f.shirk > TUNE.shirkAfter);
+    return i < 0 ? null : i;
+  }
+
+  /** Life runs out of anyone on one knee, for as long as the other stays within reach of them. If both are down, nothing stops it.
+   *  Someone who has lost their spear cannot finish it, so then it only slows: otherwise neither could ever end it. */
+  bleedOut() {
+    const down = this.fighters.filter(downed);
+    if (!down.length) return;
+    if (down.length === 1 && this.gap > TUNE.finishWithin && (this.fighters[1 - down[0].side].armed || this.t % 2)) return;
+    down.forEach((f) => { f.ebb--; });
+    const gone = down.filter((f) => f.ebb <= 0);
+    if (gone.length) this.endRound(gone, 0, 'bled');
+  }
+
   /** How long the round has felt. An exciting one never feels longer than when the first cabbage is due. */
   get due() { return this.t - this.forgiven; }
 
@@ -738,18 +779,19 @@ export class Duel {
     }
     const now = (stages) => stages.filter(([from]) => this.due >= from).pop()?.[1];
     const riot = now(TUNE.riot);
-    const every = riot ?? now(TUNE.rain);
+    const { shirker } = this;
+    const every = riot ?? (shirker === null ? now(TUNE.rain) : undefined);
     if (this.phase !== 'fight' || (this.bind && !riot)) return;
-    if (every) this.peltCd = Math.min(this.peltCd, every);
+    if (every || shirker !== null) this.peltCd = Math.min(this.peltCd, every ?? TUNE.shirkRest);
     if (this.peltCd > 0) { this.peltCd--; return; }
     const { fighters } = this;
-    const least = Math.min(fighters[0].favor, fighters[1].favor);
+    const least = shirker === null ? Math.min(fighters[0].favor, fighters[1].favor) : fighters[shirker].favor;
     if (!every && least > TUNE.pelted) return;
     const stir = (n) => this.stir(n);
     // The one they like least gets it. If a stalemate leaves nothing to choose, both do; but once they are only
     // fed up it is one at a time, so that the other can make something of it. In a riot nobody is choosing much.
     const worse = every ? this.unluckier(stir(3)) : null;
-    const targets = riot ? [stir(4) < 60 ? worse : fighters[1 - worse.side]] : worse ? [worse] : fighters.filter((f) => f.favor === least);
+    const targets = riot ? [stir(4) < 60 ? worse : fighters[1 - worse.side]] : worse ? [worse] : shirker !== null ? [fighters[shirker]] : fighters.filter((f) => f.favor === least);
     for (const f of targets) {
       const aimed = !riot || stir(5) < TUNE.riotAim;
       const walk = stir(0) < TUNE.peltLead ? moves[f.side] * TUNE.peltFlight : 0;
@@ -838,7 +880,7 @@ export class Duel {
     const [a, b] = this.fighters;
     // Both walking in, or one charging onto a spear held ready at the same height.
     const met = (a.advancing && b.advancing) || (a.state === 'charge' && b.state === 'guard') || (b.state === 'charge' && a.state === 'guard');
-    return this.bindCd === 0 && a.armed && b.armed && met && a.guard === b.guard && this.gap <= TUNE.bindGap;
+    return this.bindCd === 0 && !downed(a) && !downed(b) && a.armed && b.armed && met && a.guard === b.guard && this.gap <= TUNE.bindGap;
   }
 
   startBind() {
@@ -1017,26 +1059,29 @@ export class Duel {
   }
 
   lethal(atk, def) {
-    return !this.wounds || def.state === 'stumble' || this.fatal(atk.guard, def);
+    return !this.wounds || (def.state === 'stumble' && atk.guard > 0) || this.fatal(atk.guard, def);
   }
 
   /** In wounds mode, whether a blow at this height finishes them. */
   fatal(height, def) {
     if (height === 2) return true;
-    return height === 0 ? def.legs + 1 >= TUNE.legsToKill : def.body + def.legs > 0;
+    return height === 1 && def.body + def.legs > 0;
   }
 
   applyWound(f, kind, surge = false, len = TUNE.hurt) {
     f.wound = kind;
-    if (kind === 'low') f.legs++;
-    else f.body++;
+    const was = downed(f);
+    if (kind === 'mid') f.body++;
+    else if (was) f.ebb = Math.max(Math.min(f.ebb, TUNE.lastBreath), f.ebb - TUNE.bleedMore);
+    else f.legs = f.state === 'stumble' ? TUNE.legsToKneel : f.legs + 1;
+    if (downed(f)) f.leap = 0;
     this.enter(f, 'hurt', len);
     f.bufAttack = 0;
     f.bufDodge = 0;
     f.bufSprint = 0;
     this.strain(f, crippled(f) ? TUNE.winded : TUNE.shock);
     this.freeze = 8;
-    this.emit('wound', { who: f.side, kind, crippled: crippled(f), x: f.x, height: kind === 'low' ? 0 : 1, surge });
+    this.emit('wound', { who: f.side, kind, crippled: crippled(f), down: downed(f) && !was, x: f.x, height: kind === 'low' ? 0 : 1, surge });
   }
 
   outcome(atk, def) {
@@ -1054,7 +1099,8 @@ export class Duel {
     const last = this.lastWay;
     for (const f of dead) {
       const at = height ?? this.fighters[1 - f.side].guard;
-      this.emit('hit', { who: f.side, x: f.x, height: at, how, surge: how === 'thrust' && this.fighters[1 - f.side].surge });
+      if (how === 'bled') this.emit('bled', { who: f.side, x: f.x });
+      else this.emit('hit', { who: f.side, x: f.x, height: at, how, surge: how === 'thrust' && this.fighters[1 - f.side].surge });
       f.fate = { way: this.wayToGo(f, at, how, last), height: at, how };
       if (at < 2) this.lastWay = f.fate.way;
       this.enter(f, 'dead', 0);
@@ -1072,8 +1118,10 @@ export class Duel {
       if (this.stir(7) >= (how === 'thrust' ? TUNE.inHead : TUNE.thrownInHead)) return 'head';
       return how === 'thrust' || how === 'thrown' ? 'spike' : 'pole';
     }
+    if (how === 'bled') return f.armed ? 'kneel' : 'fold';
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
-    const ways = WAYS.filter((w) => w !== last && (w !== 'kneel' || f.armed));
+    const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => w !== 'kneel' || f.armed);
+    const ways = could.filter((w) => w !== last);
     return ways[this.stir(6) % ways.length];
   }
 

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABSENT, AWE, Awe, BORED, CRIES, FED_UP, FETCHED, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
+import { ABSENT, AWE, Awe, BORED, CRIES, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, Outrage, PLEAS, Patience, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...RIVETED, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...RIVETED, ...[...JEERS, ...FINISH, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= (PLEAS.includes(line) || ABSENT.includes(line) ? 26 : 21), line); // nobody is hurrying someone on their knees
     assert.ok([...line].every((c) => known.has(c)), line);
   }
@@ -85,4 +85,14 @@ test('the first two lunges of a match amaze someone; after that it is old news',
     for (let i = 0; i < 10; i++) later += awe.line() !== null;
   }
   assert.ok(later > 100 && later < 320, `${later} of 2000`);
+});
+
+test('the street is in uproar at whoever will not finish it, louder the longer it lasts, and stops when they do', () => {
+  const outrage = new Outrage(() => 0.5);
+  const lines = (n, who) => { let k = 0; for (let i = 0; i < n; i++) if (outrage.tick(1, who, ['Red', 'Blue'])) k++; return k; };
+  assert.equal(lines(600, null), 0);
+  const [first, later] = [lines(300, 0), lines(300, 0)];
+  assert.ok(first >= 4 && later > first, `${first} then ${later}`);
+  assert.equal(lines(600, null), 0);
+  assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
 });

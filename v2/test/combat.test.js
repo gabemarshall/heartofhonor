@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { doubleTap } from '../src/input.js';
-import { ARENA, Duel, TUNE, aimAngle } from '../src/combat.js';
+import { ARENA, Duel, TUNE, aimAngle, downed } from '../src/combat.js';
 import { makeBot } from '../src/bots.js';
 
 /** A duel already in the fight phase, with the knights `gap` apart. */
@@ -56,7 +56,7 @@ test('wounds: high kills, a mid wound bleeds, and a second mid finishes it', () 
   assert.ok(has(stab(d, 1), 'hit'));
 });
 
-test('wounds: leg hits build up: a limp, then crippled, and the third kills', () => {
+test('wounds: leg hits build up: a limp, then crippled, then down on one knee, and never a kill', () => {
   const d = duel(60, W);
   const f = d.fighters[1];
   assert.equal(stab(d, 0).find((e) => e.type === 'wound').crippled, false);
@@ -65,7 +65,88 @@ test('wounds: leg hits build up: a limp, then crippled, and the third kills', ()
   assert.equal(stab(d, 0).find((e) => e.type === 'wound').crippled, true);
   assert.ok(f.winded && d.phase === 'fight');
   run(d, 60);
-  assert.ok(has(stab(d, 0), 'hit'));
+  const third = stab(d, 0).find((e) => e.type === 'wound');
+  assert.ok(third.down && downed(f) && d.phase === 'fight');
+  run(d, 60);
+  const left = f.ebb;
+  const fourth = stab(d, 0).find((e) => e.type === 'wound');
+  assert.ok(!fourth.down && left - f.ebb >= TUNE.bleedMore && d.phase === 'fight', 'it only bleeds faster');
+  run(d, 60);
+  assert.ok(has(stab(d, 1), 'hit'), 'finished higher up');
+});
+
+/** Someone just brought to one knee (Blue, or Red if `flip`), `gap` from the other. */
+function kneeling(gap = 60, flip = false) {
+  const d = duel(gap, W);
+  const f = d.fighters[flip ? 0 : 1];
+  Object.assign(f, { legs: 2, wound: 'low' });
+  d.applyWound(f, 'low');
+  d.fighters[0].x = 160 - gap / 2;
+  d.fighters[1].x = 160 + gap / 2;
+  return { d, f, foe: d.fighters[flip ? 1 : 0] };
+}
+
+test('on one knee you bleed to death in about twenty seconds, but only while the other knight stays near', () => {
+  for (const flip of [false, true]) {
+    const { d, f } = kneeling(60, flip);
+    const ev = run(d, TUNE.bleedOut + 60);
+    assert.equal(ev.find((e) => e.type === 'bled')?.who, f.side);
+    assert.ok(!has(ev, 'hit') && ev.find((e) => e.type === 'over').how === 'bled');
+    assert.equal(d.winner, 1 - f.side);
+  }
+  const { d, f } = kneeling(130);
+  run(d, 2000);
+  assert.deepEqual([f.ebb, d.phase], [TUNE.bleedOut, 'fight']);
+});
+
+test('nothing saves two knights who are both down, and it takes longer from someone with no spear', () => {
+  const { d, foe } = kneeling(130);
+  Object.assign(foe, { legs: 2 });
+  d.applyWound(foe, 'low');
+  assert.ok(has(run(d, TUNE.bleedOut + 60), 'bled'));
+  assert.equal(d.winner, 'both');
+  const e = kneeling(130);
+  e.foe.armed = false;
+  run(e.d, 608);
+  assert.ok(Math.abs(TUNE.bleedOut - e.f.ebb - 300) < 5);
+});
+
+test('on one knee you can crawl, block and thrust, but not dodge, run, throw or lock spears', () => {
+  const { d, f } = kneeling(100);
+  run(d, 60);
+  const x = f.x;
+  run(d, 60, {}, [{}, { left: true }]);
+  assert.ok(x - f.x > 5 && x - f.x < 15);
+  assert.ok(!['dodge', 'sprint', 'throwing'].some((t) => has(run(d, 90, { 0: [{}, { dodge: true }], 20: [{}, { sprint: -1 }] }, [{}, { upHeld: true }]), t)));
+  d.fighters[0].x = f.x - 60;
+  f.guard = d.fighters[0].guard = 1;
+  assert.ok(!has(run(d, 40, {}, [{ right: true }, { left: true }]), 'bind'));
+  d.fighters[0].x = f.x - 58;
+  run(d, 30);
+  assert.ok(has(run(d, 45, { 0: [A, {}] }), 'block'));
+  f.guard = 2;
+  run(d, 60);
+  assert.ok(has(run(d, 60, { 0: [{}, A] }), 'hit'), 'and can still win it');
+});
+
+test('the crowd turns on anyone who backs off from someone on one knee, and on nobody else', () => {
+  for (const flip of [false, true]) {
+    const { d, foe } = kneeling(130, flip);
+    run(d, TUNE.shirkAfter - 5);
+    assert.equal(d.shirker, null, 'a moment to breathe');
+    const pelts = run(d, 600).filter((e) => e.type === 'pelt');
+    assert.equal(d.shirker, foe.side);
+    assert.ok(pelts.length >= 3 && pelts.every((e) => e.who === foe.side));
+    assert.ok(foe.favor >= TUNE.shirkLeast);
+    run(d, 200, {}, flip ? [{}, { left: true }] : [{ right: true }, {}]);
+    assert.equal(d.shirker, null, 'forgiven for stepping in');
+  }
+  for (const why of [{ winded: true, bpm: 180 }, { armed: false }]) {
+    const { d, foe } = kneeling(130);
+    Object.assign(foe, why);
+    run(d, 200);
+    assert.equal(d.shirker, null);
+  }
 });
 
 test('wounds: a cripple never gets their breath back, cannot dodge, and barely walks', () => {
@@ -102,7 +183,8 @@ test('wounds: a counter on a parried knight always lands, but only a high one ki
   };
   assert.ok(has(counter(0), 'wound') && has(counter(1), 'wound') && has(counter(2), 'hit'));
   assert.ok(has(counter(1, 'stagger', { legs: 1 }), 'hit'), 'mid finishes the wounded, as ever');
-  assert.ok(has(counter(0, 'stumble'), 'hit'), 'falling past someone who slipped you is still the end');
+  assert.ok(has(counter(1, 'stumble'), 'hit'), 'falling past someone who slipped you is still the end');
+  assert.ok(counter(0, 'stumble').find((e) => e.type === 'wound').down, '...unless they go low, which takes both your legs');
 });
 
 /** Blue has been parried, and Red counters at `height`. Blue thrusts `early` ticks before it lands, and at any of `also`. */

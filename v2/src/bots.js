@@ -1,4 +1,4 @@
-import { ARENA, TUNE, aimAngle, arm, crippled, landsAfter, restingRate, throwVelocity } from './combat.js';
+import { ARENA, TUNE, aimAngle, arm, crippled, downed, landsAfter, restingRate, throwVelocity } from './combat.js';
 import { atan2, cos, sin } from './trig.js';
 
 // Computer fighters. A bot only presses the buttons a player could, reacts no
@@ -84,6 +84,9 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     const spentMe = me.winded && !crippled(me);     // worth waiting to recover; a cripple has nothing to wait for
     // What bleeding has added will not go away by waiting, so it is no reason to hold back.
     const nerve = crippled(me) ? 0 : me.bpm - Math.max(0, restingRate(me) - (me.body ? TUNE.bleedRest : TUNE.bpmRest));
+    // Once their legs have gone, or while they fall past, a low thrust is a waste: finish it higher up.
+    const finish = duel.wounds && (crippled(foe) || foe.state === 'stumble');
+    const kneeling = downed(me) || downed(foe);
     const aim = (h) => { if (h > me.guard) out.up = true; else if (h < me.guard) out.down = true; };
 
     if (duel.bind) {
@@ -156,7 +159,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     // Worth throwing when hurt or spent, or when they are hurt and any wound would finish them. Now and then just to see them jump.
     const desperate = taste.throws ?? (me.wound || me.winded || foe.wound ? 0.015 : 0.001);
     const within = 6 + landsAfter(...throwVelocity(45, arm(me)));
-    const clear = me.state === 'guard' && gap > 72 && gap < within && foe.state === 'guard';
+    const clear = !downed(me) && me.state === 'guard' && gap > 72 && gap < within && foe.state === 'guard';
     if (lift !== null || (clear && luck() < desperate)) {
       if (clear || (lift !== null && foe.state === 'throw')) {
         out.upHeld = true;
@@ -187,7 +190,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (me.state === 'charge') {
       run ??= { at: 70 + luck() * 12, bind: luck() < 0.5, well: luck() < (taste.timing ?? 0.65) };
       const now = run.well ? me.t >= TUNE.surgeFrom && gap <= run.at + 18 : gap <= run.at;
-      if (now && !(run.bind && foe.guard === me.guard && foe.state === 'guard')) out.attack = 1;
+      if (now && !(run.bind && !kneeling && foe.guard === me.guard && foe.state === 'guard')) out.attack = 1;
       return out;
     }
     run = null;
@@ -226,9 +229,10 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     else if (noticed) punish = true;
     if (punish && gap < 68 && !spentMe) {
       // Pick a height they are not holding before the thrust, low if that is quicker.
-      const side = duel.wounds && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
+      const side = duel.wounds && !finish && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
       if (!['stagger', 'stumble', 'splat', 'cry'].includes(foe.state) && me.guard === foe.guard) aim(side);
-      if (me.state === 'guard') out.attack = 1;
+      else if (finish && me.guard === 0) aim(side);
+      if (me.state === 'guard' && !(finish && me.guard === 0)) out.attack = 1;
       return out;
     }
     if (punish && gap < 104 && !spentMe && me.state === 'guard' && foe.len - foe.t > 14) {
@@ -254,7 +258,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     // With a wall close behind, stop giving ground and fight for the middle.
     const room = side === 0 ? me.x - ARENA.left : ARENA.right - me.x;
     const want = room < 45 ? 56 : spentMe ? 90 : !foe.armed ? 56 : spent ? 58 : near;
-    const offered = gap < 80 && foe.advancing && foe.guard === me.guard && !spentMe;
+    const offered = !kneeling && gap < 80 && foe.advancing && foe.guard === me.guard && !spentMe;
     if (offered) {
       if (meets || room < 45) out[fwd] = true;
       else {
@@ -262,7 +266,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
         if (luck() < 0.1) aim(me.guard === 1 ? (luck() < 0.5 ? 0 : 2) : 1); // break the match: no bind, and a target
       }
     }
-    else if (seeking && !spentMe) {
+    else if (seeking && !spentMe && !kneeling) {
       // Follow their height at a human pace, and never mid-thrust: that would be a parry by luck.
       out[fwd] = true;
       if (foe.state === 'guard' && luck() < 0.05) aim(foe.guard);
@@ -270,14 +274,14 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     }
     else if (gap > want + 2) out[fwd] = true;
     else if (gap < want - 4) out[away] = true;
-    if (luck() < 0.03) aim(Math.floor(luck() * 3));
+    if (luck() < 0.03) aim(finish ? 1 + Math.floor(luck() * 2) : Math.floor(luck() * 3));
 
     // Run in from a distance when there is breath to spare, more so at someone who has none.
     if (gap > 74 && gap < 118 && foe.armed && foe.state === 'guard' && !spentMe && nerve < Math.min(104, taste.calm - 30)
       && luck() < taste.charge * (spent ? 3 : 1)) { out.sprint = me.dir; return out; }
 
     const urge = spent || !foe.armed ? 0.14 : foe.advancing ? Math.max(taste.stop, taste.attack) : taste.attack;
-    if (gap < 66 && (me.guard !== foe.guard || !foe.armed) && !spentMe && nerve < taste.calm && luck() < urge) out.attack = 1;
+    if (gap < 66 && (me.guard !== foe.guard || !foe.armed) && !(finish && me.guard === 0) && !spentMe && nerve < taste.calm && luck() < urge) out.attack = 1;
     return out;
   };
 }

@@ -32,13 +32,19 @@ match and revealed at the end.
 **The rules:** first to three rounds. (`Duel` can still play the old one-hit game, but no menu offers it.)
 A high thrust kills but is slow and easy to see coming, and a mid
 thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low thrust is quick and goes for the legs: once
-is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. A parry
+is a limp, twice leaves them crippled and winded for the rest of the round, and the third brings them down on one knee. A parry
 leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
 **Turning a counter aside** is not mentioned anywhere in the game. A knight who has just been parried can thrust into the counter in the
 instant before it lands: the last 0.15 seconds of a low one, 0.13 of a mid one, 0.1 of a high one. Each takes a different time to come, so each
 has to be learned. Nobody is hurt and both start again, but it costs more breath than a thrust and cannot be done by someone winded. One press
 only: too early, or mashing, and the counter lands. Medium computer knights manage it now and then, hard ones more often, easy ones never.
+
+**On one knee.** Low never kills. Someone on one knee can crawl, block, parry and thrust, but not dodge, run, throw or bind. Any mid or
+high hit finishes them, another low one makes them bleed faster, and after 20 seconds they bleed to death. That only runs while the other
+knight stays within reach: backing off stops it (without a spear it only slows), and after a moment turns the whole street on them. The
+game never says so. The signs are the pool of blood, a pulse that grows faint, and a head that starts to hang. A low thrust into someone
+who has been slipped in a bind brings them to one knee at once.
 
 A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
 wound alone stops short of robbing you of your breath for good; two do not.

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parents[1] / "public/assets"
 W, H, OX, OY = 64, 44, 16, 12          # frame size, and where the original 32x32 sits in it
-COLS = 12
+COLS = 16                             # few enough rows that the sheet stays under 4096 pixels, the most some phones can take
 ANGLE = [11, 0, -11]                   # guard angle for low / mid / high; + points the tip down
 
 RED = dict(a="e84e48", b="ea6b67", c="262626", d="a5f788", e="f7c28c", f="434343", g="f1fcb4",
@@ -724,14 +724,84 @@ def victory(h):
     ]
 
 
+# ---- on one knee ----
+
+KNEE = dict(back=(8, 31), front=(20, 31), kf=1, kb=2, sink=7)
+DROP = 5                               # how much lower the spear is held
+
+
+def low(fn):
+    """The same move from one knee: the body does what it did, and the legs stay where they are."""
+    def moved(h):
+        out = []
+        for t, p in fn(h):
+            if not p.get("fall"):
+                hip = max(-1, min(2, p.get("hip", 0)))
+                p = {**p, **KNEE, "hip": hip}
+                if "shift" not in p:
+                    p["py"] = min(p.get("py", 0), 3) + DROP
+            out.append((t, p))
+        return out
+    return moved
+
+
+def kneel(h):
+    b = dict(KNEE, lean=2, py=DROP + 1, a=2, **HOLD)
+    return [(12, {**b}), (7, {**b, "chest": 1, "py": DROP + 2}), (12, {**b, "chest": 1, "py": DROP + 2, "head": (1, 1)}), (7, {**b, "head": (1, 1), "plume": 1})]
+
+
+def kneel_weak(h):
+    """Most of it has run out of them: the head hangs, comes up, and hangs again."""
+    b = dict(KNEE, lean=4, py=DROP + 3, a=5, **HOLD)
+    return [(26, {**b, "head": (2, 3)}), (14, {**b, "chest": 1, "py": DROP + 4, "head": (2, 3)}), (12, {**b, "head": (1, 1), "lean": 3}), (18, {**b, "chest": 1, "py": DROP + 4, "head": (2, 2)})]
+
+
+def crawl(h):
+    b = dict(KNEE, py=DROP + 1, fh=6, a=2)
+    return [(5, dict(b, **k)) for k in [
+        dict(lean=2, front=(20, 31), back=(8, 31)),
+        dict(lean=3, front=(22, 29), back=(8, 31), kf=2),
+        dict(lean=4, front=(23, 31), back=(8, 31), head=(1, 1)),
+        dict(lean=5, hip=1, front=(22, 31), back=(9, 31), head=(1, 2), plume=1),
+        dict(lean=4, hip=1, front=(21, 31), back=(10, 31), head=(1, 1)),
+        dict(lean=3, front=(20, 31), back=(9, 31)),
+    ]]
+
+
+def kneel_fall(h):
+    """The leg goes, and the ground comes up."""
+    return hurt_low(h)[:2] + [
+        (5, P(a=26, lean=5, py=10, head=(2, 2), plume=-3, fh=6, **KNEE)),
+        (9, P(a=20, lean=4, py=9, head=(1, 2), plume=1, **KNEE, **HOLD)),
+    ]
+
+
+def kneel_win(h):
+    """Cannot get up, but the arm still works."""
+    post = dict(KNEE, flat=0, a=-90, px=0, py=0, shift=9, fh=-5)
+    return [
+        (14, dict(post, lean=2, rfree=(4, 5), head=(1, 1))),
+        (10, dict(post, lean=1, rfree=(2, 3))),
+        (26, dict(post, rfree=(-3, -8), head=(0, -1), plume=1)),
+        (99, dict(post, rfree=(-2, -5), head=(0, -1))),
+    ]
+
+
+def bare_kneel(h):
+    b = dict(KNEE, lean=2, rfree=(4, 5), ffree=(3, 6))
+    return [(14, {**b}), (14, {**b, "chest": 1, "head": (1, 1)})]
+
+
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
              bare_dodge=bare_dodge, beg=beg, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
-             die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike)
+             die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike,
+             kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
+             **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)})
 
 
-BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole")   # no spear in hand
+BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
 def topple(cv, deg, heel=(12, 31)):

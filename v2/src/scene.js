@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Duel, STAYS, TUNE, aimAngle, arm, crippled, throwVelocity } from './combat.js';
+import { Duel, STAYS, TUNE, aimAngle, arm, crippled, downed, throwVelocity } from './combat.js';
 import { Controls } from './input.js';
 import { Knight } from './knight.js';
 import { Sfx } from './sfx.js';
@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, FETCHED, HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
+import { Awe, FETCHED, HEARD, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Marshal } from './marshal.js';
@@ -168,6 +168,7 @@ export class DuelScene extends Phaser.Scene {
     this.patience = new Patience();
     this.scorn = new Scorn();
     this.mood = new Mood();
+    this.outrage = new Outrage();
     this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
     this.actIndex = 0;
     this.recorder = null;
@@ -608,7 +609,7 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.clank(0.09);
         this.dust.explode(5, x, GROUND - 1);
       }
-      if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - 23);
+      if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - (k.landed.low ? 16 : 23));
       if (helmet) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
       if (!body) return;
       this.sfx.thud();
@@ -623,10 +624,10 @@ export class DuelScene extends Phaser.Scene {
     if (this.mode !== 'play') return;
     this.duel.fighters.forEach((f) => {
       if (!f.wound || f.state === 'dead') return;
-      const perTick = (f.body ? 0.09 : 0) + f.legs * 0.05;
+      const perTick = (f.body ? 0.09 : 0) + f.legs * 0.05 + (downed(f) ? 0.15 : 0);
       if (Math.random() > perTick * ticks) return;
-      this.drips.explode(1, f.x, GROUND - (f.body && (!f.legs || Math.random() < 0.6) ? 14 : 7));
-      this.ground.drop(f.x, 2);
+      this.drips.explode(1, f.x, GROUND - (f.body && (!f.legs || Math.random() < 0.6) ? 14 : 7) + (downed(f) ? 4 : 0));
+      this.ground.drop(f.x, downed(f) ? 3 + 11 * (1 - f.ebb / TUNE.bleedOut) : 2); // and someone on one knee sits in a pool of it
     });
   }
 
@@ -927,8 +928,14 @@ export class DuelScene extends Phaser.Scene {
           this.sfx.smash();
           this.marvel(1 - e.who);
         }
+        if (e.down) {
+          this.sfx.clank(0.09);
+          this.sfx.thud();
+          this.dust.explode(10, e.x, GROUND - 1);
+          this.ground.splash(e.x, 12, 10);
+        }
         cam.shake(150, 0.009);
-        this.slow = 180;
+        this.slow = e.down ? 420 : 180;
         this.say(cry(e), { side: e.who });
         break;
       case 'hit':
@@ -944,10 +951,14 @@ export class DuelScene extends Phaser.Scene {
         cam.flash(90, 255, 230, 220);
         this.slow = 650;
         break;
+      case 'bled': // no blow, and no flash: they have simply run out
+        this.sound.play('die', { volume: 0.45 });
+        this.slow = 500;
+        break;
       case 'over':
         this.big.setText(e.who === 'both' ? 'Both have fallen' : `${this.called[1 - e.who]} falls`);
         if (e.who !== 'both') this.big.setTint(this.colors[1 - e.who]);
-        this.sub.setText(e.who === 'both' ? 'No honor is won' : { sky: 'Struck from the sky', thrown: 'Run through from afar', own: 'By their own spear' }[e.how] ?? '');
+        this.sub.setText(e.who === 'both' ? 'No honor is won' : { sky: 'Struck from the sky', thrown: 'Run through from afar', own: 'By their own spear', bled: 'Claimed by their wounds' }[e.how] ?? '');
         break;
       case 'ready':
         this.knights.forEach((k) => k.reset());
@@ -1011,13 +1022,14 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
-  /** Now and then someone in the crowd has something to say. Only one at a time, and not from behind the fight. */
-  heckle(line) {
-    if (this.speech.some((s) => s.by)) return;
+  /** Now and then someone in the crowd has something to say. Only one at a time (or `most`), and not from behind the fight, unless
+   *  they are too angry to care: `clear` is how far from a fighter they must be. */
+  heckle(line, most = 1, clear = 62) {
+    if (this.speech.filter((s) => s.by).length >= most) return;
     const off = this.view.planes.town.x - this.view.scroll;
     // Online the knights in the street are people. Nobody puts words in their mouths.
     const seen = this.inSight(this.online ? [] : this.crowd.people.filter((p) => p.livery !== undefined))
-      .filter((p) => this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - p.x - off) > 62));
+      .filter((p) => !this.speech.some((s) => s.by && Math.abs(s.by.x - p.x) < 75) && this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - p.x - off) > clear));
     const words = seen.length ? line() : null;
     if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
   }
@@ -1037,7 +1049,15 @@ export class DuelScene extends Phaser.Scene {
     const complaint = this.duel.phase === 'fight' && this.mode !== 'title' && !halt ? this.patience.tick(ticks) : null;
     if (complaint) this.heckle(() => complaint);
     if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind && !halt) {
-      const jeer = this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
+      const { shirker } = this.duel;
+      const shame = this.outrage.tick(ticks, shirker, this.called);
+      if (shame) {
+        this.heckle(() => shame, 4, 20);
+        this.crowd.react('shame');
+        this.village.cheer(0.5);
+        this.sfx.boo();
+      }
+      const jeer = shirker !== null ? null : this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
       if (jeer) this.heckle(() => jeer);
       const fed = this.mood.mutter(ticks, this.duel.due - TUNE.fedUp, this.duel.thrill > 0);
       if (fed) this.heckle(() => fed);
@@ -1101,15 +1121,18 @@ export class DuelScene extends Phaser.Scene {
       if (duel.practice && h.side !== duel.me) return;
       const f = duel.fighters[h.side];
       const dead = f.state === 'dead';
+      // As someone on one knee bleeds, their pulse grows faint, and near the end it slows.
+      const life = downed(f) ? f.ebb / TUNE.bleedOut : 1;
+      const rate = f.bpm * Math.min(1, 0.25 + life * 1.5);
       for (let i = 0; i < ticks; i++) {
         const before = h.phase;
-        h.phase = (h.phase + f.bpm / 3600) % 1;
-        if (!dead && h.phase < before && this.mode === 'play' && f.bpm > 120) this.sfx.beat(f.winded ? 0.5 : 0.22);
+        h.phase = (h.phase + rate / 3600) % 1;
+        if (!dead && h.phase < before && this.mode === 'play' && f.bpm > 120) this.sfx.beat((f.winded ? 0.5 : 0.22) * (0.4 + 0.6 * life));
         h.trace.shift();
-        h.trace.push(dead ? 0 : pulse(h.phase));
+        h.trace.push(dead ? 0 : pulse(h.phase) * (0.3 + 0.7 * life));
       }
       h.heart.setScale(!dead && h.phase < 0.18 ? 1.5 : 1).setTint(dead ? 0x553344 : f.winded ? 0xffb050 : 0xff3b3b);
-      h.bpm.setText(dead ? '--' : String(Math.round(f.bpm)));
+      h.bpm.setText(dead ? '--' : String(Math.round(rate)));
       h.note.setText(dead ? '' : [f.body && 'BLEEDING', crippled(f) ? 'CRIPPLED' : f.legs && 'LEG WOUND', f.winded && !crippled(f) && 'WINDED'].filter(Boolean).join('  '))
         .setTint(f.wound ? 0xff6a5a : 0xffb050);
       h.pips.forEach((p, i) => p.setTint(i < f.wins ? this.colors[h.side] : 0x3a2a4a));

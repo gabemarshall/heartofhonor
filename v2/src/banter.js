@@ -6,6 +6,7 @@ export const CRIES = {
   grunt: ['Aghhh!', 'Argh!', 'Gah!', 'Hnngh!', 'Urgh!', 'Nngh...'],
   low: ['Ow! My leg!', 'My knee!', 'Not the leg!', 'Ow, my shin!', 'My leg!'],
   crippled: ['My legs!', "I can't stand...", "Can't... run...", 'Both legs?!'],
+  down: ["I can't get up...", "I'm not done!", 'Come here, then!', 'So cold...', 'Still here!', "That's it, then..."],
   mid: ["That's deep...", 'Just a scratch!', 'My ribs!', "I'm bleeding...", 'Ow! My side!'],
 };
 const GRUNTS = 0.45;
@@ -16,6 +17,8 @@ export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 
 export const REMARKS = {
   straw: [0.09, ['He had a family!', 'Poor straw fellow!', 'He felt that!', 'Stuffing everywhere!', 'He never blinked!', 'My cow eats that!', 'He owed me money!', 'Do his hat again!']],
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
+  down: [0.7, ['Down!', 'Get up, get up!', "They're finished!", 'Oh no...', "It's over!", 'Stay down!']],
+  bled: [0.5, ['Rest now.', 'Hats off.', 'Poor soul...', 'Brave to the end.', "Don't look, child."]],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
   foil: [0.4, ['How?!', 'Nobody blinked!', 'Did you see that?!', 'Impossible!', 'These two!', 'I had my eyes shut!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
@@ -91,6 +94,8 @@ export const RIVETED = ['What a fight!', 'Neither will fall!', "I can't look awa
 
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
 export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", "@'s running away!", 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
+// For someone who has the other on one knee, and will not come and finish it. Nobody says what it changes; they only hate it.
+export const FINISH = ['Finish him!', 'Come on, finish him!', 'End it, @!', 'Shame, @!', 'Mercy, @, end it!', "He's on his knee!", 'Get in there!', 'Coward!', 'Boo, @!', 'Have you no heart?!', "Don't just watch!", 'What are you doing?!', 'Still scared, @?', 'SHAME!'];
 // Along with something from the bottom of the basket.
 export const ROTTEN = ['Eat this!', 'Have a cabbage!', 'Fresh veg!', 'Catch!', 'Take that!', 'And another!', 'Mind your head!', 'From my garden!', 'Dinner is served!'];
 const SCORN = [240, 480];
@@ -110,6 +115,20 @@ export class Scorn {
     if (who === null || this.left > 0) return null;
     this.left = SCORN[0] + this.luck() * (SCORN[1] - SCORN[0]);
     return pick(JEERS, this.luck()).replace('@', names[who]);
+  }
+}
+
+/** Uproar at someone who will not finish it: several at once, and more often the longer it lasts. `tick` returns a line, or null. */
+export class Outrage {
+  constructor(luck = Math.random) { this.luck = luck; this.left = this.felt = 0; }
+
+  tick(ticks, who, names) {
+    if (who === null) { this.left = this.felt = 0; return null; }
+    this.felt += ticks;
+    this.left -= ticks;
+    if (this.left > 0) return null;
+    this.left = Math.max(28, 75 - this.felt / 8) * (0.7 + this.luck() * 0.6);
+    return pick(FINISH, this.luck()).replace('@', names[who]);
   }
 }
 
@@ -152,14 +171,14 @@ export function pick(list, roll) {
 }
 
 /** What a wounded knight cries. It comes from the wound, not from chance, so online both players read the same. */
-export function cry({ x, who, kind, crippled }) {
+export function cry({ x, who, kind, crippled, down }) {
   const roll = (n) => { const v = Math.sin((x * 64 + who * 31 + n * 977) * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  const words = CRIES[kind === 'low' && crippled ? 'crippled' : kind];
+  const words = CRIES[down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
   return pick(roll(1) < GRUNTS ? CRIES.grunt : words, roll(2));
 }
 
 /** What an onlooker says about it, or null, which is most of the time. */
 export function remark(event, luck = Math.random) {
-  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
+  const [chance, lines] = REMARKS[event.down ? 'down' : event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
   return luck() < chance ? pick(lines, luck()) : null;
 }

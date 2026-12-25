@@ -3,7 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe } from './combat.js';
+import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed } from './combat.js';
 import { outfit } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
@@ -123,6 +123,7 @@ export class Knight {
     const walking = clock - this.movedAt < 5;
     const beat = Math.floor(clock / 5) % 2;
 
+    if (downed(f)) return this.pickLow(f, walking);
     if (this.wonAt !== null) return this.at(f.armed ? 'victory' : 'bare_win', clock - this.wonAt);
     switch (state) {
       case 'throw': {
@@ -164,6 +165,25 @@ export class Knight {
     }
   }
 
+  /** The same, from one knee. */
+  pickLow(f, walking) {
+    const { state, t } = f;
+    const { clock } = this;
+    const { moves } = this.data;
+    if (this.wonAt !== null) return f.armed ? this.at('kneel_win', clock - this.wonAt) : ['bare_kneel', 0];
+    if (state === 'hurt') return this.at('kneel_fall', f.ebb === TUNE.bleedOut ? t : t + 12, { len: f.ebb === TUNE.bleedOut ? f.len : undefined });
+    if (state === 'guard' && f.begging) return this.at('beg', Math.max(6, Math.min(100, TUNE.beg - f.beg)));
+    if (!f.armed) return this.at('bare_kneel', clock, { loop: true });
+    if (state === 'guard') {
+      if (walking) return ['crawl', ((Math.floor(f.walked / 1.6) % 6) + 6) % 6];
+      if (this.flourish && clock - this.flourish.at < sum(moves[this.flourish.move].ticks)) return this.at(`low_${this.flourish.move}`, clock - this.flourish.at);
+    }
+    if (state === 'splat') return this.at('low_stagger', t, { len: f.len });
+    if (state === 'strike') return this.at('low_strike', t);
+    if (moves[`low_${state}`]) return this.at(`low_${state}`, t, { len: f.len });
+    return this.at(f.ebb < TUNE.bleedOut / 2 ? 'kneel_weak' : 'kneel', clock, { loop: true });
+  }
+
   /** This knight's spear is in the other one, and staying there. */
   lent(foe) {
     return foe?.state === 'dead' && foe.fate.how === 'thrust' && STAYS.includes(foe.fate.way) && foe.t >= LET_GO;
@@ -194,7 +214,7 @@ export class Knight {
     this.skewer.setVisible(false);
     this.landed = null;
     if (f.state !== 'dead') this.entered = null;
-    if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks);
+    if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks, downed(f));
     else if (f.state === 'dead' && f.fate.way !== 'classic') this.drawFall(f, x, ticks);
     else if (f.state === 'dead') this.drawDead(x, ticks);
     else this.drawAlive(f, x, ticks, lead);
@@ -247,13 +267,13 @@ export class Knight {
   }
 
   /** Helmet knocked off, a moment on dead legs, then flat on their back. */
-  drawHeadshot(x, ticks) {
+  drawHeadshot(x, ticks, low) {
     const { moves } = this.data;
     const before = this.drop;
     this.drop += ticks;
     const t = this.drop;
-    const [, i] = this.at('headshot', t);
-    this.body.setTexture(this.outfit.moves, moves.headshot.start + moves.headshot.ticks.length + i);
+    const [move, i] = this.at(low ? 'low_headshot' : 'headshot', t);
+    this.body.setTexture(this.outfit.moves, moves[move].start + moves[move].ticks.length + i);
     this.stains.forEach((s) => s.sprite.setVisible(false));
     this.shadow.setPosition(x - (i > 6 ? this.dir * 14 : 0), this.groundY);
 
@@ -262,20 +282,24 @@ export class Knight {
     const h = helmetAt(t);
     const { start, ticks: turns } = moves.helmet;
     this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
-      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - h.y));
+      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - Math.max(3, h.y - (low ? 7 : 0))));
     const passed = (at) => before < at && t >= at;
-    this.landed = { body: passed(HEADSHOT_LANDS), at: -20, helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8 };
+    this.landed = { body: passed(HEADSHOT_LANDS), at: -20, helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8, low };
   }
 
   /** The other ways to go. */
   drawFall(f, x, ticks) {
     const { way, height } = f.fate;
     const { knees, body, at, slide, settle } = FALLS[way];
-    const { start, ticks: lengths } = this.data.moves[`die_${way}`];
+    const low = downed(f) && this.data.moves[`low_die_${way}`];
+    const move = low ? `low_die_${way}` : `die_${way}`;
+    const { start, ticks: lengths } = this.data.moves[move];
+    // On one knee already: they go down from there.
+    if (downed(f) && !low && this.drop === 0) this.drop = sum(lengths.slice(0, knees[0]));
     const before = this.drop;
     this.drop += ticks;
     const t = this.drop;
-    const [, i] = this.at(`die_${way}`, t);
+    const [, i] = this.at(move, t);
     const frame = start + height * lengths.length + i;
     const lands = (n) => sum(lengths.slice(0, n));
     // Knocked back, but not through the wall.
