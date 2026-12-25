@@ -183,3 +183,17 @@ test('one report of a win is enough if the other never comes, and an old one cou
   t.mock.timers.tick(TURN.report);
   assert.deepEqual([room.m, room.won], [2, null]);
 });
+
+test('a fight that starts because somebody came is marked as such; a rematch or the next in line is not', () => {
+  const [room, [a, b]] = crowd(2);
+  assert.ok(a.state.fresh && b.state.fresh);
+  a.say({ t: 'again', m: 1 }); b.say({ t: 'again', m: 1 });
+  assert.deepEqual([room.m, a.state.fresh], [2, false]);
+  b.say({ t: 'bye' });
+  const c = person(room, 'C');
+  assert.ok(room.m === 3 && a.state.fresh && c.state.fresh);
+  const d = person(room, 'D');
+  c.say({ t: 'bye' });
+  d.say({ t: 'up' });
+  assert.deepEqual([room.m, room.live, a.state.fresh], [4, true, false]);
+});

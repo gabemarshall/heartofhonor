@@ -7,10 +7,11 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
+import { Awe, FETCHED, HEARD, Mood, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Marshal } from './marshal.js';
+import { Dummy } from './dummy.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { LIVERIES, dyeKnights } from './livery.js';
@@ -80,6 +81,7 @@ export class DuelScene extends Phaser.Scene {
     this.stamp('px', ['#']);
     this.stamp('heart', HEART);
     this.stamp('glint', GLINT);
+    this.stamp('stalk', ['###']);
     this.stamp('coin', COIN);
     GLEAM.forEach((rows, i) => this.stamp(`gleam_${i}`, rows));
     dyeKnights(this);
@@ -96,6 +98,7 @@ export class DuelScene extends Phaser.Scene {
     const sconces = buildWalls(this, GROUND).map(({ x, y }) => this.village.addTorch(this, x, y));
     this.dim = this.add.rectangle(0, 0, W, GROUND, 0x0d0b1e, 0.6).setOrigin(0).setScrollFactor(0); // so words read over the houses
     this.marshal = new Marshal(this, GROUND);
+    this.dummy = new Dummy(this, GROUND);
     this.knights = [new Knight(this, 0, GROUND), new Knight(this, 1, GROUND)];
     this.loose = [0, 1].map((i) => this.add.image(0, 0, 'spear').setFlipX(i === 1).setVisible(false)); // thrown spears
     for (let x = Math.floor(WORLD.left / 32) * 32; x < WORLD.right; x += 32) {
@@ -117,6 +120,7 @@ export class DuelScene extends Phaser.Scene {
       speed: { min: 20, max: 110 }, angle: { min: 200, max: 340 }, gravityY: 260, lifespan: 900,
       scale: { start: 2, end: 1 }, tint: [0xff2a2a, 0xb81c1c, 0x7d1010], emitting: false,
     });
+    this.dummy.addStraw(this);
     this.sparks = this.add.particles(0, 0, 'px', {
       speed: { min: 30, max: 130 }, lifespan: 260, tint: [0xffffff, 0xffe9a0, 0xffb050], emitting: false,
     });
@@ -235,6 +239,7 @@ export class DuelScene extends Phaser.Scene {
   toTitle() {
     this.speech.forEach((line) => { line.t = 9999; });
     this.marshal.dismiss();
+    this.dummy.dismiss();
     this.showLine([]);
     this.mode = 'title';
     this.act = null;
@@ -342,10 +347,11 @@ export class DuelScene extends Phaser.Scene {
     this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
-    this.hud.forEach((h) => [h.heart, h.bpm, h.note, ...h.pips].forEach((o) => o.setVisible(!title)));
-    this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && i < this.duel.winsNeeded)));
+    const { practice, me } = this.duel; // nobody keeps score against straw
+    this.hud.forEach((h) => [h.heart, h.bpm, h.note].forEach((o) => o.setVisible(!title && !(practice && h.side !== me))));
+    this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && !practice && i < this.duel.winsNeeded)));
     this.ecg.setVisible(!title);
-    this.roundText.setVisible(!title);
+    this.roundText.setVisible(!title && !practice);
     this.big.setText('');
     this.sub.setText('');
     this.openMenu(this.online || this.act ? null : { title: 'title', match: 'match' }[this.mode]);
@@ -525,12 +531,14 @@ export class DuelScene extends Phaser.Scene {
   drawFight(ticks, idle = 0) {
     const all = ticks + idle;
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
+    this.knights.forEach((k, i) => { k.away = !!this.duel.practice && i !== this.duel.me; });
     this.knights.forEach((k, i) => k.draw(this.duel.fighters[i], all, i === 0 ? lead : -lead, this.duel.fighters[1 - i]));
     const [red, blue] = this.duel.fighters;
-    const cut = this.view.follow(red.x, blue.x, ticks, this.mode === 'title' || this.shown !== this.duel);
+    const cut = this.view.follow(...(this.duel.eyes ?? [red.x, blue.x]), ticks, this.mode === 'title' || this.shown !== this.duel);
     this.shown = this.duel;
     const { scroll, planes: { town } } = this.view;
     const at = (red.x + blue.x) / 2 - town.x; // where on the street the onlookers see the fight
+    this.dummy.draw(ticks);
     this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
     this.village.draw(all, at);
     this.sky.draw();
@@ -544,7 +552,7 @@ export class DuelScene extends Phaser.Scene {
     this.trail(ticks);
     this.bleed(ticks);
     this.drawFallen(ticks);
-    this.drawSpeech(all, cut, idle > 0);
+    this.drawSpeech(all, cut, idle > 0 || !!this.duel.practice);
     this.ground.flush();
     this.drawHud(all);
   }
@@ -751,6 +759,22 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(170, 0.011);
         this.slow = 160;
         this.marvel(e.who);
+        break;
+      case 'straw': {
+        const force = e.surge ? 2.4 : e.thrown ? 1.7 : 1;
+        this.dummy.hit(e.height, force);
+        this.sfx.straw(force);
+        if (e.height === 2) this.sfx.clink(0.8);
+        cam.shake(60 + 40 * force, 0.002 * force);
+        if (e.surge) this.marvel(1 - e.who);
+        break;
+      }
+      case 'bonk':
+        this.sfx.helm();
+        this.callout(e.who, 'Ow!');
+        break;
+      case 'return':
+        this.heckle(() => pick(FETCHED, Math.random()));
         break;
       case 'strike':
         this.sfx.thrust();
@@ -1012,6 +1036,13 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
+  /** Two knights walking to their marks: the sound and dust of it. `tick` counts up. */
+  tread(tick, fighters) {
+    if (tick % 9) return;
+    this.sfx.clank();
+    fighters.forEach((f) => this.dust.explode(2, f.x, GROUND - 1));
+  }
+
   callout(side, str, color = 0xffe9a0) {
     this.speech = this.speech.filter((s) => s.side !== side || (s.text.destroy(), false));
     const t = this.text(this.duel.fighters[side].x, GROUND - 46, str, { color }).setScrollFactor(1);
@@ -1036,6 +1067,7 @@ export class DuelScene extends Phaser.Scene {
 
     this.ecg.clear();
     this.hud.forEach((h) => {
+      if (duel.practice && h.side !== duel.me) return;
       const f = duel.fighters[h.side];
       const dead = f.state === 'dead';
       for (let i = 0; i < ticks; i++) {

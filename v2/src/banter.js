@@ -10,8 +10,11 @@ export const CRIES = {
 };
 const GRUNTS = 0.45;
 
+/** When somebody throws a practice spear back. */
+export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 'That was my hat!', 'Here, have it back!'];
 // By what just happened: [chance that anyone speaks up, what they might say].
 export const REMARKS = {
+  straw: [0.09, ['He had a family!', 'Poor straw fellow!', 'He felt that!', 'Stuffing everywhere!', 'He never blinked!', 'My cow eats that!', 'He owed me money!', 'Do his hat again!']],
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],

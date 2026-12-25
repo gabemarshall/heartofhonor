@@ -29,7 +29,7 @@ export class Halt {
   /** Call every frame of a fight. Returns true if the world should go on turning while the duel stands still. */
   update(dt) {
     const { online } = this, { scene } = online;
-    if (online.over || online.kind === 'bot') return false; // a stand-in is on this machine, and never keeps anyone waiting
+    if (online.over || online.kind === 'bot' || online.kind === 'yard') return false; // a stand-in is on this machine, and never keeps anyone waiting
     if (this.gone > 0) { this.gone -= dt; return true; }
     const missing = online.missing(), away = missing || online.lostAt != null;
     this.still = online.starved && !away ? this.still + dt : 0; // counted afresh once they are back

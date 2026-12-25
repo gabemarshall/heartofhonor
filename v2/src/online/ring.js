@@ -1,6 +1,9 @@
 // The player's side of an open room: two fight, the rest watch from the street. See server/ring.js.
+import { TICK } from './fight.js';
 import { Table } from './table.js';
 import { FAREWELL, KEPT } from './halt.js';
+import { Practice } from '../practice.js';
+import { Arrival } from './arrival.js';
 import { LIVERIES } from '../livery.js';
 
 const NTH = ['next', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
@@ -46,17 +49,80 @@ export class Ring extends Table {
       }
       return;
     }
+    if (this.kind === 'yard') {
+      if (state.people.length === 1) return;
+      this.vacate();
+    }
     if (this.kind) {
       if (this.over ? this.state.next || performance.now() < this.until : this.parting()) return;
-      this.kind = null;
-      this.scene.talker.close();
-      this.scene.online = null;
-      this.scene.sub.setTint(0xffffff);
-      this.scene.toTitle();
-      this.ui.status('');
+      this.vacate();
     }
     this.ui.ring(this, state);
   }
+
+  /** Back to the title screen, with the room still open behind it. */
+  vacate() {
+    this.kind = null;
+    this.scene.talker.close();
+    this.scene.online = null;
+    this.scene.sub.setTint(0xffffff);
+    this.scene.toTitle();
+    this.ui.status('');
+  }
+
+  // ---- practice ----
+
+  /** Something to do until somebody comes: the yard, and a straw dummy where they will stand. */
+  practise() {
+    if (this.kind || this.ended || this.state.people.length > 1) return;
+    const { scene, state } = this, me = this.person(state.you);
+    this.seat = Math.max(0, state.seats.indexOf(state.you));
+    this.kind = 'yard';
+    this.names = this.seat ? ['', me.name] : [me.name, ''];
+    this.wounds = state.wounds;
+    this.stage(this.match);
+    this.session = null; // there is nobody to agree with
+    this.blank();
+    const yard = scene.duel = new Practice(this.seat);
+    scene.dress([me.livery, me.livery], this.names);
+    scene.dummy.stand(yard.dummy.x, yard.dummy.dir);
+    scene.show();
+    scene.big.setText('Practice').setTint(0xffffff);
+    scene.time.delayedCall(900, () => scene.duel === yard && scene.big.setText(''));
+  }
+
+  drill(dt) {
+    const { scene } = this;
+    let drawn = 0;
+    scene.slow = 0;
+    for (this.acc += Math.min(dt, 100); this.acc >= TICK; this.acc -= TICK) {
+      if (scene.duel.freeze === 0) drawn++;
+      for (const e of scene.duel.drill(this.buttons())) scene.react(e);
+    }
+    return drawn;
+  }
+
+  /** What to do about the walk in, if it is still going on. */
+  arrive(dt) {
+    const { scene, arrival } = this;
+    let drawn = 0;
+    this.buttons(); // nobody has any say in it
+    for (this.acc += Math.min(dt, 100); this.acc >= TICK && !arrival.done; this.acc -= TICK) {
+      const before = arrival.duel.fighters.map((f) => f.x);
+      arrival.step();
+      scene.tread(arrival.t, arrival.duel.fighters.filter((f, i) => f.x !== before[i]));
+      drawn++;
+    }
+    if (arrival.done) {
+      this.arrival = null;
+      scene.duel = scene.shown = this.session.duel; // they stand exactly where they stood
+      scene.big.setText('');
+      this.greet();
+    }
+    return drawn;
+  }
+
+  play(dt) { return this.kind === 'yard' ? this.drill(dt) : this.arrival ? this.arrive(dt) : super.play(dt); }
 
   /** Someone has gone in the middle of a fight. The marshal sees to it before the room comes up. */
   parting() {
@@ -75,6 +141,7 @@ export class Ring extends Table {
 
   enter() {
     this.left = false;
+    const yard = this.kind === 'yard' ? this.scene.duel : null; // they were practising
     const { state } = this, pair = state.seats.map((id) => this.person(id));
     this.wounds = state.wounds;
     this.names = pair.map((x) => x.name);
@@ -87,6 +154,25 @@ export class Ring extends Table {
     this.greet();
     this.flush();
     this.coins();
+    this.welcome(yard);
+  }
+
+  /** Somebody has just come in answer to a challenge. `yard`: what the one who was waiting was up to, if it was practice. */
+  welcome(yard) {
+    const { scene, seat } = this;
+    this.arrival = null;
+    if (!yard) scene.dummy.dismiss();
+    if (!this.state.fresh || this.kind !== 'duel') return;
+    const { you } = this.state, host = this.state.people[0].id === you;
+    this.arrival = new Arrival(seat, host ? (yard?.fighters[seat] ?? scene.duel.fighters[seat]).x : null);
+    scene.duel = this.arrival.duel;
+    if (yard) {
+      scene.shown = scene.duel; // the picture does not jump
+      scene.dummy.drag();
+    }
+    scene.sfx.arrive();
+    scene.big.setText(host ? 'A challenger!' : 'To the lists!').setTint(0xffffff);
+    if (host) scene.sub.setText(`${this.names[1 - seat]} has come to fight`).setTint(scene.colors[1 - seat]);
   }
 
   // ---- the line ----
@@ -168,6 +254,7 @@ export class Ring extends Table {
 
   statusText() {
     if (this.lostAt != null) return 'Connection lost. Reconnecting...';
+    if (this.kind === 'yard') return `Room ${this.state.code} · ${this.scene.controls.device === 'keys' ? 'Esc for the link' : 'Waiting for a challenger'}`;
     if (!this.live) return this.state.note;
     const out = this.missing();
     if (out) return this.absence(out, KEPT);

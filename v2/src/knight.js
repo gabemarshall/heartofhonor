@@ -46,6 +46,7 @@ const helmetAt = (t) => FLIGHT[Math.min(FLIGHT.length - 1, Math.floor(t))];
 
 export class Knight {
   constructor(scene, side, groundY) {
+    this.away = false;    // not here at all: a dummy has their place
     this.data = scene.cache.json.get('moves');
     this.side = side;
     this.dir = side === 0 ? 1 : -1;
@@ -170,6 +171,11 @@ export class Knight {
 
   /** `lead` is how far ahead this knight is in a bind, from -1 to 1. */
   draw(f, ticks, lead = 0, foe = null) {
+    [this.shadow, this.body].forEach((o) => o.setVisible(!this.away));
+    if (this.away) {
+      [this.skewer, this.spear, this.glint, this.gleam, this.helmet, ...this.stains.map((s) => s.sprite)].forEach((o) => o.setVisible(false));
+      return;
+    }
     if (this.lent(foe) && f.armed) f = { ...f, armed: false, state: f.state === 'dead' ? 'dead' : f.state === 'strike' ? 'strike' : 'guard' };
     this.clock += ticks;
     if (this.lastWalked !== undefined && Math.abs(f.walked - this.lastWalked) > 0.01 && f.state === 'guard') this.movedAt = this.clock;
@@ -210,7 +216,7 @@ export class Knight {
   edge(amount) {
     const { x, y, flipX, alpha, texture, frame } = this.body;
     for (const { dx, dy, sprite } of this.rims) {
-      sprite.setVisible(amount > 0.02);
+      sprite.setVisible(amount > 0.02 && !this.away);
       if (sprite.visible) sprite.setTexture(texture.key, frame.name).setFlipX(flipX).setPosition(x + dx, y + dy).setAlpha(amount * alpha);
     }
   }

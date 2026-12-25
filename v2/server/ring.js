@@ -44,6 +44,7 @@ export class Ring {
     this.nextId = 1;
     this.seats = [null, null]; // the fighters' ids: Red's place, then Blue's
     this.m = 0;                // counts fights, never reused
+    this.fresh = false;        // this fight began because somebody arrived, so they are to be seen walking in
     this.live = false;         // both places are taken and a fight is on, or has just been won
     this.log = [[], []];
     this.again = [false, false];
@@ -67,9 +68,9 @@ export class Ring {
   }
 
   tellAll() {
-    const { code, wounds, m, live, seats, again, note, line, next, won, streak } = this;
+    const { code, wounds, m, live, fresh, seats, again, note, line, next, won, streak } = this;
     const people = this.members.map((x) => ({ id: x.id, name: x.name, livery: x.livery, on: !!x.sock }));
-    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, m, live, seats, again, note, line, next, won, streak, people }));
+    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, m, live, fresh, seats, again, note, line, next, won, streak, people }));
   }
 
   /** Returns their number, or null when there is no more room. */
@@ -86,7 +87,7 @@ export class Ring {
     const old = x.sock;
     x.sock = sock;
     if (old) try { old.close(4000, 'replaced'); } catch { /* gone */ }
-    this.begin();
+    this.begin(true);
     if (!this.live || this.won !== null) this.soon(TURN.late); // the one they were waiting for may be back
     this.tellAll();
     if (this.live) this.catchUp(x);
@@ -102,13 +103,15 @@ export class Ring {
   }
 
   /** Starts a fight if two are waiting for one. */
-  begin() {
+  begin(fresh = false) {
     if (this.live || this.seats.some((id) => !this.member(id)?.sock)) return;
     this.start();
+    this.fresh = fresh;
   }
 
   start() {
     this.m++;
+    this.fresh = false;
     this.live = true;
     this.log = [[], []];
     this.again = [false, false];

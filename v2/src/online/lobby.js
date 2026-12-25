@@ -308,15 +308,18 @@ export class Lobby {
     const link = `${serverUrl()}/?room=${code}`;
     const copy = this.copyButton(link);
     copy.className = 'main';
-    this.escape = () => { this.cancel(''); this.menu(); };
+    const quit = () => { this.cancel(''); this.menu(); }, yard = this.scene.online?.kind === 'yard';
+    this.escape = yard ? () => this.close() : quit;
+    const practise = this.button(yard ? 'Keep practising' : 'Practice', () => (yard ? this.close() : this.pending?.practise()));
     this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'code', textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds. Anyone else who comes can watch.' }),
-      el('div', { className: 'row' }, copy, this.button('Cancel', () => this.escape())));
+      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds. Practise on the straw dummy until they come.' }),
+      el('div', { className: 'row' }, copy, practise, this.button(yard ? 'Leave' : 'Cancel', quit)));
   }
 
   leaving() {
     const { online } = this.scene;
     if (this.isOpen || !online) return;
+    if (online.kind === 'yard') return this.waiting(online.state.code);
     this.escape = () => this.close();
     const cup = online instanceof Cup, watching = online.kind === 'watch';
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
