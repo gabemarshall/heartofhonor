@@ -55,6 +55,8 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
     That stops made-up results, though not two friends taking turns to lose, or a program playing for someone.
   - *Gossip:* the street talks about what really happened. "Did you see who's here?" "Beat @ yesterday!" "@ still hasn't recovered!" It
     needs a short history of each knight's fights. Keep it kind to whoever lost, and let anyone keep their name out of it.
+    Often it need not name a loser at all: "Did you hear? @ won five in a row last week!"
+    A first taste needs no accounts: what happened earlier in the same room or tournament.
 - **Hired cheers,** perhaps, for the shop. Pay a few villagers to turn up and shout for you. Only ever for show: no breath, no
   reputation, and no fans' ribbons, which can only be earned. They could be plainly paid, and bad at it: "Is this the one we cheer for?"
   - *A banner with your name on it,* held up in the street. Now and then they spell it wrong: "GO GABE" one fight, "GO GAEB" the next.
