@@ -47,7 +47,19 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Nerves:* when everyone is cheering for the other knight, a faint tremble in your hands, and in your phone. It never spoils
     anyone's aim, and it can be turned off. iPhones probably need the app for it; Android can do it from the website.
   - *Dropped connections* are not cowardice, unless it happens every time someone is losing.
+- **Fame, which is not the same as favour.** Favour is how well they like you; fame is how many have heard of you. Someone can be famous and
+  hated. Fame changes who turns up and what they say, and nothing about the fight.
+  - *Earned against people,* and more for beating someone well known. Beating the same person again and again soon counts for nothing.
+    Fights on your own device never count: nobody can check them. Hard computer knights might count a little, if they can be checked.
+  - *Checking:* the rules play out the same every time from the same buttons, so the server can replay a fight and see who really won.
+    That stops made-up results, though not two friends taking turns to lose, or a program playing for someone.
+  - *Gossip:* the street talks about what really happened. "Did you see who's here?" "Beat @ yesterday!" "@ still hasn't recovered!" It
+    needs a short history of each knight's fights. Keep it kind to whoever lost, and let anyone keep their name out of it.
 - **Hired cheers,** perhaps, for the shop. Pay a few villagers to turn up and shout for you. Only ever for show: no breath, no
   reputation, and no fans' ribbons, which can only be earned. They could be plainly paid, and bad at it: "Is this the one we cheer for?"
   - *A banner with your name on it,* held up in the street. Now and then they spell it wrong: "GO GABE" one fight, "GO GAEB" the next.
     The misspelling is the joke, so say so in the shop. Names on banners are seen by everyone, so rude ones have to be kept out.
+    Some hold it upside down.
+  - *A banner in other people's fights,* maybe $10 for so many online fights: ten plain letters, like GO BEARS, for no reason anyone can
+    see. Every one approved by us first, or picked from a list. No businesses, links, politics or digs at other players, so that it
+    stays a joke and never becomes an ad. Rare enough to be a surprise. Check the use of team names before selling any.
