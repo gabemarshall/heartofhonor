@@ -49,3 +49,5 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Dropped connections* are not cowardice, unless it happens every time someone is losing.
 - **Hired cheers,** perhaps, for the shop. Pay a few villagers to turn up and shout for you. Only ever for show: no breath, no
   reputation, and no fans' ribbons, which can only be earned. They could be plainly paid, and bad at it: "Is this the one we cheer for?"
+  - *A banner with your name on it,* held up in the street. Now and then they spell it wrong: "GO GABE" one fight, "GO GAEB" the next.
+    The misspelling is the joke, so say so in the shop. Names on banners are seen by everyone, so rude ones have to be kept out.
