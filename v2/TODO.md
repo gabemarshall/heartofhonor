@@ -74,5 +74,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
     counter turned aside, the last round of a close match. Ask rarely, only once the match is over, and never in the way of a rematch.
   - *Steps:* first save and share your own, with a link that opens it. Then send one in. Then a few of the best each week, on the website
     and wherever else we post, picked by a person.
-  - *Names:* left out unless that player has said yes; "Red" and "Blue" otherwise. Both should agree before a fight is posted. What
-    was typed in chat is never included.
+  - *Asking:* at the end each player is asked separately, and has two choices: save it for themselves, on their own device, or send it in
+    as well. Either one can send it in. The other does not have to agree, and is not told.
+  - *Names:* only of whoever sent it in. If both did it is "Gabe against Will"; if only Gabe did, "Gabe against the Blue Knight", as if
+    against anyone. Someone can also send one in and leave their own name out. What was typed in chat is never included.
+  - *Looks can name someone too:* once people have bought or earned their own armour, ribbons and banners, whoever did not send it in is
+    shown as a plain knight.
