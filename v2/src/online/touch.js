@@ -22,6 +22,7 @@ const CSS = `
 #touch .top{top:max(8px,env(safe-area-inset-top),var(--hud,0px));height:44px;min-width:44px;padding:0 10px}
 #touch .menu{right:max(12px,env(safe-area-inset-right))}
 #touch .talk{right:calc(max(12px,env(safe-area-inset-right)) + 54px)}
+#touch .keep{right:max(12px,env(safe-area-inset-right));margin-top:52px}
 #touch .coin{right:calc(max(12px,env(safe-area-inset-right)) + 108px);color:#ffcf4a}`;
 
 const press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -99,6 +100,10 @@ export function addTouch(scene) {
   const coin = add('top coin', 'COIN');
   coin.addEventListener('click', () => scene.online?.coin?.());
 
+  // At the end of a match online. Elsewhere it is on the menu.
+  const keep = add('top keep', 'SAVE');
+  keep.addEventListener('click', () => scene.keep());
+
   const show = () => root.classList.add('on');
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { once: true, passive: true });
@@ -111,6 +116,8 @@ export function addTouch(scene) {
     if (thrust.textContent !== label) thrust.textContent = label;
     menu.style.display = playing || scene.online ? '' : 'none';
     coin.style.display = scene.online?.coin && scene.online.kind === 'watch' && !scene.lobby.isOpen ? '' : 'none';
+    keep.style.display = scene.online && scene.keepable && !scene.lobby.isOpen ? '' : 'none';
+    if (keep.textContent !== scene.keepLabel) keep.textContent = scene.keepLabel;
     talk.style.display = scene.online && !scene.lobby.isOpen ? '' : 'none';
   });
 }

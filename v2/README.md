@@ -115,6 +115,15 @@ again straight away, so there is always a way through.
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
+**Saving a fight:** after any match, *Save this fight* is on the menu; online it is K, or the button on a phone. *Saved Fights* then appears on
+the title screen, to watch one again (Esc stops), make a video of it, or delete it. They stay on that device and in that browser: nothing
+is sent anywhere, and clearing the browser's data clears them. Safari may also clear them if the game is not opened for a week, unless it is on the Home Screen.
+
+What is saved is every button both knights pressed, not the picture, so a match is only a few kilobytes and plays out exactly as it did. What
+the crowd shouts is chance, and differs. A fight only comes out the same under the rules it was fought with, so a copy of `combat.js` and
+`trig.js` is saved once for each version (`src/saved.js`). Those two must keep working on their own, importing nothing else, and `scene.js`
+and `knight.js` should go on coping with duels from older rules.
+
 **Online:** *Play Online* on the title screen. *Create room* opens a room for up to ten; send people the link. *Tournament* takes two to four
 people, and beginner bots fill the empty places. On phones the left thumb is a joystick, wherever
 it comes down: drag to walk, push up or down to move the spear a step, flick to sprint (`src/online/stick.js`). The right has buttons.
@@ -162,6 +171,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   on the Home Screen.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
+- `src/saved.js`: saved fights, and the rules they need. `src/rules.js`: those rules, as text.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.

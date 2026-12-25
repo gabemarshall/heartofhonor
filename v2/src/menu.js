@@ -43,7 +43,7 @@ export class MenuView {
     this.scene = scene;
     this.mid = width / 2;
     this.heart = scene.add.image(0, 0, 'heart').setTint(0xff3b3b).setScrollFactor(0).setVisible(false);
-    this.rows = Array.from({ length: 6 }, (_, i) => {
+    this.rows = Array.from({ length: 7 }, (_, i) => {
       const text = scene.text(this.mid, 0);
       const zone = scene.add.zone(this.mid, 0, 130, ROW).setOrigin(0.5, 0).setScrollFactor(0).setInteractive({ useHandCursor: true });
       zone.disableInteractive();

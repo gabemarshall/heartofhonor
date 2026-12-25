@@ -65,18 +65,16 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *A banner in other people's fights,* maybe $10 for so many online fights: ten plain letters, like GO BEARS, for no reason anyone can
     see. Every one approved by us first, or picked from a list. No businesses, links, politics or digs at other players, so that it
     stays a joke and never becomes an ad. Rare enough to be a surprise. Check the use of team names before selling any.
-- **Save that fight, and a fight of the week.** After a really good one, the game offers to keep it.
-  - *How:* keep the buttons, not the picture. The rules play out the same every time from the same buttons, so a whole fight is a few
-    kilobytes, and can be watched again in the game or turned into a video afterwards. Nobody has to press record first.
-  - *Beware:* it only replays under the rules it was fought with. Note the version with each one, and keep old rules playable or make the
-    video soon. The crowd's shouts are partly chance, so they will differ unless those are kept too.
+- **Send in a fight, and a fight of the week.** Saving one on your own device is built (`src/saved.js`). This is what comes with a server.
+  - *Asking:* saving stays a quiet line after every match. After a really good one there is something more noticeable: "That looked like a good
+    one. Send it in as a highlight?" Rarely, only once the match is over, and never in the way of a rematch.
   - *Knowing a good one:* the crowd already half knows (`thrill`). Also a long exchange, both badly hurt, a comeback from one knee, a
-    counter turned aside, the last round of a close match. Ask rarely, only once the match is over, and never in the way of a rematch.
-  - *Steps:* first save and share your own, with a link that opens it. Then send one in. Then a few of the best each week, on the website
-    and wherever else we post, picked by a person.
-  - *Asking:* at the end each player is asked separately, and has two choices: save it for themselves, on their own device, or send it in
-    as well. Either one can send it in. The other does not have to agree, and is not told.
+    counter turned aside, the last round of a close match.
+  - *Either one can send it in.* Each is asked separately. The other does not have to agree, and is not told.
   - *Names:* only of whoever sent it in. If both did it is "Gabe against Will"; if only Gabe did, "Gabe against the Blue Knight", as if
     against anyone. Someone can also send one in and leave their own name out. What was typed in chat is never included.
   - *Looks can name someone too:* once people have bought or earned their own armour, ribbons and banners, whoever did not send it in is
     shown as a plain knight.
+  - *Then:* a link that opens a fight, and a few of the best each week, on the website and wherever else we post, picked by a person.
+  - *Beware:* a saved fight carries its own copy of the rules, which is code. Never run a copy that came from somebody else: the server
+    must keep each version of the rules itself, and a fight sent in only says which one it needs.

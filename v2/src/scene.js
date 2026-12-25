@@ -25,6 +25,9 @@ import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
 import { Chat } from './online/chat.js';
 import { LIFT, canFill } from './phone.js';
+import { decode, encode } from './online/rollback.js';
+import { Replay, Shelf, makeFight } from './saved.js';
+import { RULES } from './rules.js';
 
 const GROUND = 150;
 const TICK = 1000 / 60;
@@ -58,6 +61,9 @@ const GLEAM = [
 ];
 const COIN = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..'];
 const GLINT = ['.#.', '###', '.#.'];
+
+/** "Red beat Blue, 3 to 2" */
+const told = ({ names, who, wins }) => { const n = names ?? NAMES; return `${n[who]} beat ${n[1 - who]}, ${wins[who]} to ${wins[1 - who]}`; };
 
 export class DuelScene extends Phaser.Scene {
   constructor() { super('duel'); }
@@ -171,6 +177,9 @@ export class DuelScene extends Phaser.Scene {
     this.outrage = new Outrage();
     this.hush = 0;         // ticks until someone finds words for a knight brought to one knee
     this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
+    this.shelf = new Shelf(RULES);
+    this.tape = null;      // every button of the match being played, for saving it
+    this.last = null;      // the last match to finish, which can be saved until the next one does
     this.actIndex = 0;
     this.recorder = null;
     this.acc = 0;
@@ -230,6 +239,8 @@ export class DuelScene extends Phaser.Scene {
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
     this.prompt = this.text(W / 2, 155 - LIFT, '');
     this.hint = this.text(W / 2, 167 - LIFT, 'H  help', { color: 0xe8c9a0 });
+    this.keepText = this.text(W / 2, 164 - LIFT, '', { color: 0xe8c9a0 }); // under the prompt for a rematch
+    this.shelfText = [0, 1].map((i) => this.text(W / 2, 78 + i * 12, '', { color: 0xe8c9a0 }));
     this.credits = [
       this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
       this.text(W / 2, 101, 'Game Design by Gabe Marshall & Joe Figg', { color: 0xe8c9a0 }),
@@ -246,6 +257,7 @@ export class DuelScene extends Phaser.Scene {
     this.showLine([]);
     this.mode = 'title';
     this.act = null;
+    this.tape = null;
     this.music?.stop();
     this.dress();
     this.duel = new Duel();
@@ -258,6 +270,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** Who is fighting, and who is watching: places in LIVERIES. Names are shown when given. */
   dress(fighting = [0, 1], names = null, watching = []) {
+    this.worn = fighting;
     this.colors = fighting.map((i) => COLORS[i]);
     this.called = names ?? NAMES;
     this.knights.forEach((k, i) => k.wear(fighting[i]));
@@ -270,6 +283,7 @@ export class DuelScene extends Phaser.Scene {
     this.players = players;
     this.mode = 'play';
     this.duel = new Duel({ wounds: true });
+    this.tape = [[], []];
     this.ground.clear();
     this.knights.forEach((k) => k.reset());
     this.manner = players === 1 && Phaser.Utils.Array.GetRandom(Object.keys(STYLES));
@@ -301,7 +315,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
-    const level = this.online || this.players === 2 ? null : LEVELS[this.level];
+    const level = this.online || this.act || this.players === 2 ? null : LEVELS[this.level];
     this.bot = level ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), this.manner, atLevel(this.manner, level)) : null;
   }
 
@@ -330,6 +344,55 @@ export class DuelScene extends Phaser.Scene {
     } catch { /* private browsing, or opened from disk */ }
   }
 
+  // ---- saved fights ----
+
+  /** The match that has just been won, with the buttons that won it. Online the fight has kept them all along. */
+  finished() {
+    if (this.act) return;
+    const { online } = this, session = online?.session;
+    const tape = !online ? this.tape : session ? [session.local, session.remote] : online.feeds;
+    if (session?.side === 1) tape.reverse();
+    this.tape = null;
+    this.last = tape && makeFight(Duel, tape, {
+      wounds: this.duel.wounds, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
+      watching: this.crowd.people.map((p) => p.livery ?? null), ...(this.bot && { foe: LEVELS[this.level] }),
+    });
+  }
+
+  get keepable() { return !!this.last && this.mode === 'match' && !this.act; }
+  get keepLabel() { return this.last?.kept ? 'SAVED' : this.last?.full ? 'FULL' : 'SAVE'; }
+
+  keep() {
+    const fight = this.last;
+    if (!fight || fight.kept) return;
+    if (this.shelf.add(fight)) {
+      fight.kept = true;
+      this.sfx.coin();
+      navigator.storage?.persist?.().catch(() => {}); // ask the browser not to tidy it away
+    } else fight.full = true;
+  }
+
+  /** `when`: the one to open on. */
+  openShelf(when = null) {
+    this.fights = this.shelf.all();
+    this.shelfAt = Math.max(0, this.fights.findIndex((f) => f.when === when));
+    this.sure = false;
+    this.openMenu(this.fights.length ? 'saved' : 'title');
+  }
+
+  get chosen() { return this.fights[this.shelfAt]; }
+
+  async replay(fight = this.chosen, record = false) {
+    const Rules = await this.shelf.duelFor(fight, Duel);
+    if (this.page !== 'saved') return; // they have gone elsewhere meanwhile
+    if (!Rules) { this.shelfText[1].setText('The rules it was fought with are lost'); return; }
+    this.startDemo(record, [{
+      title: '', note: '', fighting: fight.worn, names: fight.names, watching: fight.watching.map((x) => x ?? undefined), once: true,
+      play: () => new Replay(fight, Rules),
+    }]);
+    this.shown = null; // cut to it
+  }
+
   // ---- demo ----
 
   startDemo(record, acts = ACTS) {
@@ -343,13 +406,13 @@ export class DuelScene extends Phaser.Scene {
 
   playAct(index) {
     if (index >= this.acts.length) {
-      if (this.recorder) { this.endDemo(true); return; }
+      if (this.recorder || this.acts[0].once) { this.endDemo(true); return; }
       this.ground.clear();
       index = 0; // loop until someone presses a key
     }
     const spec = this.acts[index];
     this.actIndex = index;
-    this.act = new Act(spec);
+    this.act = spec.play?.() ?? new Act(spec);
     this.duel = this.act.duel;
     this.dress(spec.fighting, spec.names, spec.watching);
     this.mode = 'play';
@@ -362,7 +425,9 @@ export class DuelScene extends Phaser.Scene {
   endDemo(finished) {
     this.recorder?.stop(finished);
     this.recorder = null;
+    const { fight } = this.act?.spec ?? {};
     this.toTitle();
+    if (fight) this.openShelf(fight.when);
   }
 
   show() {
@@ -387,26 +452,37 @@ export class DuelScene extends Phaser.Scene {
   /** The items on each menu, made fresh every time it opens. */
   screens = {
     title: () => ({
-      y: 62,
+      y: this.shelf.all().length ? 54 : 62,
       items: [
         { text: '1 Player', go: () => this.startMatch(1) },
         { text: '2 Players', go: () => this.startMatch(2) },
         { text: 'Practice', go: () => this.startPractice() },
         { text: 'Play Online', go: () => this.lobby.menu() },
+        ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
         { text: 'How to Play', go: () => this.openHelp() },
         { text: 'Options', go: () => this.openMenu('options') },
       ],
     }),
+    saved: () => ({
+      back: () => this.openTitle('Saved Fights'),
+      items: [
+        { y: 62, text: () => `<  ${told(this.chosen)}  >`, turn: (d) => { this.shelfAt = Phaser.Math.Wrap(this.shelfAt + d, 0, this.fights.length); this.sure = false; this.showShelf(); } },
+        { y: 108, text: 'Watch', go: () => this.replay() },
+        ...(this.controls.device === 'touch' ? [] : [{ y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
+        { y: this.controls.device === 'touch' ? 120 : 132, text: () => (this.sure ? 'Delete it for good?' : 'Delete'), go: () => this.discard() },
+        { y: this.controls.device === 'touch' ? 132 : 144, text: 'Back', go: () => this.openTitle('Saved Fights') },
+      ],
+    }),
     options: () => ({
       y: 68,
-      back: () => this.openMenu('title', 5),
+      back: () => this.openTitle('Options'),
       items: [
         { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
         { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
         { text: () => `Online chat  < ${this.chatty ? 'on' : 'off'} >`, turn: () => this.toggleChat() },
         ...(canFill() ? [{ text: () => `Full screen  < ${this.fullScreen ? 'on' : 'off'} >`, turn: () => this.toggleFull() }] : []),
         { text: 'Watch the demo', go: () => this.startDemo(false) },
-        { text: 'Back', go: () => this.openMenu('title', 5) },
+        { text: 'Back', go: () => this.openTitle('Options') },
       ],
     }),
     help: () => ({
@@ -427,10 +503,11 @@ export class DuelScene extends Phaser.Scene {
       ],
     }),
     match: () => ({
-      y: LIFT ? 126 : 154, // clear of an iPhone's swipe bar
+      y: LIFT ? 120 : 142, // clear of an iPhone's swipe bar
       back: () => this.toTitle(),
       items: [
         { text: 'Rematch', go: () => this.startMatch() },
+        ...(this.last ? [{ text: () => ({ SAVED: 'Saved', FULL: 'No room to save it', SAVE: 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
         { text: 'Main Menu', go: () => this.toTitle() },
       ],
     }),
@@ -441,10 +518,35 @@ export class DuelScene extends Phaser.Scene {
     this.page = name;
     this.menu.open(name && { at, ...this.screens[name]() });
     this.logo.setVisible(name === 'title' || name === 'options' || !!this.act?.spec.card);
-    this.sheet.setVisible(name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : 0.6);
-    this.heading.setVisible(name === 'paused');
+    const shelf = name === 'saved';
+    this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
+    this.heading.setVisible(shelf || name === 'paused').setText(shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
+    this.showShelf();
     [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
     this.showHelp();
+  }
+
+  /** Back to the title menu, on the item they left it by. */
+  openTitle(text) {
+    this.openMenu('title');
+    this.menu.menu.at = Math.max(0, this.menu.menu.items.findIndex((i) => i.text === text));
+  }
+
+  showShelf() {
+    const on = this.page === 'saved', f = on && this.chosen;
+    this.shelfText.forEach((t) => t.setVisible(on));
+    if (!on) return;
+    const s = Math.round(f.ticks / 60), day = new Date(f.when).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+    this.shelfText[0].setText(`${day}   ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${f.foe ? `   Blue: computer, ${f.foe}` : ''}`);
+    this.shelfText[1].setText(`${this.shelfAt + 1} of ${this.fights.length}`);
+  }
+
+  /** Asks once more first. */
+  discard() {
+    if (!this.sure) { this.sure = true; return; }
+    this.shelf.remove(this.chosen.when);
+    if (this.last?.when === this.chosen.when) this.last = null;
+    this.openShelf(this.fights[this.shelfAt + 1]?.when ?? this.fights[this.shelfAt - 1]?.when);
   }
 
   /** Opens on the page for whatever they are playing with. */
@@ -505,6 +607,7 @@ export class DuelScene extends Phaser.Scene {
   // ---- loop ----
 
   update(_time, delta) {
+    if (this.controls.system.delete('keep') && this.keepable && !this.lobby.isOpen) this.keep();
     if (this.online) { this.online.update(delta); return; }
     this.controls.pollPads();
     if (this.lobby.isOpen) this.lobby.steer(this.nav(this.controls.takeSystem()));
@@ -539,10 +642,15 @@ export class DuelScene extends Phaser.Scene {
         ticks++;
         if (this.mode === 'title') continue;
         const frozen = this.duel.freeze > 0;
-        const ins = this.act ? this.act.next() : this.buttons();
+        let ins = this.act ? this.act.next() : this.buttons();
         if (!ins) {
           this.playAct(this.actIndex + 1);
           break;
+        }
+        if (this.tape && !this.act) { // what is played is exactly what is written down
+          const written = ins.map(encode);
+          written.forEach((n, i) => this.tape[i].push(n));
+          ins = written.map(decode);
         }
         for (const e of this.duel.step(...ins)) this.react(e);
         if (frozen) ticks--;
@@ -970,11 +1078,12 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.start();
         break;
       case 'match':
+        this.finished();
         this.mode = 'match';
         this.playMusic('death');
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
-        this.sub.setText(!this.bot ? `${this.called[1 - e.who]}, thou hast died...`
+        this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
           : `${e.who === 0 ? 'You beat' : 'You fell to'} ${MANNER[this.manner]} knight`);
         break;
     }
@@ -1110,6 +1219,8 @@ export class DuelScene extends Phaser.Scene {
     this.prompt.setVisible((this.page === 'title' || (!!this.online && this.mode === 'match')) && this.time.now % 1000 < 650);
     this.prompt.setText({ keys: 'Press Enter', pad: 'Press A', touch: 'Tap to choose' }[device]);
     this.hint.setVisible(this.page === 'title' && device === 'keys');
+    // Never more than a quiet line: it is there after every match.
+    this.keepText.setVisible(!!this.online && this.keepable && device === 'keys').setText({ SAVED: 'Saved', FULL: 'No room to save it', SAVE: 'K  save this fight' }[this.keepLabel]);
     if (this.mode === 'title' || this.act?.spec.card) return;
 
     if (duel.phase === 'ready' && duel.freeze === 0) {
