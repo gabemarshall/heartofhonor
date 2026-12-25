@@ -27,8 +27,8 @@ export const LEVELS = {
   // Fills empty places in an online tournament. Nobody wants to lose to it.
   beginner: { timing: 0.1, react: [30, 46], nerve: [34, 60], defend: 0.22, attack: 0.33, tap: 2.3, slip: 0, leap: 0 },
   easy: { timing: 0.3, react: [20, 32], nerve: [22, 40], defend: 0.5, attack: 0.55, tap: 1.45, slip: 0.3, leap: 0.4 },
-  medium: { timing: 0.6, react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
-  hard: { timing: 0.85, react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
+  medium: { foil: 0.1, timing: 0.6, react: [12, 20], nerve: [14, 26], defend: 0.95, attack: 0.9, tap: 1.12, slip: 0.8, leap: 0.9 },
+  hard: { foil: 0.25, timing: 0.85, react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
 };
 
 /** A style played at a level, as the `extra` for makeBot. */
@@ -36,7 +36,7 @@ export function atLevel(style, level) {
   const t = STYLES[style];
   const l = LEVELS[level];
   return {
-    react: l.react, nerve: l.nerve, timing: l.timing,
+    react: l.react, nerve: l.nerve, timing: l.timing, foil: l.foil,
     match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),
     attack: t.attack * l.attack, stop: t.stop * l.attack,
     tap: t.tap.map((n) => n * l.tap), slip: t.slip * l.slip, leap: Math.min(1, t.leap * l.leap),
@@ -71,6 +71,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let sky = null;                      // what to do about a spear coming down
   let run = null;                      // plan for a charge: when to thrust, if at all
   let braced = null;                   // answer to their charge
+  let foil = null;                     // parried, and their counter is coming: ticks before it lands to thrust into it
   let ready = false;                   // slipped late on purpose, thrust already in mind
 
   return (duel) => {
@@ -209,6 +210,12 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       } else plan = r < taste.match ? 'match' : r < taste.match + taste.dodge ? 'dodge' : r < taste.match + taste.dodge + taste.back ? 'back' : 'miss';
     }
     if (!['windup', 'leap', 'strike'].includes(foe.state)) plan = null;
+    if (me.state !== 'stagger') foil = null;
+    else if (taste.foil && foe.state === 'windup' && noticed) {
+      foil ??= luck() < taste.foil ? 1 + luck() * TUNE.foilWindow[foe.guard] : -1;
+      if (foe.len - foe.t < foil) { out.attack = 1; foil = -1; }
+      return out;
+    }
     if (plan === 'match' || (plan === 'late' && foe.len - foe.t <= 9)) aim(foe.guard);
     if (plan === 'dodge') { out.dodge = true; plan = 'miss'; }
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }

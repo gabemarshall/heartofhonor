@@ -35,6 +35,11 @@ thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. A parry
 leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
+**Turning a counter aside** is not mentioned anywhere in the game. A knight who has just been parried can thrust into the counter in the
+instant before it lands: the last 0.15 seconds of a low one, 0.13 of a mid one, 0.1 of a high one. Each takes a different time to come, so each
+has to be learned. Nobody is hurt and both start again, but it costs more breath than a thrust and cannot be done by someone winded. One press
+only: too early, or mashing, and the counter lands. Medium computer knights manage it now and then, hard ones more often, easy ones never.
+
 A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
 wound alone stops short of robbing you of your breath for good; two do not.
 
@@ -96,7 +101,8 @@ makes things worse. It never causes a throw by itself, but whoever is better lik
 
 **A round that drags on:** after 45 seconds the crowd has had enough, however hard both are trying. First they only shout. From 55 they
 throw things at one knight at a time. From 70 everybody joins in, at both of them and all over the place, and by 90 there are seven or
-eight things in the air at once. A shadow marks where each will land. A hit only stuns for a moment by then, and nobody can be stunned
+eight things in the air at once. All of that is for dull fights: while the spears keep meeting, every few seconds or so, the crowd is thrilled
+instead of fed up, nothing more than the odd cabbage is thrown, and a riot that has already begun dies down again (`thrill` in `TUNE`). A shadow marks where each will land. A hit only stuns for a moment by then, and nobody can be stunned
 again straight away, so there is always a way through.
 
 **Demo:** *Watch the demo*, under Options, plays a scripted showcase. On the title screen 9 records it to a video file (about a

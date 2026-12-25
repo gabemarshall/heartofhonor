@@ -105,6 +105,62 @@ test('wounds: a counter on a parried knight always lands, but only a high one ki
   assert.ok(has(counter(0, 'stumble'), 'hit'), 'falling past someone who slipped you is still the end');
 });
 
+/** Blue has been parried, and Red counters at `height`. Blue thrusts `early` ticks before it lands, and at any of `also`. */
+function foiled(height, early, { also = [], before = {}, flip = false } = {}) {
+  const d = duel(58, W);
+  const [red, blue] = flip ? [1, 0] : [0, 1];
+  d.fighters[red].guard = height;
+  Object.assign(d.fighters[blue], { state: 'stagger', t: 0, len: TUNE.stagger, guard: height === 1 ? 2 : 1 }, before);
+  const lands = TUNE.woundWindup[height] + 1;
+  const ev = [];
+  for (let i = 0; i <= lands + 3; i++) {
+    const pair = [i === 0 ? A : {}, i === lands - early || also.includes(lands - i) ? A : {}];
+    ev.push(...d.step(...(flip ? pair.reverse() : pair)));
+  }
+  return { d, ev, foiler: d.fighters[blue], other: d.fighters[red] };
+}
+const HARMED = (ev) => has(ev, 'wound') || has(ev, 'hit');
+
+test('a counter can be turned aside by thrusting into it just before it lands, with finer timing the slower it is', () => {
+  const open = [0, 1, 2].map((h) => {
+    const works = [];
+    for (let early = 0; early <= TUNE.woundWindup[h]; early++) {
+      const { ev } = foiled(h, early);
+      assert.notEqual(has(ev, 'foil'), HARMED(ev), `${h} at ${early}`);
+      if (has(ev, 'foil')) works.push(early);
+    }
+    assert.ok(works.every((n, i) => i === 0 || n === works[i - 1] + 1), 'one unbroken moment');
+    return works.length;
+  });
+  assert.ok(open[0] > open[1] && open[1] > open[2] && open[2] >= 5 && open[0] <= 10, open.join());
+});
+
+test('turning a counter aside hurts nobody, costs breath, and leaves them even', () => {
+  for (const flip of [false, true]) {
+    const { d, foiler, other } = foiled(2, 3, { flip });
+    assert.deepEqual([foiler, other].map((f) => [f.state, f.t, f.body, f.legs]), [['recoil', foiler.t, 0, 0], ['recoil', foiler.t, 0, 0]]);
+    assert.ok(foiler.bpm >= TUNE.bpmRest + TUNE.costFoil - 1);
+    const after = run(d, 60);
+    assert.ok(!has(after, 'windup'), 'the press does not become a thrust as well');
+  }
+});
+
+test('one try only, never out of breath, and only for a knight who has been parried', () => {
+  assert.ok(HARMED(foiled(2, 3, { also: [20] }).ev), 'pressed too early as well');
+  assert.ok(HARMED(foiled(2, 3, { also: [9, 6] }).ev), 'mashing');
+  assert.ok(HARMED(foiled(2, 3, { before: { winded: true, bpm: 170 } }).ev));
+  assert.ok(HARMED(foiled(2, 3, { before: { state: 'stumble', len: TUNE.stumble } }).ev));
+});
+
+test('each parry gives a new chance to turn the counter aside', () => {
+  const d = duel(58, W);
+  d.fighters[1].foil = 30;
+  d.fighters[0].guard = 0; // comes up into Blue's thrust
+  const ev = run(d, 24, { 0: [{}, A], 12: [{ up: true }, {}] });
+  assert.ok(has(ev, 'parry'), types(ev).join());
+  assert.equal(d.fighters[1].foil, null);
+});
+
 test('wounds: low is the quickest thrust, high the slowest, and feinting cannot cheat that', () => {
   const ticks = (from, change) => {
     const d = duel(100, W);
@@ -917,6 +973,33 @@ test('nothing is thrown at two willing knights until the round has dragged on, t
   assert.ok(Math.abs(each[0] - each[1]) <= 1, `shared out: ${each}`);
   const [x, y, z] = [during(4200, 4800), during(4800, 5400), during(5400, 6000)].map((l) => l.length);
   assert.ok(x > 15 && y > 1.8 * x && z > 1.5 * y, `${x} ${y} ${z}`);
+});
+
+test('a long round is forgiven for as long as the spears keep meeting', () => {
+  const rounds = (every) => { // contact this often, from the start
+    const d = duel(200);
+    const ev = [];
+    let worst = 0;
+    for (let i = 0; i < 9000; i++) {
+      d.fighters.forEach((f) => { f.idle = 0; });
+      if (every && i % every === 0) d.emit('block');
+      ev.push(...d.step({}, {}));
+      worst = Math.max(worst, d.due);
+    }
+    return { pelts: ev.filter((e) => e.type === 'pelt').length, worst };
+  };
+  const [busy, idle, now] = [rounds(200), rounds(0), rounds(900)];
+  assert.ok(busy.worst < TUNE.riot[0][0], `never a riot: ${busy.worst}`);
+  assert.ok(busy.pelts >= 10 && busy.pelts <= 30, `still the odd cabbage: ${busy.pelts}`);
+  assert.ok(idle.worst >= 8900 && idle.pelts > 200);
+  assert.ok(now.worst > TUNE.riot[2][0], 'a swing now and then fools nobody');
+});
+
+test('a riot dies down again if they start fighting in earnest', () => {
+  const d = duel(200);
+  d.t = TUNE.riot[1][0];
+  for (let i = 0; i < 1800; i++) { if (i % 120 === 0) d.emit('parry'); d.step({}, {}); }
+  assert.ok(d.due < TUNE.riot[0][0], `${d.due}`);
 });
 
 test('in the riot everything flies, all over the place, and the same for both sides', () => {

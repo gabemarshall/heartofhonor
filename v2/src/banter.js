@@ -17,6 +17,7 @@ export const REMARKS = {
   straw: [0.09, ['He had a family!', 'Poor straw fellow!', 'He felt that!', 'Stuffing everywhere!', 'He never blinked!', 'My cow eats that!', 'He owed me money!', 'Do his hat again!']],
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
+  foil: [0.4, ['How?!', 'Nobody blinked!', 'Did you see that?!', 'Impossible!', 'These two!', 'I had my eyes shut!']],
   slip: [0.25, ['Where did they go?', 'Ha!', 'Slippery!', 'Did you see that?']],
   shove: [0.12, ['Push!', 'Get up!', 'Stay up!']],
   fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
@@ -85,6 +86,9 @@ export const LOVED = ['Go on, @!', 'We love you, @!', 'My coin is on @!', 'Get t
 // When it has gone on far too long, however hard they are trying.
 export const FED_UP = ['Finish it!', 'End it!', 'My feet hurt!', "It's past bedtime!", 'One of you, fall!', 'I have cows to milk!', 'Still?!', 'Enough!', 'Get on with it!', "I've grown a beard!"];
 
+// When it has gone on just as long, but nobody wants it to stop.
+export const RIVETED = ['What a fight!', 'Neither will fall!', "I can't look away!", "They're both mad!", 'Remember this!', 'Forget the cows!', 'Nobody leave!', 'One for the songs!'];
+
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
 export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", "@'s running away!", 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
 // Along with something from the bottom of the basket.
@@ -128,13 +132,13 @@ export class Mood {
     return pick(LOVED, this.luck()).replace('@', names[who]);
   }
 
-  /** `late`: ticks since they had had enough. The later it is, the less they keep it in. */
-  mutter(ticks, late) {
+  /** `late`: ticks since they had had enough. The later it is, the less they keep it in. If the spears keep meeting they are `thrilled` instead. */
+  mutter(ticks, late, thrilled = false) {
     this.grumble -= ticks;
     if (late < 0) { this.grumble = 0; return null; }
     if (this.grumble > 0) return null;
     this.grumble = Math.max(110, 260 - late / 12) * (0.8 + this.luck() * 0.4);
-    return pick(FED_UP, this.luck());
+    return pick(thrilled ? RIVETED : FED_UP, this.luck());
   }
 }
 

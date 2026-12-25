@@ -50,6 +50,7 @@ export class Sfx {
   clank(dur = 0.05) { this.noise(3400, dur, 0.16); this.noise(420, 0.09, 0.4); } // a plated footfall
   dodge() { this.noise(600, 0.16, 0.4); }
   parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
+  foil() { this.tone('triangle', 740, 733, 0.6, 0.14); this.tone('triangle', 1109, 1100, 0.7, 0.1, 0.05); this.noise(3800, 0.22, 0.3); } // two spears ringing: only ever heard when a counter is turned aside
   lock() { this.noise(3200, 0.3, 0.4); this.tone('sawtooth', 420, 260, 0.25, 0.05); }
   push(ahead) { this.noise(2600, 0.06, 0.25); this.tone('square', 240 + ahead * 160, 200 + ahead * 140, 0.05, 0.05); }
   helm() { this.noise(2400, 0.08, 0.5); this.tone('square', 880, 860, 0.3, 0.07); this.tone('triangle', 1410, 1390, 0.45, 0.1, 0.01); } // struck like a bell

@@ -34,6 +34,12 @@ export const TUNE = {
   parryWindow: 14,     // move INTO the matching height this recently = parry
   parryRest: 18,       // hold still this long to earn another parry window
 
+  // A parried knight can still turn the counter aside by thrusting into it just before it lands: this many ticks before, for a
+  // low, mid or high one. The slower it is to come, the finer the timing. One press only: too early and the chance is gone.
+  // Nobody is ever told.
+  foilWindow: [9, 8, 6],
+  costFoil: 24,        // on top of the breath a parried thrust has already cost
+
   // The dodge is a sway, not a step: it makes them miss but gives little ground.
   dodge: 20,
   sway: [1.75, 1.25, 0.25], // ground given per tick: early, middle, settling
@@ -162,6 +168,10 @@ export const TUNE = {
   fedUp: 2700,         // 45 seconds
   rain: [[3300, 270], [3900, 130]], // from this tick of the round, something is thrown at one of them this often...
   riot: [[4200, 30], [4800, 14], [5400, 8]], // ...and from these everyone joins in, at both of them and all over the place
+  // But they will wait for as long as the spears keep meeting. Each time they do is worth this many ticks of patience, up to a
+  // limit. While it lasts the rain stays light, and a riot dies down at the speed it grew. See `due`.
+  thrill: 180,
+  thrillMost: 360,
   riotAim: 25,         // how many in a hundred of those are thrown at somebody, rather than just thrown
   riotSplat: 38,       // there is no time to be stunned for long
   pity: 120,           // what being hit by that is worth when they choose whom to throw at next
@@ -253,6 +263,7 @@ function freshState(side) {
     spent: false,       // this strike has already connected
     sinceMove: 999,     // ticks since the guard last changed
     parryAge: 999,      // ticks since the current parry window opened
+    foil: null,         // once parried: ticks since they thrust to turn the counter aside
     dodgeCd: 0,
     bufAttack: 0,
     bufDodge: 0,
@@ -292,6 +303,9 @@ function freshState(side) {
   };
 }
 
+/** Spears meeting, which is what the crowd came for. */
+const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'bind', 'slip', 'deflect']);
+
 export class Duel {
   constructor({ wounds = false } = {}) {
     this.wounds = wounds;
@@ -307,6 +321,8 @@ export class Duel {
     this.pelts = [];        // rotten things in the air: { id, at (whom), x (where it comes down), t, kind }
     this.peltN = 0;
     this.peltCd = 0;
+    this.thrill = 0;        // ticks for which the crowd is still caught up in the last exchange
+    this.forgiven = 0;      // how much of a long round they do not hold against anyone
     this.winner = null;     // 0, 1 or 'both' once a round is decided
     this.lastWay = null;    // how the last knight to fall went, so that the next goes differently
     this.events = [];
@@ -330,6 +346,7 @@ export class Duel {
           return;
         }
         if (inputs[i].attack && f.mute === 0) f.bufAttack = TUNE.buffer;
+        if (inputs[i].attack && f.state === 'stagger') f.foil ??= 0;
         if (inputs[i].dodge) f.bufDodge = TUNE.buffer;
         if (inputs[i].cry) f.bufCry = TUNE.buffer;
         if (inputs[i].sprint) { f.bufSprint = TUNE.buffer; f.sprintWay = inputs[i].sprint; }
@@ -378,6 +395,7 @@ export class Duel {
     f.t++;
     f.sinceMove++;
     f.parryAge++;
+    if (f.foil !== null) f.foil++;
     f.ran++;
     if (f.dodgeCd > 0) f.dodgeCd--;
     if (f.mute > 0) f.mute--;
@@ -709,9 +727,16 @@ export class Duel {
     });
   }
 
+  /** How long the round has felt. An exciting one never feels longer than when the first cabbage is due. */
+  get due() { return this.t - this.forgiven; }
+
   /** What comes over the rail, and at whom. */
   pelting(moves) {
-    const now = (stages) => stages.filter(([from]) => this.t >= from).pop()?.[1];
+    if (this.thrill > 0) {
+      this.thrill--;
+      this.forgiven = Math.max(0, Math.min(this.t - TUNE.rain[0][0], this.forgiven + 2));
+    }
+    const now = (stages) => stages.filter(([from]) => this.due >= from).pop()?.[1];
     const riot = now(TUNE.riot);
     const every = riot ?? now(TUNE.rain);
     if (this.phase !== 'fight' || (this.bind && !riot)) return;
@@ -754,7 +779,7 @@ export class Duel {
   }
 
   stepPelts() {
-    const riot = this.t >= TUNE.riot[0][0];
+    const riot = this.due >= TUNE.riot[0][0];
     for (const p of this.pelts) {
       p.t++;
       const under = p.t === TUNE.peltFlight && this.phase === 'fight'
@@ -949,10 +974,20 @@ export class Duel {
         (this.lethal(atk, def) ? dead : wounded).push(def);
       } else if (res === 'parry') {
         this.tried(def);
+        atk.foil = null;
         this.enter(atk, 'stagger', TUNE.stagger + this.overrun(atk));
         this.strain(atk, TUNE.costParried);
         this.freeze = 9;
         this.emit('parry', { who: def.side, x: x + def.dir * 14, height: def.guard });
+      } else if (res === 'foil') {
+        // Knocked aside at the last instant: nobody is hurt, and they start again.
+        this.tried(def);
+        this.enter(def, 'recoil', TUNE.clash);
+        this.enter(atk, 'recoil', TUNE.clash);
+        def.bufAttack = 0;
+        this.strain(def, TUNE.costFoil);
+        this.freeze = 9;
+        this.emit('foil', { who: def.side, x: x + def.dir * 14, height: atk.guard });
       } else if (atk.surge) {
         // Straight through it: no wound, but they are thrown back with their spear in the grass.
         const height = def.guard;
@@ -1008,6 +1043,7 @@ export class Duel {
     if (this.gap > TUNE.spearReach + TUNE.strikeReach + (atk.surge ? TUNE.surgeReach : 0)) return null;
     if (def.state === 'hurt') return null;
     if (def.state === 'dodge' && def.t <= dodgeSafe(def)) return null;
+    if (def.state === 'stagger' && def.foil !== null && def.foil <= TUNE.foilWindow[atk.guard] && !def.winded) return 'foil';
     if (def.state === 'guard' && def.armed && def.guard === atk.guard) {
       return def.parryAge <= TUNE.parryWindow ? 'parry' : 'block';
     }
@@ -1047,7 +1083,7 @@ export class Duel {
     this.bindCd = 0;
     this.spears = [];
     this.pelts = [];
-    this.peltCd = 0;
+    this.peltCd = this.thrill = this.forgiven = 0;
     this.fighters.forEach((f) => Object.assign(f, freshState(f.side), { favor: Math.trunc(f.favor / 2) })); // they half remember
     this.setPhase('ready');
     this.emit('ready');
@@ -1059,6 +1095,7 @@ export class Duel {
   }
 
   emit(type, data = {}) {
+    if (CONTACT.has(type)) this.thrill = Math.min(TUNE.thrillMost, this.thrill + TUNE.thrill);
     this.events.push({ type, ...data });
   }
 }

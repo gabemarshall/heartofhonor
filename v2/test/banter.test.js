@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABSENT, AWE, Awe, BORED, CRIES, FED_UP, FETCHED, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
+import { ABSENT, AWE, Awe, BORED, CRIES, FED_UP, FETCHED, HEARD, JEERS, LOVED, Mood, PLEAS, Patience, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...RIVETED, ...[...JEERS, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= (PLEAS.includes(line) || ABSENT.includes(line) ? 26 : 21), line); // nobody is hurrying someone on their knees
     assert.ok([...line].every((c) => known.has(c)), line);
   }
@@ -66,6 +66,14 @@ test('the crowd grumbles only once a round has dragged on, and then more and mor
   assert.equal(count(-1200), 0);
   const [early, later] = [count(0), count(2400)];
   assert.ok(early >= 4 && later > early && later <= 11, `${early} ${later}`);
+});
+
+test('while the spears keep meeting they are thrilled by a long round, not tired of it', () => {
+  const m = new Mood();
+  for (let i = 0; i < 40; i++) {
+    m.grumble = 0;
+    assert.ok((i % 2 ? RIVETED : FED_UP).includes(m.mutter(1, 900, i % 2 === 1)));
+  }
 });
 
 test('the first two lunges of a match amaze someone; after that it is old news', () => {

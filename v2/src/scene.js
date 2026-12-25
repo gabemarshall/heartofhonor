@@ -756,7 +756,7 @@ export class DuelScene extends Phaser.Scene {
 
   react(e) {
     this.crowd.react(e.type);
-    const loud = { hit: 1, slip: 0.7, parry: 0.5, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
+    const loud = { hit: 1, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
@@ -911,6 +911,13 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(120, 0.008);
         this.callout(e.who, 'Parry!');
         break;
+      case 'foil': // no word of what it was: only the ring of it
+        this.sound.play('hit', { volume: 0.9 });
+        this.sfx.foil();
+        this.strike(34, e.x, spotY);
+        cam.shake(130, 0.008);
+        this.slow = 140;
+        break;
       case 'wound':
         this.blood.explode(12, e.x, spotY);
         this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 6, 10);
@@ -1032,7 +1039,7 @@ export class DuelScene extends Phaser.Scene {
     if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind && !halt) {
       const jeer = this.scorn.tick(ticks, Scorn.aim(this.duel.fighters, TUNE.scorned), this.called);
       if (jeer) this.heckle(() => jeer);
-      const fed = this.mood.mutter(ticks, this.duel.t - TUNE.fedUp);
+      const fed = this.mood.mutter(ticks, this.duel.due - TUNE.fedUp, this.duel.thrill > 0);
       if (fed) this.heckle(() => fed);
       const [a, b] = this.duel.fighters;
       const star = Math.max(a.favor, b.favor) >= TUNE.favorLoved && a.favor !== b.favor ? Number(b.favor > a.favor) : null;
