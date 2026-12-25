@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, FETCHED, HEARD, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
+import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { Village } from './village.js';
 import { Marshal } from './marshal.js';
@@ -169,6 +169,7 @@ export class DuelScene extends Phaser.Scene {
     this.scorn = new Scorn();
     this.mood = new Mood();
     this.outrage = new Outrage();
+    this.hush = 0;         // ticks until someone finds words for a knight brought to one knee
     this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
     this.actIndex = 0;
     this.recorder = null;
@@ -929,6 +930,7 @@ export class DuelScene extends Phaser.Scene {
           this.marvel(1 - e.who);
         }
         if (e.down) {
+          this.hush = HUSH;
           this.sfx.clank(0.09);
           this.sfx.thud();
           this.dust.explode(10, e.x, GROUND - 1);
@@ -1049,6 +1051,7 @@ export class DuelScene extends Phaser.Scene {
     const complaint = this.duel.phase === 'fight' && this.mode !== 'title' && !halt ? this.patience.tick(ticks) : null;
     if (complaint) this.heckle(() => complaint);
     if (this.duel.phase === 'fight' && this.mode === 'play' && !this.duel.bind && !halt) {
+      if (this.hush > 0 && (this.hush -= ticks) <= 0 && this.duel.fighters.some(downed)) this.heckle(() => pick(DREAD, Math.random()), 2, 20);
       const { shirker } = this.duel;
       const shame = this.outrage.tick(ticks, shirker, this.called);
       if (shame) {

@@ -112,7 +112,7 @@ export const TUNE = {
   bleedMore: 300,      // what another low thrust takes off that...
   lastBreath: 90,      // ...though never the last of it
   finishWithin: 84,    // this close counts as staying to finish it
-  shirkAfter: 300,     // ticks of hanging back (five seconds) before the crowd turns, unless out of breath or without a spear
+  shirkAfter: 420,     // ticks of hanging back (seven seconds) before the crowd turns, unless out of breath or without a spear
   shirkCost: 5,        // favour lost for each tick after that...
   shirkLeast: -900,    // ...down to this
   shirkRest: 110,      // and they do not have to look far for another cabbage

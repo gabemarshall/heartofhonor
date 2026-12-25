@@ -17,7 +17,6 @@ export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 
 export const REMARKS = {
   straw: [0.09, ['He had a family!', 'Poor straw fellow!', 'He felt that!', 'Stuffing everywhere!', 'He never blinked!', 'My cow eats that!', 'He owed me money!', 'Do his hat again!']],
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
-  down: [0.7, ['Down!', 'Get up, get up!', "They're finished!", 'Oh no...', "It's over!", 'Stay down!']],
   bled: [0.5, ['Rest now.', 'Hats off.', 'Poor soul...', 'Brave to the end.', "Don't look, child."]],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
   foil: [0.4, ['How?!', 'Nobody blinked!', 'Did you see that?!', 'Impossible!', 'These two!', 'I had my eyes shut!']],
@@ -94,6 +93,9 @@ export const RIVETED = ['What a fight!', 'Neither will fall!', "I can't look awa
 
 // For a knight they have gone off: `@` is the name. Nobody ever explains why.
 export const JEERS = ['Come on, @!', 'Do something, @!', 'Scared, @?', 'Boo, @!', "Where's he going!?", "@'s running away!", 'Gran fights better!', 'Coward!', 'Other way, @!', 'Wake up, @!'];
+// Someone is down on one knee and still alive. Nobody makes a sound, and then one of them does.
+export const DREAD = ["I can't watch!", "They're still alive!", 'Oh no...', 'Get up, get up!', "Don't look, child!", 'Is it over?', 'Heaven help them.'];
+export const HUSH = 110;               // ticks before anyone finds their voice
 // For someone who has the other on one knee, and will not come and finish it. Nobody says what it changes; they only hate it.
 export const FINISH = ['Finish him!', 'Come on, finish him!', 'End it, @!', 'Shame, @!', 'Mercy, @, end it!', "He's on his knee!", 'Get in there!', 'Coward!', 'Boo, @!', 'Have you no heart?!', "Don't just watch!", 'What are you doing?!', 'Still scared, @?', 'SHAME!'];
 // Along with something from the bottom of the basket.
@@ -179,6 +181,7 @@ export function cry({ x, who, kind, crippled, down }) {
 
 /** What an onlooker says about it, or null, which is most of the time. */
 export function remark(event, luck = Math.random) {
-  const [chance, lines] = REMARKS[event.down ? 'down' : event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
+  if (event.down) return null; // see DREAD
+  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
   return luck() < chance ? pick(lines, luck()) : null;
 }
