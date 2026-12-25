@@ -15,4 +15,11 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   Leave it until someone lands it every time.
 - **Losing the spear by accident, and real unarmed fighting.** Part of the original idea in 2013.
 - **More than four in a tournament.** The bracket is written for exactly four, one fight at a time.
-- **Apps for iOS and Android.** Once the game itself has settled.
+- **Notifications, matching, then an app,** in that order. Each step is of use without the next, and nearly all of it carries over.
+  1. *Tell me when someone joins my room.* iPhones allow this for a web app on the Home Screen (iOS 16.4 on), once the player has tapped to
+     allow it. No accounts: the server keeps that phone's push address with the room.
+  2. *Play a stranger.* A queue on the server. The hard part is enough people being there at once, which is what step 1 is for.
+  3. *Apps for iOS and Android,* once the rules have settled: the same game wrapped with Capacitor, with its files built in, plus push,
+     haptics and invite links that open it. Apple turns away bare websites, so those extras matter; check its rules at the time.
+     Beware: online players need identical rules, and an app will lag behind the website. Either it fetches new game code itself,
+     or the server keeps older versions playable for a while.
