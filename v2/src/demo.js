@@ -57,7 +57,7 @@ export const ACTS = [
   {
     title: 'Answer the leap', note: 'The loser starts low. Rise to meet it', gap: 96, ticks: 330,
     red: both(play({}, [[10, 40, IN[0]]]), every(7, 40, 97), play({ 122: A, 127: A })),
-    blue: play({ 141: UP, 172: A }, [[10, 40, IN[1]]]), expect: ['bind', 'shove', 'leap', 'parry', 'hit'],
+    blue: play({ 141: UP, 165: UP, 168: A }, [[10, 40, IN[1]]]), expect: ['bind', 'shove', 'leap', 'parry', 'hit'],
   },
   {
     title: 'Slip', note: 'Dodge at the very brink, and they fall past you', gap: 96, ticks: 330,

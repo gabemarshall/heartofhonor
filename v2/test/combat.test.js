@@ -94,11 +94,15 @@ test('wounds: a leg hit does not finish someone who is bleeding, but a body hit 
   assert.ok(has(stab(e, 1), 'hit'));
 });
 
-test('wounds: any hit on a parried knight kills', () => {
-  const d = duel(58, W);
-  const f = d.fighters[1];
-  f.state = 'stagger'; f.t = 0; f.len = TUNE.stagger;
-  assert.ok(has(stab(d, 0), 'hit'));
+test('wounds: a counter on a parried knight always lands, but only a high one kills outright', () => {
+  const counter = (height, state = 'stagger', before = {}) => {
+    const d = duel(58, W);
+    Object.assign(d.fighters[1], { state, t: 0, len: TUNE[state] }, before);
+    return stab(d, height);
+  };
+  assert.ok(has(counter(0), 'wound') && has(counter(1), 'wound') && has(counter(2), 'hit'));
+  assert.ok(has(counter(1, 'stagger', { legs: 1 }), 'hit'), 'mid finishes the wounded, as ever');
+  assert.ok(has(counter(0, 'stumble'), 'hit'), 'falling past someone who slipped you is still the end');
 });
 
 test('wounds: low is the quickest thrust, high the slowest, and feinting cannot cheat that', () => {

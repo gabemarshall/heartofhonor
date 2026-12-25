@@ -32,7 +32,8 @@ match and revealed at the end.
 **The rules:** first to three rounds. (`Duel` can still play the old one-hit game, but no menu offers it.)
 A high thrust kills but is slow and easy to see coming, and a mid
 thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low thrust is quick and goes for the legs: once
-is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. Any hit after a parry kills.
+is a limp, twice leaves them crippled and winded for the rest of the round, and the third kills. A parry
+leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
 A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
 wound alone stops short of robbing you of your breath for good; two do not.

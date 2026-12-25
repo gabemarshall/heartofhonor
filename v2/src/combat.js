@@ -982,7 +982,7 @@ export class Duel {
   }
 
   lethal(atk, def) {
-    return !this.wounds || def.state === 'stagger' || def.state === 'stumble' || this.fatal(atk.guard, def);
+    return !this.wounds || def.state === 'stumble' || this.fatal(atk.guard, def);
   }
 
   /** In wounds mode, whether a blow at this height finishes them. */
