@@ -64,8 +64,9 @@ export class Knight {
     this.skewer = scene.add.image(0, 0, 'spear').setFlipX(side === 0).setOrigin(side === 1 ? 16.5 / 57 : 40.5 / 57, 0.5).setVisible(false);
     this.body = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, 1);
     this.wear(side);
-    this.stains = ['mid', 'low'].map((kind) => ({
-      kind, age: 0, sprite: scene.add.sprite(0, groundY, `stain_${kind}_0`, 0).setOrigin(0.5, 1).setFlipX(side === 1).setVisible(false),
+    // One sheet has every frame three times over for a wound to the body, as it spreads, and then for one to the legs.
+    this.stains = ['mid', 'low'].map((kind, i) => ({
+      kind, from: i * 3, age: 0, sprite: scene.add.sprite(0, groundY, 'stains', 0).setOrigin(0.5, 1).setFlipX(side === 1).setVisible(false),
     }));
     this.spear = scene.add.image(0, 0, 'spear').setFlipX(side === 1).setOrigin(side === 0 ? 16.5 / 57 : 40.5 / 57, 0.5);
     this.glint = scene.add.image(0, 0, 'glint').setVisible(false).setDepth(5);
@@ -269,7 +270,7 @@ export class Knight {
       this.body.setTexture(this.sheet, frame);
       for (const s of this.stains) {
         const stage = s.age < 40 ? 0 : s.age < 180 ? 1 : 2;
-        s.sprite.setTexture(`stain_${s.kind}_${stage}`, frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
+        s.sprite.setTexture('stains', (s.from + stage) * this.data.spears.length + frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
       }
     } else {
       const step = ((Math.floor(f.walked / 1.3) % 20) + 20) % 20;

@@ -7,6 +7,7 @@
 // The server uses this list too, to keep two people out of the same colours.
 
 import { putHeads } from './heads.js';
+import { copy, cut } from './sheets.js';
 
 const RED = ['e84e48', 'ea6b67', 'a5f788', 'f1fcb4', 'e63830'];
 
@@ -26,14 +27,19 @@ export const LIVERIES = [
 
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-const SHEETS = { red: [32, 32], red_moves: [64, 44], red_moves_bare: [64, 44] };
+const PACKED = { red_moves: 'moves', red_moves_bare: 'bare' }; // what moves.json calls them
 const SPARE = 3;            // big sheets kept after nobody is wearing them, in case they come back
 const images = {};          // drawings only ever copied from
 const made = [];            // the big sheets dyed so far, longest unused first
 let worn = new Set();       // ...and those in use
 
-/** Takes the drawings that are never shown as they are out of the graphics card's memory. Call once, when everything has loaded. */
-export function stash(scene) {
+/** Finds the frames in the packed drawings, and takes those that are never shown as they are out of the graphics card's memory.
+ *  Call once, when everything has loaded. */
+export function unpack(scene) {
+  const data = scene.cache.json.get('moves'), { moves, stains } = data.sheets;
+  cut(scene.textures.get('red_moves'), moves, data);
+  cut(scene.textures.get('blue_moves'), moves, data, { mirror: true });
+  cut(scene.textures.get('stains'), stains, data);
   for (const key of ['red_moves_bare', 'heads']) {
     images[key] = scene.textures.get(key).getSourceImage();
     scene.textures.remove(key);
@@ -46,7 +52,7 @@ const drawing = (scene, key) => images[key] ?? scene.textures.get(key).getSource
 export function undress() { worn = new Set(); }
 
 /** What a fighter wears: what `outfit` says, and the same with no helmet, made if they are not there yet.
- *  A sheet of every move takes 14 MB, so only the colours somebody is fighting in are ever made. */
+ *  Dyeing every move takes a moment, so only the colours somebody is fighting in are ever made. */
 export function clothe(scene, livery, side) {
   const o = outfit(livery, side);
   if (o.moves.endsWith('_dyed')) {
@@ -60,16 +66,13 @@ export function clothe(scene, livery, side) {
 /** What an onlooker wears. They only ever use a few `frames` of the moves, so theirs is a small sheet of just those, quick to make in the
  *  middle of a fight, when somebody walks up to watch. */
 export function plainclothes(scene, livery, frames) {
-  const name = `${LIVERIES[livery].key}_watching`, [w, h] = SHEETS.red_moves;
+  const name = `${LIVERIES[livery].key}_watching`, { width: w, height: h } = scene.cache.json.get('moves');
   if (!scene.textures.exists(name)) {
     const canvas = document.createElement('canvas');
     canvas.width = w * frames.length;
     canvas.height = h;
     const c = canvas.getContext('2d', { willReadFrequently: true });
-    frames.forEach((frame, i) => {
-      const { cutX, cutY, source } = scene.textures.getFrame('red_moves', frame);
-      c.drawImage(source.image, cutX, cutY, w, h, i * w, 0, w, h);
-    });
+    frames.forEach((frame, i) => copy(c, scene.textures.getFrame('red_moves', frame), i * w, 0));
     dye(c, livery);
     scene.textures.addSpriteSheet(name, canvas, { frameWidth: w, frameHeight: h });
   }
@@ -87,16 +90,17 @@ export function tidy(scene) {
 
 /** The name of a sheet in somebody's colours, facing right. */
 function dyed(scene, sheet, livery) {
-  const { key } = LIVERIES[livery], name = `${sheet.replace('red', key)}_dyed`, [frameWidth, frameHeight] = SHEETS[sheet];
+  const { key } = LIVERIES[livery], name = `${sheet.replace('red', key)}_dyed`, data = scene.cache.json.get('moves');
   if (!scene.textures.exists(name)) {
     const image = drawing(scene, sheet), canvas = document.createElement('canvas');
     canvas.width = image.width;
     canvas.height = image.height;
     const c = canvas.getContext('2d', { willReadFrequently: true });
     c.drawImage(image, 0, 0);
-    const heads = sheet === 'red_moves_bare' ? putHeads(c, drawing(scene, 'heads'), scene.cache.json.get('moves').heads, key, frameWidth, frameHeight) : [];
+    const heads = sheet === 'red_moves_bare' ? putHeads(c, drawing(scene, 'heads'), data.heads, key) : [];
     dye(c, livery, heads);
-    scene.textures.addSpriteSheet(name, canvas, { frameWidth, frameHeight });
+    if (PACKED[sheet]) cut(scene.textures.create(name, canvas), data.sheets[PACKED[sheet]], data);
+    else scene.textures.addSpriteSheet(name, canvas, { frameWidth: 32, frameHeight: 32 });
   }
   if (sheet !== 'red') {
     if (made.includes(name)) made.splice(made.indexOf(name), 1);
@@ -108,9 +112,8 @@ function dyed(scene, sheet, livery) {
 
 /** A small picture of a knight, for choosing one: part of a frame of the moves, on `canvas`. */
 export function portrait(scene, canvas, livery, frame, x, y) {
-  const { cutX, cutY, source } = scene.textures.getFrame('red_moves', frame), { width, height } = canvas;
   const c = canvas.getContext('2d', { willReadFrequently: true });
-  c.drawImage(source.image, cutX + x, cutY + y, width, height, 0, 0, width, height);
+  copy(c, scene.textures.getFrame('red_moves', frame), -x, -y);
   dye(c, livery);
   return canvas;
 }

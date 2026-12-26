@@ -15,7 +15,7 @@ import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
-import { LIVERIES, stash, tidy, undress } from './livery.js';
+import { LIVERIES, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
@@ -72,13 +72,11 @@ export class DuelScene extends Phaser.Scene {
     this.load.setPath('assets/');
     for (const key of ['red', 'blue']) {
       this.load.spritesheet(key, file(`${key}.png`), { frameWidth: 32, frameHeight: 32 });
-      this.load.spritesheet(`${key}_moves`, file(`${key}_moves.png`), { frameWidth: 64, frameHeight: 44 });
+      this.load.image(`${key}_moves`, file(`${key}_moves.png`)); // packed: src/sheets.js
     }
     this.load.image('red_moves_bare', file('red_moves_bare.png')); // dyed for whoever is fighting: src/livery.js
     this.load.image('heads', file('heads.png'));
-    for (const kind of ['mid', 'low']) {
-      for (let i = 0; i < 3; i++) this.load.spritesheet(`stain_${kind}_${i}`, file(`stain_${kind}_${i}.png`), { frameWidth: 64, frameHeight: 44 });
-    }
+    this.load.image('stains', file('stains.png'));
     this.load.json('moves', file('moves.json'));
     this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.image('spear', file('spear.png'));
@@ -93,7 +91,7 @@ export class DuelScene extends Phaser.Scene {
     this.stamp('stalk', ['###']);
     this.stamp('coin', COIN);
     GLEAM.forEach((rows, i) => this.stamp(`gleam_${i}`, rows));
-    stash(this);
+    unpack(this);
 
     // Back to front. Each plane slides past at its own pace: sky, hills and keep, the village, then the field.
     this.view = new View(this);

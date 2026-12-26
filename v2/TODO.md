@@ -15,6 +15,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   Leave it until someone lands it every time.
 - **Losing the spear by accident, and real unarmed fighting.** Part of the original idea in 2013.
 - **Choosing your own hair and face,** for show only. The heads are a layer of their own already (`src/heads.js`).
+- **Recolouring knights as they are drawn,** only if speed or memory ever becomes a problem. Now each colour somebody is fighting in gets its own
+  copy of the drawings (about 3 MB). Instead there could be one set, with the graphics chip swapping the colours as it draws. Worth it for
+  a great many colours or outfits on screen at once. It is more work, and needs testing on a range of phones.
 - **More than four in a tournament.** The bracket is written for exactly four, one fight at a time.
 - **Notifications, matching, then an app,** in that order. Each step is of use without the next, and nearly all of it carries over.
   1. *Tell me when someone joins my room.* iPhones allow this for a web app on the Home Screen (iOS 16.4 on), once the player has tapped to

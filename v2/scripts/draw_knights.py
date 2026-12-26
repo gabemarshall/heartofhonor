@@ -1,6 +1,6 @@
 """Draws the combat animations by posing a pixel puppet made from the original knight.
 
-    python3 v2/scripts/draw_knights.py            writes red_moves.png, blue_moves.png, stains, moves.json
+    python3 v2/scripts/draw_knights.py            writes red_moves.png, blue_moves.png, red_moves_bare.png, stains.png, heads.png, moves.json
     python3 v2/scripts/draw_knights.py --review F H  also writes an enlarged sheet to F at height H (0-2)
 
 Coordinates are those of the original 32x32 frames: body centre x=16, soles on row 31, facing right.
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parents[1] / "public/assets"
 W, H, OX, OY = 64, 44, 16, 12          # frame size, and where the original 32x32 sits in it
-COLS = 16                             # few enough rows that the sheet stays under 4096 pixels, the most some phones can take
+ACROSS, TALLEST = 512, 4096            # how wide the packed sheets are, and the tallest picture some phones can take
 ANGLE = [11, 0, -11]                   # guard angle for low / mid / high; + points the tip down
 
 RED = dict(a="e84e48", b="ea6b67", c="262626", d="a5f788", e="f7c28c", f="434343", g="f1fcb4",
@@ -40,7 +40,7 @@ HEADS = dict(
     crest={5: "...H...", 6: "..HHH..", 7: ".HHHH..", 8: ".DHHF..", 9: ".HFFFF.", 10: ".DFFFF.", 11: "...FFF.", 12: "...FF.."},
 )
 MARKS = dict(H="ff00ff", D="cc00cc", F="00ff00", S="c41f1f")   # in heads.png, for src/heads.js to change; the last is blood
-TILE, HEADS_ACROSS = 16, 128
+TILE, HEADS_ACROSS = 16, 16
 
 
 def head_of(style, dead):
@@ -960,6 +960,47 @@ def paint(cv, pal, mirror=False):
     return im.transpose(Image.FLIP_LEFT_RIGHT) if mirror else im
 
 
+class Sheet:
+    """Drawings packed tightly: no empty space round them, and never the same one twice. src/sheets.js reads what `layout` says."""
+
+    def __init__(self):
+        self.cells, self.views, self.frames = {}, {}, []
+
+    def add(self, cv, key=None):
+        """The next frame. `key`: anything else that must be the same for two drawings to be."""
+        cv = cv or {(-OX, -OY): None}                     # nothing at all is one empty pixel
+        xs, ys = [x for x, _ in cv], [y for _, y in cv]
+        left, top = min(xs), min(ys)
+        w, h = max(xs) - left + 1, max(ys) - top + 1
+        assert left >= -OX and top >= -OY and left + w <= W - OX and top + h <= H - OY, "pixels outside the frame"
+        cell = (w, h, tuple(sorted((x - left, y - top, c) for (x, y), c in cv.items() if c)), key and (key[0], key[1] - left, key[2] - top))
+        self.cells.setdefault(cell, None)
+        view = (cell, left + OX, top + OY)
+        self.frames.append(self.views.setdefault(view, len(self.views)))
+
+    def pack(self):
+        """Tallest first, in rows, a clear pixel between them so that none ever shows at another's edge."""
+        x, y, tall = 1, 1, 0
+        for cell in sorted(self.cells, key=lambda c: (-c[1], -c[0])):
+            w, h = cell[:2]
+            if x + w + 1 > ACROSS:
+                x, y, tall = 1, y + tall + 1, 0
+            self.cells[cell] = (x, y)
+            x, tall = x + w + 1, max(tall, h)
+        self.size = (ACROSS, y + tall + 1)
+        assert self.size[1] <= TALLEST, "too tall for some phones: make ACROSS bigger"
+
+    def image(self, pal, mirror=False):
+        im = Image.new("RGBA", self.size)
+        for (w, _, pixels, _), (X, Y) in self.cells.items():
+            for x, y, c in pixels:
+                im.putpixel((X + (w - 1 - x if mirror else x), Y + y), tuple(bytes.fromhex(pal[c])) + (255,))
+        return im
+
+    def layout(self):
+        return dict(views=[[*self.cells[cell], cell[0], cell[1], left, top] for cell, left, top in self.views], frames=self.frames)
+
+
 def main():
     frames, moves, spears = [], {}, []
     for name, fn in MOVES.items():
@@ -967,35 +1008,45 @@ def main():
         for h in range(3):
             for _, pose in fn(h):
                 frames.append((pose, h))
-    rows = -(-len(frames) // COLS)
-    size = (W * COLS, H * rows)
-    sheets = {k: Image.new("RGBA", size) for k in ("red_moves", "blue_moves", "red_moves_bare")}
-    tiles = Image.new("RGBA", (TILE * HEADS_ACROSS, TILE * -(-len(frames) * len(HEADS) // HEADS_ACROSS)))
-    places = []                        # where each frame's head goes in it
-    stains = {f"stain_{k}_{s}": Image.new("RGBA", size) for k in STAIN for s in range(3)}
-    for i, (pose, h) in enumerate(frames):
-        at = (i % COLS * W, i // COLS * H)
+    knight, bare, stains = Sheet(), Sheet(), Sheet()
+    sets = {}                          # every different way a head is held, in all the styles
+    for pose, h in frames:
         cv, spear = draw(pose, h)
         spears.append([spear["x"], spear["y"], spear["a"]])
-        sheets["red_moves"].paste(paint(cv, RED), at)
-        sheets["blue_moves"].paste(paint(cv, BLUE, True), at)
+        knight.add(cv)
         # Nobody's head at all, and then all the heads by themselves: put together, and dyed, in src/heads.js.
-        sheets["red_moves_bare"].paste(paint(draw(pose, h, head="none")[0], RED), at)
         heads = [{q: c for q, c in draw(pose, h, head=style)[0].items() if c in MARKS} for style in HEADS]
-        xs, ys = [[q[k] for cv in heads for q in cv] or [0] for k in (0, 1)]
-        assert max(xs) - min(xs) < TILE and max(ys) - min(ys) < TILE, "a head too big for its tile"
-        places.append([min(xs) + OX, min(ys) + OY])
-        for n, cv in enumerate(heads):
-            k = i * len(HEADS) + n
-            for (x, y), c in cv.items():
-                tiles.putpixel((k % HEADS_ACROSS * TILE + x - min(xs), k // HEADS_ACROSS * TILE + y - min(ys)), tuple(bytes.fromhex(MARKS[c])) + (255,))
-        for key, sheet in stains.items():
-            _, kind, stage = key.split("_")
-            wet, _ = draw(pose, h, (kind, int(stage)))
-            sheet.paste(paint({q: c for q, c in wet.items() if c in "st"}, RED), at)
-    for name, im in {**sheets, **stains, "heads": tiles}.items():
+        body = draw(pose, h, head="none")[0]
+        if any(heads):
+            x0, y0 = [min(q[k] for cv in heads for q in cv) for k in (0, 1)]
+            assert all(x - x0 < TILE and y - y0 < TILE for cv in heads for x, y in cv), "a head too big for its tile"
+            held = tuple(tuple(sorted((x - x0, y - y0, c) for (x, y), c in cv.items())) for cv in heads)
+            # The room it needs is part of the drawing.
+            bare.add({**{q: None for cv in heads for q in cv}, **body}, (sets.setdefault(held, len(sets)), x0, y0))
+        else:
+            bare.add(body)
+    # Every stage of every wound, one after another in the order of STAIN.
+    for kind in STAIN:
+        for stage in range(3):
+            for pose, h in frames:
+                stains.add({q: c for q, c in draw(pose, h, (kind, stage))[0].items() if c in "st"})
+    for sheet in (knight, bare, stains):
+        sheet.pack()
+    tiles = Image.new("RGBA", (TILE * HEADS_ACROSS, TILE * -(-len(sets) * len(HEADS) // HEADS_ACROSS)))
+    for held, n in sets.items():
+        for i, pixels in enumerate(held):
+            k = n * len(HEADS) + i
+            for x, y, c in pixels:
+                tiles.putpixel((k % HEADS_ACROSS * TILE + x, k // HEADS_ACROSS * TILE + y), tuple(bytes.fromhex(MARKS[c])) + (255,))
+    # For each drawing with a head: where it goes on the sheet, and which way of holding it.
+    places = [[X + cell[3][1], Y + cell[3][2], cell[3][0]] for cell, (X, Y) in bare.cells.items() if cell[3]]
+    pictures = dict(red_moves=knight.image(RED), blue_moves=knight.image(BLUE, True), red_moves_bare=bare.image(RED), stains=stains.image(RED), heads=tiles)
+    for name, im in pictures.items():
         im.save(OUT / f"{name}.png", optimize=True)
-    (OUT / "moves.json").write_text(json.dumps(dict(width=W, height=H, moves=moves, spears=spears, heads=dict(styles=list(HEADS), size=TILE, across=HEADS_ACROSS, at=places)), separators=(",", ":")))
+    (OUT / "moves.json").write_text(json.dumps(dict(
+        width=W, height=H, moves=moves, spears=spears, sheets=dict(moves=knight.layout(), bare=bare.layout(), stains=stains.layout()),
+        heads=dict(styles=list(HEADS), size=TILE, across=HEADS_ACROSS, at=places)), separators=(",", ":")))
+    size = {name: im.size for name, im in pictures.items()}
     print(len(frames), "frames", size)
     if "--review" in sys.argv:
         path, height = sys.argv[sys.argv.index("--review") + 1:][:2]

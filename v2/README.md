@@ -184,6 +184,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/saved.js`: saved fights, and the rules they need. `src/rules.js`: those rules, as text.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.
+  It cuts the empty space off each drawing, keeps identical ones once, and packs them together. `src/sheets.js` finds them again, so the rest of the
+  game still asks for a frame by its number. The sheets are about a fifth as tall as the most some phones can take, which leaves room for 100 or more new deaths.
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
 - `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
   an open room, `cup.js` a tournament, `chat.js` the talking,

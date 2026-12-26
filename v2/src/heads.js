@@ -19,13 +19,13 @@ export const HEADS = {
   rust: ['long', 0x9a948c, 0x6c665e, 0xd09468],
 };
 
-/** Puts the head of whoever wears `key` on every frame of the headless sheet drawn on `c`. Returns the colours still to be changed, as
+/** Puts the head of whoever wears `key` on every frame of the headless sheet drawn on `c`: `at` is where each one goes and how it is held. Returns the colours still to be changed, as
  *  [from, to], for the dyeing that comes next. */
-export function putHeads(c, image, { styles, size, across, at }, key, frameWidth, frameHeight) {
-  const [style, ...colours] = HEADS[key], n = styles.indexOf(style), columns = c.canvas.width / frameWidth;
-  at.forEach(([x, y], i) => {
-    const k = i * styles.length + n, w = Math.min(size, frameWidth - x), h = Math.min(size, frameHeight - y); // never into the next frame
-    c.drawImage(image, k % across * size, Math.floor(k / across) * size, w, h, i % columns * frameWidth + x, Math.floor(i / columns) * frameHeight + y, w, h);
+export function putHeads(c, image, { styles, size, across, at }, key) {
+  const [style, ...colours] = HEADS[key], n = styles.indexOf(style);
+  at.forEach(([x, y, held]) => {
+    const k = held * styles.length + n;
+    c.drawImage(image, k % across * size, Math.floor(k / across) * size, size, size, x, y, size, size);
   });
   return MARKS.map((from, i) => [from, colours[i]]);
 }
