@@ -106,5 +106,41 @@
    "city": 10,
    "throne": 13.89
   }
+ },
+ {
+  "sha": "5d2021e7d824e7d2d59d5016c900549f6cbd7b0a",
+  "date": "2026-12-26",
+  "title": "Say so while a video is being made, and never throw one away",
+  "art": 9.984027999999991,
+  "most": 16.373787999999987,
+  "sound": 24.694784,
+  "download": 1.554159,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.525,
+   "plain": 0.807,
+   "street": 0.87,
+   "snow": 1.011,
+   "rain": 0.897,
+   "thunderstorm": 0.942,
+   "fog": 0.85,
+   "city": 0.927,
+   "throne": 0.926
+  },
+  "pictures": {
+   "title": 9.98,
+   "plain": 9.98,
+   "street": 16.37,
+   "snow": 11.25,
+   "rain": 10.3,
+   "thunderstorm": 10.53,
+   "fog": 10.34,
+   "city": 10,
+   "throne": 13.89
+  }
  }
 ]
