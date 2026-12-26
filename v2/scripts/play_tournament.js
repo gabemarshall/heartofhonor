@@ -46,6 +46,7 @@ await ann.keyboard.press('3');
 await ann.getByPlaceholder('Your name').fill('Ann');
 await shot(ann, 'c1-menu');
 await ann.getByText(/^Weather/).click(); // snow
+await ann.getByText(/^Arena/).click(); // Elderwood
 await ann.getByRole('button', { name: 'Tournament' }).click();
 const code = await ann.locator('.code').textContent();
 for (const p of [bob, cy]) {

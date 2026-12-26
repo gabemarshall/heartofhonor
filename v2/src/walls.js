@@ -57,9 +57,9 @@ function paint(scene, groundY) {
 export const walled = (x) => x < WORLD.left + WALL - 4 || x > WORLD.right - WALL + 4;
 
 /** Adds both walls, and says where a torch would hang on each. */
-export function buildWalls(scene, groundY) {
+export function buildWalls(scene, groundY, tint = 0xffffff) {
   paint(scene, groundY);
-  scene.add.image(WORLD.left, TOP, 'wall').setOrigin(0);
-  scene.add.image(WORLD.right, TOP, 'wall').setOrigin(1, 0).setFlipX(true);
+  scene.add.image(WORLD.left, TOP, 'wall').setOrigin(0).setTint(tint);
+  scene.add.image(WORLD.right, TOP, 'wall').setOrigin(1, 0).setFlipX(true).setTint(tint);
   return [WORLD.left + WALL - 13, WORLD.right - WALL + 13].map((x) => ({ x, y: 104 }));
 }

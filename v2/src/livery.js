@@ -25,6 +25,11 @@ export const LIVERIES = [
   { key: 'rust', name: 'Rust', tint: 0xc98a5a, dye: ['a85c34', 'd79a6a', 'ffd8a0', '7d4022', 'f0c48a'] },
 ];
 
+/** The last one, whom nobody may choose to be. `more`: his armour is gold where theirs is steel. No plume: see regalia.js. */
+export const KING = LIVERIES.length;
+const EVERYONE = [...LIVERIES, { key: 'king', name: 'The King', tint: 0xffd84a, dye: [null, null, 'ff5a3c', 'ffc62e', 'c81e38'], more: { 262626: 'b87a1c', 434343: 'e8a82a', 535353: 'ffe070', '6d5529': 'ffe9a0', '311f08': '8a5410' } }];
+export const wearer = (i) => EVERYONE[i];
+
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 const PACKED = { red_moves: 'moves', red_moves_bare: 'bare' }; // what moves.json calls them
@@ -66,7 +71,7 @@ export function clothe(scene, livery, side) {
 /** What an onlooker wears. They only ever use a few `frames` of the moves, so theirs is a small sheet of just those, quick to make in the
  *  middle of a fight, when somebody walks up to watch. */
 export function plainclothes(scene, livery, frames) {
-  const name = `${LIVERIES[livery].key}_watching`, { width: w, height: h } = scene.cache.json.get('moves');
+  const name = `${EVERYONE[livery].key}_watching`, { width: w, height: h } = scene.cache.json.get('moves');
   if (!scene.textures.exists(name)) {
     const canvas = document.createElement('canvas');
     canvas.width = w * frames.length;
@@ -90,7 +95,7 @@ export function tidy(scene) {
 
 /** The name of a sheet in somebody's colours, facing right. */
 function dyed(scene, sheet, livery) {
-  const { key } = LIVERIES[livery], name = `${sheet.replace('red', key)}_dyed`, data = scene.cache.json.get('moves');
+  const { key } = EVERYONE[livery], name = `${sheet.replace('red', key)}_dyed`, data = scene.cache.json.get('moves');
   if (!scene.textures.exists(name)) {
     const image = drawing(scene, sheet), canvas = document.createElement('canvas');
     canvas.width = image.width;
@@ -121,11 +126,12 @@ export function portrait(scene, canvas, livery, frame, x, y) {
 /** Changes the red knight's colours for a livery's, and any `more`, given as [from, to]. */
 function dye(c, livery, more = []) {
   const pixels = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
-  const to = new Map([...RED.map((hex, i) => [parseInt(hex, 16), rgb(LIVERIES[livery].dye[i])]), ...more.map(([from, n]) => [from, [n >> 16, (n >> 8) & 255, n & 255]])]);
+  const { dye: colours, more: extra = {} } = EVERYONE[livery];
+  const to = new Map([...RED.map((hex, i) => [parseInt(hex, 16), colours[i] ? rgb(colours[i]) : [0, 0, 0, 0]]), ...Object.entries(extra).map(([from, hex]) => [parseInt(from, 16), rgb(hex)]), ...more.map(([from, n]) => [from, [n >> 16, (n >> 8) & 255, n & 255]])]);
   const d = pixels.data;
   for (let i = 0; i < d.length; i += 4) {
     const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-    if (next) [d[i], d[i + 1], d[i + 2]] = next;
+    if (next) { [d[i], d[i + 1], d[i + 2]] = next; if (next.length > 3) d[i + 3] = 0; }
   }
   c.putImageData(pixels, 0, 0);
 }
@@ -133,7 +139,7 @@ function dye(c, livery, more = []) {
 /** Which sheets to use for a livery on a side, and whether they need turning round.
  *  Red on the left and Blue on the right are the original art, untouched. */
 export function outfit(livery, side) {
-  const { key } = LIVERIES[livery];
+  const { key } = EVERYONE[livery];
   if (livery === side) return { walk: key, moves: `${key}_moves`, flip: false };
   return { walk: `${key}_dyed`, moves: `${key}_moves_dyed`, flip: side === 1 };
 }

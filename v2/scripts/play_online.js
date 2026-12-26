@@ -22,6 +22,7 @@ await shot(red, '1-title');
 await red.keyboard.press('3');
 await shot(red, '2-lobby');
 await red.getByText(/^Weather/).click(); // snow
+await red.getByText(/^Arena/).click(); // Elderwood
 await red.getByText('Create room').click();
 const code = await red.locator('.code').textContent();
 await shot(red, '3-waiting');
@@ -31,6 +32,7 @@ await blue.getByText('Join room').tap();
 await blue.waitForFunction(() => HOH.scene.online?.session.tick > 5);
 await shot(blue, '5-ready');
 for (const p of [red, blue]) if (await p.evaluate(() => HOH.scene.weather.kind) !== 'snow') throw new Error('it is not snowing');
+for (const p of [red, blue]) if (await p.evaluate(() => HOH.scene.arena) !== 'green') throw new Error('not in Elderwood');
 // Random but real button presses, through the same controls a player uses.
 const mash = (p) => p.evaluate(() => {
   const c = HOH.scene.controls, key = (t, code) => dispatchEvent(new KeyboardEvent(t, { code }));
@@ -78,6 +80,8 @@ console.log('leaving works');
 // Local play against a bot still runs.
 await red.getByText('Cancel').click();
 await red.getByText('Back').click();
+await red.keyboard.press('ArrowDown'); // past Story Mode
+await red.waitForTimeout(200);
 await red.keyboard.press('Enter');
 await red.waitForFunction(() => HOH.scene.page === 'setup');
 await red.waitForTimeout(200);

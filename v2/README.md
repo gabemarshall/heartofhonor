@@ -37,6 +37,15 @@ some weather, and picks again for each match. Online, whoever makes the room cho
 `weather` what it turned out to be). It is only to look at and listen to: the rules know nothing of it. Saved fights remember theirs. It is in `src/weather.js`,
 and the snow that knights plough through and that settles on them when they stand still is in `src/drift.js`.
 
+**Story mode:** pick a knight, and fight through every other knight's realm to the King's throne room. How far you have got is remembered. The road
+is `ORDER` in `src/realms/list.js`; who is how good is `LADDER` in `src/story.js`, from 0, a beginner, through 3, the same as Hard, to the King at 3.6.
+Nobody has to conquer their own realm. There is no story yet, and the King has no moves of his own.
+
+**Arenas:** the village, eleven realms and the throne room, or random, chosen beside the weather. Online, whoever makes the room chooses (`venue` is
+what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
+the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. No weather gets into the throne room. The King's crown,
+cloak and shine are `src/regalia.js`; nobody can choose to be him.
+
 **One player:** you are Red and may use either side of the keyboard. Your opponent's temperament is picked at random each
 match and revealed at the end.
 

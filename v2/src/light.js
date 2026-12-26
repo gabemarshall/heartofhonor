@@ -42,6 +42,9 @@ export class Light {
    *  the street. `seen` (0 to 1) is how much of it shows past whatever is nearer. `plane` is the container it hangs in, if not the world itself. `level` (0 to about 1) is read afresh each repaint. */
   constructor(scene, view, h, groundY, lamps, street) {
     const w = view + SPARE * 2;
+    const { realm } = scene;
+    this.low = realm?.dusk ?? DUSK;
+    const warmth = realm?.warm ?? WARM;
     Object.assign(this, { w, h: h - TOP, view, street, clock: EVERY, left: -1e9 }); // nowhere near, so the first repaint is done at once
     const direct = !!scene.sys?.renderer?.gl; // else through a canvas, for want of WebGL
     const layer = (key, mode) => {
@@ -103,8 +106,11 @@ export class Light {
     this.sum = new Float32Array(w * this.h);  // ...and in the one on show
     this.part = PARTS;                        // how much of the repaint is done; PARTS when there is none
     this.duskOf = new Uint32Array(this.h * 16); // by row and shade
-    this.warmOf = Uint32Array.from({ length: 256 }, (_, g) => ink((k) => WARM[k] * (g / GLOWS)));
+    this.warmOf = Uint32Array.from({ length: 256 }, (_, g) => ink((k) => warmth[k] * (g / GLOWS)));
   }
+
+  /** Everything it draws with, back to front. */
+  get parts() { return [this.above, this.dusk.img, this.warm.img, this.bolt]; }
 
   /** Steel on steel at (x, y). `power`: 0 to 1. */
   flash(x, y, power) {
@@ -157,7 +163,7 @@ export class Light {
     // The moon sets how dark it is away from the lamps, near the rooftops and near the ground.
     this.moon = moon;
     const high = SKY.map((v) => 1 - (1 - v) * (1 - moon));
-    const low = DUSK.map((v, k) => HIDDEN[k] + (v - HIDDEN[k]) * moon);
+    const low = this.low.map((v, k) => HIDDEN[k] + (v - HIDDEN[k]) * moon);
     const [r, g, b] = high.map((v) => Math.round(v * 255));
     this.sky = (r << 16) | (g << 8) | b;
     if (this.mixed === moon) return;

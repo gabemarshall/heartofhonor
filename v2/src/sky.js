@@ -13,7 +13,7 @@ const LANES = [
   { y: 66, speed: 2.1, gap: 760, sizes: [[62, 20], [80, 24]] },               // these only take a bite
   { y: 34, speed: 4.3, gap: 430, sizes: [[46, 9], [70, 11], [34, 8]] },       // high wisps, clear of it
 ];
-const SHADES = ['#2c2044', '#392a55', '#4a3868', '#62507f']; // belly to lit crown
+const NIGHT = ['#2c2044', '#392a55', '#4a3868', '#62507f']; // belly to lit crown
 
 const random = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
@@ -82,6 +82,7 @@ export class Sky {
   constructor(scene) {
     this.moon = 1;
     // A halo, so the moon looks like the light it is.
+    this.realm = scene.realm;
     const tex = scene.textures.createCanvas('halo', 96, 96);
     const c = tex.getContext();
     for (let r = 47; r > MOON.r; r -= 4) {
@@ -91,6 +92,7 @@ export class Sky {
     tex.refresh();
     this.halo = scene.add.image(MOON.x, MOON.y, 'halo').setBlendMode('ADD');
 
+    const SHADES = this.realm?.clouds ?? NIGHT;
     this.clouds = CLOUDS.map((cloud, n) => {
       const t = scene.textures.createCanvas(`cloud_${n}`, cloud.w, cloud.h);
       const g = t.getContext();
@@ -102,6 +104,7 @@ export class Sky {
   }
 
   draw(seconds = Date.now() / 1000) {
+    if (this.realm?.indoors) { this.halo.setVisible(false); this.clouds.forEach(({ img }) => img.setVisible(false)); return; }
     if (Math.abs(seconds - this.at) < 0.07) return; // they barely move three or four pixels in one
     this.at = seconds;
     this.moon = moonlight(seconds);

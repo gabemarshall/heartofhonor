@@ -31,10 +31,17 @@ export const LEVELS = {
   hard: { foil: 0.25, timing: 0.85, react: [9, 14], nerve: [10, 19], defend: 1.35, attack: 1.3, tap: 0.95, slip: 1.2, leap: 1.2 },
 };
 
-/** A style played at a level, as the `extra` for makeBot. */
+/** Somewhere between two levels: 0 is a beginner, 1 easy, 2 medium, 3 hard, and past that harder still, up to 4. */
+export function skilled(skill) {
+  const all = Object.values(LEVELS), i = Math.max(0, Math.min(all.length - 2, Math.floor(skill))), k = skill - i;
+  const blend = (a = 0, b = 0) => (Array.isArray(b) ? b.map((n, j) => Math.max(4, a[j] + (n - a[j]) * k)) : a + (b - a) * k);
+  return Object.fromEntries(Object.keys(all[2]).map((name) => [name, blend(all[i][name], all[i + 1][name])]));
+}
+
+/** A style played at a level, or at a skill from 0 up, as the `extra` for makeBot. */
 export function atLevel(style, level) {
   const t = STYLES[style];
-  const l = LEVELS[level];
+  const l = typeof level === 'number' ? skilled(level) : LEVELS[level];
   return {
     react: l.react, nerve: l.nerve, timing: l.timing, foil: l.foil,
     match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),

@@ -6,6 +6,7 @@
 import { MAX_INPUT, isInt, knightName, parse } from './room.js';
 import { claim } from '../src/livery.js';
 import { pick } from '../src/weather.js';
+import { pickArena } from '../src/realms/list.js';
 import { CHECK as TALK, hears } from '../src/online/chat.js';
 import { KEPT } from '../src/online/halt.js';
 
@@ -39,9 +40,9 @@ const CHECK = {
 export class Ring {
   kind = 'duel';
 
-  constructor(code, wounds, onEmpty = () => {}, forecast = 'none') {
-    // `forecast` is what they asked for, `weather` what it turned out to be
-    Object.assign(this, { code, wounds, onEmpty, forecast, weather: pick(forecast) });
+  constructor(code, wounds, onEmpty = () => {}, forecast = 'none', venue = 'village') {
+    // `forecast` and `venue` are what they asked for, `weather` and `arena` what those turned out to be
+    Object.assign(this, { code, wounds, onEmpty, forecast, venue, weather: pick(forecast), arena: pickArena(venue) });
     this.members = [];         // { id, token, name, livery, sock, timer }
     this.nextId = 1;
     this.seats = [null, null]; // the fighters' ids: Red's place, then Blue's
@@ -70,9 +71,9 @@ export class Ring {
   }
 
   tellAll() {
-    const { code, wounds, forecast, weather, m, live, fresh, seats, again, note, line, next, won, streak } = this;
+    const { code, wounds, forecast, weather, venue, arena, m, live, fresh, seats, again, note, line, next, won, streak } = this;
     const people = this.members.map((x) => ({ id: x.id, name: x.name, livery: x.livery, on: !!x.sock }));
-    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, forecast, weather, m, live, fresh, seats, again, note, line, next, won, streak, people }));
+    this.members.forEach((x) => this.send(x, { t: 'ring', you: x.id, code, wounds, forecast, weather, venue, arena, m, live, fresh, seats, again, note, line, next, won, streak, people }));
   }
 
   /** Returns their number, or null when there is no more room. */
@@ -112,7 +113,7 @@ export class Ring {
   }
 
   start() {
-    if (this.m) this.weather = pick(this.forecast); // the first fight has what they practised in
+    if (this.m) Object.assign(this, { weather: pick(this.forecast), arena: pickArena(this.venue) }); // the first fight has what they practised in
     this.m++;
     this.fresh = false;
     this.live = true;

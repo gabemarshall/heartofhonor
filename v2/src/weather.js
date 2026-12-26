@@ -126,9 +126,7 @@ export class Weather {
     scene.stamp('flake', ['##', '##']);
     scene.stamp('splash_0', ['.#.', '#.#']);
     scene.stamp('splash_1', ['#...#']);
-    const { sky } = scene.view.planes, [left, width] = span('sky');
-    this.cloud = scene.add.rectangle(left, 0, width, groundY + 4, 0, 0).setOrigin(0).setVisible(false);
-    sky.add(this.cloud);
+    this.veil();
 
     const drop = (where) => {
       const img = scene.add.image(0, 0, 'px').setOrigin(0).setScrollFactor(0).setVisible(false);
@@ -137,6 +135,23 @@ export class Weather {
     };
     this.drops = Object.fromEntries(['far', 'near'].map((where) => [where, Array.from({ length: Math.max(...Object.values(FALLING).map((f) => f[where].n)) }, () => drop(where))]));
     this.splashes = Array.from({ length: 24 }, () => ({ t: 99, x: 0, img: scene.add.image(0, 0, 'splash_0').setOrigin(0.5, 1).setVisible(false) }));
+  }
+
+  /** What hangs in the sky, before anything is hung there. */
+  veil() {
+    const [left, width] = span('sky');
+    this.cloud = this.scene.add.rectangle(left, 0, width, this.groundY + 4, 0, 0).setOrigin(0).setVisible(false);
+    this.scene.view.planes.sky.add(this.cloud);
+  }
+
+  /** The scenery has been pulled down and other scenery put up: whatever hung on it went with it. */
+  rehang(under) {
+    Object.assign(this.under, under);
+    for (const cap of this.caps ?? []) if (cap.scene) cap.destroy();
+    for (const key of ['village', 'rail', 'hills', 'wall']) if (this.scene.textures.exists(`${key}_snow`)) this.scene.textures.remove(`${key}_snow`);
+    this.caps = this.deck = this.lit = this.bolt = null;
+    this.veil();
+    this.set(this.kind);
   }
 
   /** Fog and settled snow take a moment to paint, so they wait until somebody asks for them. */
@@ -162,13 +177,15 @@ export class Weather {
   makeDeck() {
     if (this.deck) return;
     const { scene, groundY } = this, h = groundY + 4;
-    const tex = scene.textures.createCanvas('overcast', LAP, h), c = tex.getContext(), image = c.createImageData(LAP, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < LAP; x++) {
-      const n = Math.floor(overcast(x, y) * (CLOUDS.length - 1) + BAYER[(y & 3) * 4 + (x & 3)] * 0.7 + 0.5);
-      image.data.set([...CLOUDS[Math.max(0, Math.min(CLOUDS.length - 1, n))], 255], (y * LAP + x) << 2);
+    if (!scene.textures.exists('overcast')) {
+      const tex = scene.textures.createCanvas('overcast', LAP, h), c = tex.getContext(), image = c.createImageData(LAP, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < LAP; x++) {
+        const n = Math.floor(overcast(x, y) * (CLOUDS.length - 1) + BAYER[(y & 3) * 4 + (x & 3)] * 0.7 + 0.5);
+        image.data.set([...CLOUDS[Math.max(0, Math.min(CLOUDS.length - 1, n))], 255], (y * LAP + x) << 2);
+      }
+      c.putImageData(image, 0, 0);
+      tex.refresh();
     }
-    c.putImageData(image, 0, 0);
-    tex.refresh();
     this.deck = [0, 1].map(() => scene.add.image(0, 0, 'overcast').setOrigin(0));
     scene.view.planes.sky.add(this.deck);
   }
@@ -176,7 +193,7 @@ export class Weather {
   makeBolts() {
     if (this.bolt) return;
     const { scene } = this, h = 118;
-    for (let n = 0; n < BOLTS; n++) {
+    for (let n = 0; n < BOLTS && !scene.textures.exists(`bolt_${n}`); n++) {
       const tex = scene.textures.createCanvas(`bolt_${n}`, 96, h), c = tex.getContext(), line = forks(n + 1, h);
       c.fillStyle = '#7f86c8';
       for (const [x, y, wide] of line) c.fillRect(x - 1, y, wide + 2, 1); // its glow
@@ -226,12 +243,13 @@ export class Weather {
       else scene.children.moveAbove(cap, o);
       return cap;
     });
-    this.drift = new Drift(scene, this.groundY, this.knights, this.under.blood);
   }
 
   set(kind = 'none') {
-    this.kind = KINDS.includes(kind) ? kind : 'none';
-    const { deck, veil: [color, thick] = [0, 0] } = this.look = SKIES[this.kind];
+    const { realm } = this.scene;
+    this.kind = KINDS.includes(kind) && !realm?.indoors ? kind : 'none'; // no weather comes in out of the rain
+    const winter = this.kind === 'snow' && !!realm?.winter; // painted under snow already, and the sky there is worth seeing
+    const { deck, veil: [color, thick] = [0, 0] } = this.look = SKIES[winter ? 'none' : this.kind];
     this.cloud.setFillStyle(color, thick).setVisible(thick > 0);
     if (deck) this.makeDeck();
     this.wet = this.kind === 'rain' || this.kind === 'thunderstorm';
@@ -240,9 +258,13 @@ export class Weather {
     this.lit?.setVisible(this.kind === 'thunderstorm');
     this.bolt?.setVisible(false);
     this.deck?.forEach((img) => img.setVisible(!!deck).setTint(deck ?? 0));
-    if (this.kind === 'snow') { this.makeSnow(); this.drift.reset(); }
+    if (this.kind === 'snow') {
+      if (!winter) this.makeSnow();
+      this.drift ??= new Drift(this.scene, this.groundY, this.knights, this.under.blood);
+      this.drift.reset();
+    }
     if (this.kind === 'fog') this.makeFog();
-    this.caps?.forEach((c) => c.setVisible(this.kind === 'snow'));
+    this.caps?.forEach((c) => c.setVisible(this.kind === 'snow' && !winter));
     this.drift?.show(this.kind === 'snow');
     this.banks?.forEach((b) => b.imgs.forEach((i) => i.setVisible(this.kind === 'fog')));
     this.splashes.forEach((s) => { s.t = 99; s.img.setVisible(false); });

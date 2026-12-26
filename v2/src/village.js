@@ -3,6 +3,7 @@
 
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
+import { Brush } from './realms/brush.js';
 
 export const STREET = 9;             // how far above the fight's ground line the onlookers stand
 const WALL = '#3a2640';
@@ -210,12 +211,22 @@ function paint(scene, groundY) {
 }
 
 /** The rail that keeps the onlookers out of the fight. */
-function paintRail(scene, w) {
+/** Somebody's realm in place of the village. */
+function paintRealm(scene, realm, groundY) {
+  const b = new Brush(scene, 'village', 'town', groundY + 4);
+  realm.town(b);
+  b.tex.refresh();
+  const { data } = b.c.getImageData(0, 0, b.width, b.h);
+  const solid = (x, y) => (data[((Math.round(y) * b.width + Math.round(x) - b.left) << 2) + 3] ?? 0) > 200;
+  return { windows: b.windows, chimneys: b.chimneys, solid };
+}
+
+function paintRail(scene, w, [bar, shade, post] = ['#54393f', '#3a2530', '#5d4046']) {
   const tex = scene.textures.createCanvas('rail', w, 9);
   const box = tools(tex.getContext());
-  box('#54393f', 0, 1, w, 1); box('#3a2530', 0, 2, w, 1);
-  box('#4a3139', 0, 5, w, 1);
-  for (let x = 8; x < w; x += 24) { box('#5d4046', x, 0, 2, 9); box('#38242e', x + 2, 0, 1, 9); }
+  box(bar, 0, 1, w, 1); box(shade, 0, 2, w, 1);
+  box(bar === '#54393f' ? '#4a3139' : bar, 0, 5, w, 1);
+  for (let x = 8; x < w; x += 24) { box(post, x, 0, 2, 9); box(bar === '#54393f' ? '#38242e' : shade, x + 2, 0, 1, 9); }
   tex.refresh();
 }
 
@@ -225,9 +236,10 @@ export class Village {
   constructor(scene, groundY) {
     this.clock = 0;
     const [start, w] = span('town');
-    const { windows, chimneys, solid } = paint(scene, groundY);
+    const { realm } = scene;
+    const { windows, chimneys, solid } = realm ? paintRealm(scene, realm, groundY) : paint(scene, groundY);
     this.solid = solid;
-    paintRail(scene, w);
+    paintRail(scene, w, realm?.rail);
     scene.add.image(start, 0, 'village').setOrigin(0);
     this.windows = windows.map((at, i) => Object.assign(new Candle(i * 1.7), at, { shade: scene.add.rectangle(at.x, at.y, at.ww, at.wh, 0x24162b, 0).setOrigin(0) }));
     this.smoke = chimneys.map(({ x, y }, i) => ({ x, y, puffs: [0, 1, 2, 3].map((k) => ({ age: k * 55 + i * 20, img: scene.add.image(x, y, 'px').setTint(0x8d7a9c).setAlpha(0) })) }));
@@ -251,8 +263,8 @@ export class Village {
     scene.add.rectangle(x, y, 6, 3, 0x5d4046).setOrigin(0.5, 0);
     const torch = {
       x, y, seed: this.torches.length * 17, level: 1,
-      outer: scene.add.image(x, y, 'flame_0').setOrigin(0.5, 1).setTint(0xf08a3c),
-      inner: scene.add.rectangle(x, y, 2, 2, 0xffe39a).setOrigin(0.5, 1),
+      outer: scene.add.image(x, y, 'flame_0').setOrigin(0.5, 1).setTint(scene.realm?.flame?.[0] ?? 0xf08a3c),
+      inner: scene.add.rectangle(x, y, 2, 2, scene.realm?.flame?.[1] ?? 0xffe39a).setOrigin(0.5, 1),
     };
     this.torches.push(torch);
     return torch;

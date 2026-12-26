@@ -3,9 +3,10 @@ import { serverUrl } from './fight.js';
 import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, portrait } from '../livery.js';
+import { placeName } from '../realms/realms.js';
 
 /** What the room was asked for, if it was anything. */
-const sky = ({ forecast } = {}) => (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
+const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Arena: ${placeName(venue)}.` : '') + (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
 
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
@@ -26,6 +27,7 @@ const CSS = `
 #lobby .code{font-size:44px;letter-spacing:.2em;color:#ffe9a0;margin:0 0 8px}
 #lobby label{color:#e8c9a0;flex:1;display:flex;gap:10px;align-items:center}
 #lobby label input{flex:1;min-width:0;text-transform:none;letter-spacing:0}
+#lobby .fresh{margin:0 0 6px;font-size:14px}
 #lobby .sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}
 #lobby .knights{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
 #lobby .knights button{padding:2px 0 4px;min-height:0;display:grid;justify-items:center;font-size:12px;line-height:1.2;overflow:hidden}
@@ -40,7 +42,7 @@ const CSS = `
 #lobby .sir{white-space:nowrap}
 #lobby .here{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}
 @media (max-width:620px){#lobby .sides{grid-template-columns:minmax(0,1fr)}}
-@media (max-height:480px){#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px}#lobby .code{font-size:32px;margin:0}#lobby form.wide{padding:10px 14px}}
+@media (max-height:480px){#lobby .fresh{display:none}#lobby .row{margin-bottom:8px}#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px}#lobby .code{font-size:32px;margin:0}#lobby form.wide{padding:10px 14px}}
 #lobby form.wide{width:min(780px,96vw);padding:14px 18px}
 #lobby .bracket{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:0 0 12px;font-size:14px}
 #lobby .bracket>b{color:#e8c9a0;font-size:12px;font-weight:400;align-self:end}
@@ -155,8 +157,9 @@ export class Lobby {
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); this.join(input.value); } };
     const create = this.button('Create room', () => this.create('duel'), !code);
     const cup = this.button('Tournament', () => this.create('cup'));
-    const { scene } = this, weather = this.button('', () => { scene.turnWeather(1); label(); });
-    const label = () => { weather.textContent = `Weather in a new room: ${scene.forecast}`; };
+    const { scene } = this, turn = (what) => this.button('', () => { scene[what](1); label(); });
+    const arena = turn('turnArena'), weather = turn('turnWeather');
+    const label = () => { arena.textContent = `Arena: ${placeName(scene.venue)}`; weather.textContent = `Weather: ${scene.forecast}`; };
     label();
     if (!code) create.dataset.focus = '';
     const row = (...kids) => el('div', { className: 'row' }, ...kids);
@@ -166,7 +169,7 @@ export class Lobby {
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
       el('div', { className: 'sides' },
-        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(weather), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), el('p', { className: 'fresh', textContent: 'Or a new room:' }), row(arena, weather), row(create, cup), row(this.button('Back', () => this.close()))),
         el('div', {}, shelf)));
     this.root.firstChild.classList.add('wide');
   }
@@ -187,7 +190,7 @@ export class Lobby {
     this.busy('Opening a room...');
     const ticket = this.ticket = {};
     try {
-      const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}&weather=${this.scene.forecast}`, { method: 'POST' });
+      const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}&weather=${this.scene.forecast}&arena=${this.scene.venue}`, { method: 'POST' });
       if (!r.ok) throw new Error(r.status);
       const { code } = await r.json();
       if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });

@@ -16,6 +16,7 @@ export const HEADS = {
   orange: ['curls', 0xd8682c, 0x9c4018, 0xf7c89a],
   teal: ['short', 0x34282a, 0x34282a, 0x7c4c34],
   pink: ['tail', 0xf0d480, 0xc09a48, 0xf9d0b0],
+  king: ['greybeard', 0xf0ece0, 0xb8b0a8, 0xe8b494],
   rust: ['long', 0x9a948c, 0x6c665e, 0xd09468],
 };
 
