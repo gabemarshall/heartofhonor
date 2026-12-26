@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed } from './combat.js';
-import { bareheaded, outfit } from './livery.js';
+import { clothe } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
 const HEADSHOT_LANDS = 47;            // ticks until the body hits the ground
@@ -77,8 +77,7 @@ export class Knight {
 
   /** Dress in one of the LIVERIES. */
   wear(livery) {
-    this.outfit = outfit(livery, this.side);
-    this.outfit.bare = bareheaded(this.scene, livery);
+    this.outfit = clothe(this.scene, livery, this.side);
     this.lost = this.open = false;
     this.body.setTexture(this.outfit.moves, 0).setFlipX(this.outfit.flip);
   }

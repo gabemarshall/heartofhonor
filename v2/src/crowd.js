@@ -1,5 +1,5 @@
 // Knights waiting their turn, standing in the street behind the fight and following it.
-import { outfit } from './livery.js';
+import { plainclothes } from './livery.js';
 import { STREET } from './village.js';
 import { wind } from './light.js';
 
@@ -46,9 +46,11 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class Crowd {
   constructor(scene, groundY) {
+    this.scene = scene;
     const { moves, spears } = scene.cache.json.get('moves');
     this.frame = (move, i) => moves[move].start + moves[move].ticks.length + i; // at middle height
     this.spears = spears;
+    this.frames = ['watch', 'victory'].flatMap((move) => moves[move].ticks.map((_, i) => this.frame(move, i))); // all they ever use
     this.y = groundY - STREET;
     this.clock = 0;
     this.people = SPOTS.map((x, i) => ({
@@ -71,7 +73,8 @@ export class Crowd {
       if (!here) return;
       p.temper = TEMPERS[p.livery % TEMPERS.length];
       p.next = this.clock + between(p.temper.every);
-      p.body.setTexture(outfit(p.livery, 0).moves);
+      p.wears = plainclothes(this.scene, p.livery, this.frames);
+      p.body.setTexture(p.wears.moves, 0);
       if (during) p.x += p.spot < 160 ? -70 : 70; // they come walking up
     });
     if (!during) this.draw(0, 160);
@@ -134,7 +137,7 @@ export class Crowd {
       const [sx, sy] = this.spears[frame];
       const x = Math.round(p.x);
       p.shadow.setX(x);
-      p.body.setTexture(outfit(p.livery, 0).moves, frame).setX(x).setFlipX(dir < 0);
+      p.body.setTexture(p.wears.moves, this.frames.indexOf(frame)).setX(x).setFlipX(dir < 0);
       p.spear.setPosition(x + sx * dir, this.y + sy).setAngle(-90).setFlipX(false);
     }
   }
@@ -148,7 +151,7 @@ export class Crowd {
     const x = Math.round(p.x);
     p.gone = (p.gone ?? 0) + PACE * ticks;
     p.shadow.setX(x);
-    p.body.setTexture(outfit(p.livery, 0).walk, 20 + Math.floor(p.gone / 1.3) % 20).setX(x).setFlipX(dir < 0);
+    p.body.setTexture(p.wears.walk, 20 + Math.floor(p.gone / 1.3) % 20).setX(x).setFlipX(dir < 0);
     p.spear.setPosition(x + 7 * dir, this.y - 19).setAngle(-90).setFlipX(false); // carried upright
   }
 }

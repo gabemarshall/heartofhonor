@@ -15,7 +15,7 @@ import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
-import { LIVERIES, dyeKnights } from './livery.js';
+import { LIVERIES, stash, tidy, undress } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
@@ -93,7 +93,7 @@ export class DuelScene extends Phaser.Scene {
     this.stamp('stalk', ['###']);
     this.stamp('coin', COIN);
     GLEAM.forEach((rows, i) => this.stamp(`gleam_${i}`, rows));
-    dyeKnights(this);
+    stash(this);
 
     // Back to front. Each plane slides past at its own pace: sky, hills and keep, the village, then the field.
     this.view = new View(this);
@@ -172,6 +172,7 @@ export class DuelScene extends Phaser.Scene {
     this.remember();
     this.act = null;       // the demo act being shown
     this.speech = [];      // what people are saying
+    this.ghosts = new Set(); // afterimages still fading
     this.talker = new Chat(this);
     this.patience = new Patience();
     this.scorn = new Scorn();
@@ -275,10 +276,14 @@ export class DuelScene extends Phaser.Scene {
     this.worn = fighting;
     this.colors = fighting.map((i) => COLORS[i]);
     this.called = names ?? NAMES;
+    this.ghosts.forEach((g) => { this.tweens.killTweensOf(g); g.destroy(); }); // they wear what is about to be thrown out
+    this.ghosts.clear();
+    undress();
     this.knights.forEach((k, i) => k.wear(fighting[i]));
     this.names.forEach((t, i) => t.setText(names?.[i] ?? '').setTint(this.colors[i]));
     this.tapText.forEach((t, i) => t.setTint(this.colors[i]));
     this.crowd.seat(watching);
+    tidy(this);
   }
 
   startMatch(players = this.players) {
@@ -848,7 +853,8 @@ export class DuelScene extends Phaser.Scene {
       const b = this.knights[i].body;
       const ghost = this.add.sprite(b.x, b.y, b.texture.key, b.frame.name).setOrigin(0.5, 1).setAngle(b.angle).setFlipX(b.flipX).setAlpha(surging ? 0.45 : 0.35);
       if (surging) ghost.setTint(0xffe9a0);
-      this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+      this.ghosts.add(ghost);
+      this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => { this.ghosts.delete(ghost); ghost.destroy(); } });
     });
   }
 

@@ -2,7 +2,7 @@
 import { serverUrl } from './fight.js';
 import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
-import { LIVERIES, outfit } from '../livery.js';
+import { LIVERIES, portrait } from '../livery.js';
 
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
@@ -125,9 +125,7 @@ export class Lobby {
     const { start, ticks } = this.scene.cache.json.get('moves').moves.idle;
     const frame = start + ticks.length; // on guard, spear level
     return el('div', { className: 'knights' }, ...LIVERIES.map((l, i) => {
-      const { cutX, cutY, source } = this.scene.textures.getFrame(outfit(i, 0).moves, frame);
-      const face = el('canvas', { width: 32, height: 30 });
-      face.getContext('2d').drawImage(source.image, cutX + 18, cutY + 14, 32, 30, 0, 0, 32, 30);
+      const face = portrait(this.scene, el('canvas', { width: 32, height: 30 }), i, frame, 18, 14);
       const holder = holders[i];
       const b = el('button', { type: 'button', disabled: !!holder || (locked && i !== chosen), className: holder || (locked && i !== chosen) ? 'taken' : '', onclick: () => !locked && onpick(i) }, face, holder ?? l.name);
       b.setAttribute('aria-pressed', String(i === chosen));

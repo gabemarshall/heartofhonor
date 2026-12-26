@@ -26,44 +26,105 @@ export const LIVERIES = [
 
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** Makes `green_dyed`, `green_moves_dyed` and so on: every livery, facing right. */
-export function dyeKnights(scene) {
-  dye(scene, 'red', LIVERIES, 32, 32);
-  dye(scene, 'red_moves', LIVERIES, 64, 44);
+const SHEETS = { red: [32, 32], red_moves: [64, 44], red_moves_bare: [64, 44] };
+const SPARE = 3;            // big sheets kept after nobody is wearing them, in case they come back
+const images = {};          // drawings only ever copied from
+const made = [];            // the big sheets dyed so far, longest unused first
+let worn = new Set();       // ...and those in use
+
+/** Takes the drawings that are never shown as they are out of the graphics card's memory. Call once, when everything has loaded. */
+export function stash(scene) {
+  for (const key of ['red_moves_bare', 'heads']) {
+    images[key] = scene.textures.get(key).getSourceImage();
+    scene.textures.remove(key);
+  }
 }
 
-const KEEP = 4; // big sheets, so only the last few colours fought in are kept
-const bare = [];
+const drawing = (scene, key) => images[key] ?? scene.textures.get(key).getSourceImage();
 
-/** The sheet for a livery with its helmet knocked off, facing right. Made when a fighter puts it on, not in the middle of a fight. */
-export function bareheaded(scene, livery) {
-  const { key } = LIVERIES[livery], name = `${key}_moves_bare_dyed`;
-  if (bare.includes(name)) bare.splice(bare.indexOf(name), 1);
-  else dye(scene, 'red_moves_bare', [LIVERIES[livery]], 64, 44);
-  bare.push(name);
-  if (bare.length > KEEP) scene.textures.remove(bare.shift());
-  return name;
+/** Everyone is about to change clothes. Follow it with `clothe` for each of them, and then `tidy`. */
+export function undress() { worn = new Set(); }
+
+/** What a fighter wears: what `outfit` says, and the same with no helmet, made if they are not there yet.
+ *  A sheet of every move takes 14 MB, so only the colours somebody is fighting in are ever made. */
+export function clothe(scene, livery, side) {
+  const o = outfit(livery, side);
+  if (o.moves.endsWith('_dyed')) {
+    dyed(scene, 'red', livery);
+    dyed(scene, 'red_moves', livery);
+  }
+  o.bare = dyed(scene, 'red_moves_bare', livery);
+  return o;
 }
 
-function dye(scene, sheet, liveries, frameWidth, frameHeight) {
-  const image = scene.textures.get(sheet).getSourceImage();
-  for (const { key, dye } of liveries) {
+/** What an onlooker wears. They only ever use a few `frames` of the moves, so theirs is a small sheet of just those, quick to make in the
+ *  middle of a fight, when somebody walks up to watch. */
+export function plainclothes(scene, livery, frames) {
+  const name = `${LIVERIES[livery].key}_watching`, [w, h] = SHEETS.red_moves;
+  if (!scene.textures.exists(name)) {
     const canvas = document.createElement('canvas');
+    canvas.width = w * frames.length;
+    canvas.height = h;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    frames.forEach((frame, i) => {
+      const { cutX, cutY, source } = scene.textures.getFrame('red_moves', frame);
+      c.drawImage(source.image, cutX, cutY, w, h, i * w, 0, w, h);
+    });
+    dye(c, livery);
+    scene.textures.addSpriteSheet(name, canvas, { frameWidth: w, frameHeight: h });
+  }
+  return { moves: name, walk: dyed(scene, 'red', livery) };
+}
+
+/** Lets go of what nobody has worn for a while. */
+export function tidy(scene) {
+  const idle = made.filter((name) => !worn.has(name));
+  for (const name of idle.slice(0, Math.max(0, idle.length - SPARE))) {
+    made.splice(made.indexOf(name), 1);
+    scene.textures.remove(name);
+  }
+}
+
+/** The name of a sheet in somebody's colours, facing right. */
+function dyed(scene, sheet, livery) {
+  const { key } = LIVERIES[livery], name = `${sheet.replace('red', key)}_dyed`, [frameWidth, frameHeight] = SHEETS[sheet];
+  if (!scene.textures.exists(name)) {
+    const image = drawing(scene, sheet), canvas = document.createElement('canvas');
     canvas.width = image.width;
     canvas.height = image.height;
     const c = canvas.getContext('2d', { willReadFrequently: true });
     c.drawImage(image, 0, 0);
-    const heads = sheet === 'red_moves_bare' ? putHeads(c, scene.textures.get('heads').getSourceImage(), scene.cache.json.get('moves').heads, key, frameWidth, frameHeight) : [];
-    const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
-    const to = new Map([...RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]), ...heads.map(([from, n]) => [from, [n >> 16, (n >> 8) & 255, n & 255]])]);
-    const d = pixels.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-      if (next) [d[i], d[i + 1], d[i + 2]] = next;
-    }
-    c.putImageData(pixels, 0, 0);
-    scene.textures.addSpriteSheet(`${sheet.replace('red', key)}_dyed`, canvas, { frameWidth, frameHeight });
+    const heads = sheet === 'red_moves_bare' ? putHeads(c, drawing(scene, 'heads'), scene.cache.json.get('moves').heads, key, frameWidth, frameHeight) : [];
+    dye(c, livery, heads);
+    scene.textures.addSpriteSheet(name, canvas, { frameWidth, frameHeight });
   }
+  if (sheet !== 'red') {
+    if (made.includes(name)) made.splice(made.indexOf(name), 1);
+    made.push(name);
+    worn.add(name);
+  }
+  return name;
+}
+
+/** A small picture of a knight, for choosing one: part of a frame of the moves, on `canvas`. */
+export function portrait(scene, canvas, livery, frame, x, y) {
+  const { cutX, cutY, source } = scene.textures.getFrame('red_moves', frame), { width, height } = canvas;
+  const c = canvas.getContext('2d', { willReadFrequently: true });
+  c.drawImage(source.image, cutX + x, cutY + y, width, height, 0, 0, width, height);
+  dye(c, livery);
+  return canvas;
+}
+
+/** Changes the red knight's colours for a livery's, and any `more`, given as [from, to]. */
+function dye(c, livery, more = []) {
+  const pixels = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
+  const to = new Map([...RED.map((hex, i) => [parseInt(hex, 16), rgb(LIVERIES[livery].dye[i])]), ...more.map(([from, n]) => [from, [n >> 16, (n >> 8) & 255, n & 255]])]);
+  const d = pixels.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    if (next) [d[i], d[i + 1], d[i + 2]] = next;
+  }
+  c.putImageData(pixels, 0, 0);
 }
 
 /** Which sheets to use for a livery on a side, and whether they need turning round.
