@@ -282,7 +282,7 @@ export class DuelScene extends Phaser.Scene {
   paintGround() {
     const source = this.textures.get('ground').getSourceImage(), canvas = document.createElement('canvas');
     Object.assign(canvas, { width: source.width, height: source.height });
-    const c = canvas.getContext('2d'), { ground } = this.realm;
+    const c = canvas.getContext('2d', { willReadFrequently: true }), { ground } = this.realm;
     c.drawImage(source, 0, 0);
     if (ground) {
       const image = c.getImageData(0, 0, canvas.width, canvas.height), d = image.data;
@@ -366,7 +366,8 @@ export class DuelScene extends Phaser.Scene {
   // ---- screens ----
 
   /** Out of whatever was going on, to the main menu, or to `page`. */
-  toTitle(page = 'main') {
+  /** `arena`: the scenery to put up behind it. */
+  toTitle(page = 'main', arena = 'village') {
     this.landing = page;
     this.sfx.hushed = false;
     this.speech.forEach((line) => { line.t = 9999; });
@@ -374,7 +375,7 @@ export class DuelScene extends Phaser.Scene {
     this.dummy.dismiss();
     this.showLine([]);
     this.trial = this.beaten = null;
-    this.setArena();
+    this.setArena(arena);
     this.weather.set();
     this.mode = 'title';
     this.act = null;
@@ -652,14 +653,14 @@ export class DuelScene extends Phaser.Scene {
       y: this.mapY + 28,
       back: () => this.toTitle(),
       items: [
-        { text: 'Fight!', go: () => this.startMatch(1) },
-        { text: 'Main Menu', go: () => this.toTitle() },
+        { text: 'Fight!', spot: this.mapSpot(0), go: () => this.startMatch(1) },
+        { text: this.touching ? 'Menu' : 'Main Menu', spot: this.mapSpot(1), go: () => this.toTitle() },
       ],
     }),
     crowned: () => ({
       y: LIFT ? 136 : 160,
       back: () => this.toTitle(),
-      items: [{ text: 'Main Menu', go: () => this.toTitle() }],
+      items: [{ spot: { x: 215, y: 124, w: 105, h: 40 }, text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }], // not on top of the new King
     }),
     saved: () => ({
       back: () => this.openAt('more', 'Saved Fights'),
@@ -784,13 +785,17 @@ export class DuelScene extends Phaser.Scene {
   /** `from`: the realm they have just won, if they are on their way from it. */
   openMap(from = null) {
     const { me, step, trial } = this.journey, realm = REALMS[trial.key];
-    this.toTitle();
+    this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
     this.trial = trial;
+    this.dress([me, trial.foe]);
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
     this.mapText[1].setText(`${realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
   }
+
+  /** For a finger: the two halves of the foot of the map's panel. */
+  mapSpot(i) { return { x: 85 + i * 75, y: this.mapY + 25, w: 75, h: 26 }; }
 
   /** The two of a fight in the story, and on the last day those they have beaten, come to see it. */
   dressTrial() {
@@ -803,8 +808,7 @@ export class DuelScene extends Phaser.Scene {
   /** The King is dead. */
   crown() {
     const { me } = this.journey, everyone = LIVERIES.map((_, i) => i).filter((i) => i !== me);
-    this.toTitle();
-    this.setArena('king');
+    this.toTitle('main', 'king');
     this.dress([me, me], null, everyone.slice(-this.crowd.people.length));
     this.crowned = 0;
     Object.assign(this.duel, { practice: true, me: 0, eyes: [160, 160] }); // nobody across from them

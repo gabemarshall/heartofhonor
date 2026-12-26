@@ -21,7 +21,7 @@ const args = process.argv.slice(2), refs = [], opts = { slow: '4', frames: '600'
 while (args.length) { const a = args.shift(); if (a.startsWith('--')) { if (!(a.slice(2) in opts)) throw new Error(`no such option: ${a}`); opts[a.slice(2)] = args.shift(); } else refs.push(a); }
 if (!refs.length) refs.push('.');
 
-// What is measured. `weather` means nothing to versions from before there was any.
+// What is measured. `weather` and `arena` mean nothing to versions from before there were any.
 const KINDS = {
   title: {},
   plain: { fight: true },
@@ -30,6 +30,8 @@ const KINDS = {
   rain: { fight: true, weather: 'rain' },
   thunderstorm: { fight: true, weather: 'thunderstorm' },
   fog: { fight: true, weather: 'fog' },
+  city: { fight: true, arena: 'violet' },                     // more lit windows than anywhere
+  throne: { fight: true, arena: 'king', fighting: [0, 11] }, // and the King in his crown
 };
 const only = opts.only.split(',').filter(Boolean);
 for (const k of only) if (!KINDS[k]) throw new Error(`no such kind: ${k}. There are ${Object.keys(KINDS).join(', ')}`);
@@ -109,15 +111,30 @@ async function arrive() {
 }
 
 /** Starts the fight, and says how long that held everything up. */
-function begin({ fight, watching = [], weather = 'none' }) {
+function begin({ fight, watching = [], weather = 'none', arena, fighting }) {
   const s = window.game.scene.getScene('duel'), { P } = window;
   for (let i = 0; i < 30; i++) P.step();
   const from = performance.now();
-  if (fight) s.startDemo(false, [{ title: '', note: '', bots: 756, styles: ['defensive', 'patient'], gap: 120, ticks: 1e9, watching, weather }]);
+  if (!s.setArena) fighting = undefined; // from before there was a King
+  if (fight) s.startDemo(false, [{ title: '', note: '', bots: 756, styles: ['defensive', 'patient'], gap: 120, ticks: 1e9, watching, weather, arena, fighting }]);
   P.step();
   window.game.renderer.gl.finish();
   const hitch = performance.now() - from;
-  return { hitch, weather: s.weather?.kind ?? null };
+  return { hitch, weather: s.weather?.kind ?? null, arena: s.arena ?? null };
+}
+
+/** Goes round every place there is to fight, twice, and says how long each held everything up, and whether anything was left behind. */
+function tour() {
+  const { P, game } = window, s = game.scene.getScene('duel');
+  if (!s.setArena) return null;
+  const places = ['green', 'blue', 'orange', 'gold', 'teal', 'pink', 'red', 'violet', 'rust', 'silver', 'black', 'king', 'village'], took = {};
+  const count = () => game.textures.getTextureKeys().length + s.children.list.length;
+  let before;
+  for (let lap = 0; lap < 2; lap++) {
+    for (const k of places) { const from = performance.now(); s.setArena(k); P.step(); game.renderer.gl.finish(); took[k] = performance.now() - from; }
+    before ??= count();
+  }
+  return { took, left: count() - before };
 }
 
 function frames(n, drawn) {
@@ -162,14 +179,14 @@ async function measure(b, site, spec) {
   await send('Page.navigate', { url: site.url });
   await sleep(200);
   const { ms: load, gpu, blind } = await run(arrive);
-  const { hitch, weather } = await run(begin, spec);
+  const { hitch, weather, arena } = await run(begin, spec);
   const fast = await run(frames, n, false), whole = blind ? null : await run(frames, n, true);
   await send('Emulation.setCPUThrottlingRate', { rate: Number(opts.slow) });
-  const slow = await run(frames, Math.min(n, 600), false);
+  const slow = await run(frames, Math.min(n, 600), false), places = spec.arena === 'king' ? await run(tour) : null;
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await send('HeapProfiler.collectGarbage');
   const heap = (await send('Runtime.getHeapUsage')).usedSize / 1e6;
-  return { load, gpu, hitch, weather, fast, whole, slow, heap, art: await run(pictures) };
+  return { load, gpu, hitch, weather, arena, places, fast, whole, slow, heap, art: await run(pictures) };
 }
 
 const out = {};
@@ -196,10 +213,12 @@ console.log(`ms are work in each frame, of the 16.7 there are at 60 a second. "s
 for (const ref of refs) {
   const { kinds: ks, download } = out[ref];
   console.log(`== ${ref === '.' ? 'as it is now' : ref}   to download: ${f(download, 2)} MB`);
-  console.table(Object.fromEntries(Object.entries(ks).filter(([, k]) => !(k.weather === null && KINDS[Object.keys(ks).find((n) => ks[n] === k)].weather)).map(([name, k]) => [name, {
+  console.table(Object.fromEntries(Object.entries(ks).filter(([name, k]) => !(k.weather === null && KINDS[name].weather) && !(k.arena === null && KINDS[name].arena)).map(([name, k]) => [name, {
     'ms': f(k.fast.mean, 2), 'ms with GPU': k.whole ? f(k.whole.mean, 2) : '-', 'worst': f(k.fast.worst), 'slow ms': f(k.slow.mean, 2), 'slow 99%': f(k.slow.p99), 'draws': f(k.fast.calls, 0),
     'hitch ms': f(k.hitch, 0), 'art MB': f(k.art.total), 'knights': f(k.art.groups.knights ?? 0), 'weather': f(k.art.groups.weather ?? 0), 'scenery': f(k.art.groups.scenery ?? 0), 'sound MB': f(k.art.sound.reduce((a, x) => a + x[1], 0)), 'JS MB': f(k.heap), 'load ms': f(k.load, 0),
   }])));
+  const { places } = ks.throne ?? {};
+  if (places) { const all = Object.entries(places.took).sort((x, y) => y[1] - x[1]); console.log(`Changing place, slow: ${f(all.reduce((a, x) => a + x[1], 0) / all.length, 0)} ms, at worst ${f(all[0][1], 0)} (${all[0][0]}). Left behind in memory: ${places.left === 0 ? 'nothing' : `${places.left} things`}.`); }
 }
 const last = Object.entries(out[refs.at(-1)].kinds).sort((x, y) => y[1].art.total - x[1].art.total)[0];
 console.log(`Largest pictures in "${last[0]}":`, last[1].art.largest.map(([k, w, h, mb]) => `${k} ${w}x${h} ${f(mb)}`).join(', '));

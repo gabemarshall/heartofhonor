@@ -66,7 +66,10 @@ export class Light {
     this.bolt = scene.add.rectangle(0, 0, view, h, 0xaab4ff, 0).setOrigin(0).setScrollFactor(0).setBlendMode('ADD');
     this.glaring = 0;
 
+    const alike = {}; // lamps of one size at one height light the same, and there are many: worked out once
     this.lamps = lamps.map((lamp) => {
+      const kind = [lamp.y, lamp.ww, lamp.wh, !!lamp.far].join();
+      if (alike[kind]) return { ...alike[kind], lamp };
       const reach = lamp.far ? 16 : lamp.ww ? 36 : 92;
       const size = reach * 2 + 1;
       const cast = new Float32Array(size * this.h);  // what it lights
@@ -92,7 +95,7 @@ export class Light {
         while (b > a && !cast[y * size + b - 1] && !bloom[y * size + b - 1]) b--;
         span.set([a, b], y * 2);
       }
-      return { lamp, reach, size, cast, bloom, span, level: 0, from: 0 };
+      return (alike[kind] = { lamp, reach, size, cast, bloom, span, level: 0, from: 0 });
     });
     // Dusk gathers towards the ground; the rooftops still have the sky.
     this.depth = Float32Array.from({ length: this.h }, (_, y) => Math.min(1, y / 40));

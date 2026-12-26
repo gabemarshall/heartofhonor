@@ -1,5 +1,6 @@
 // What the realms are painted with: chunky pixels, on a canvas for one plane in that plane's own coordinates.
 import { span } from '../view.js';
+import { paper } from '../paper.js';
 
 const mix = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 export { mix };
@@ -8,7 +9,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => 
 export class Brush {
   constructor(scene, key, plane, h, seed = 5) {
     const [left, width] = span(plane);
-    this.tex = scene.textures.createCanvas(key, width, h);
+    this.tex = paper(scene, key, width, h);
     this.c = this.tex.getContext();
     this.c.translate(-left, 0);
     Object.assign(this, { key, h, left, width, right: left + width, windows: [], chimneys: [], seed });

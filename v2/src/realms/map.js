@@ -3,6 +3,7 @@ import { REALMS } from './realms.js';
 import { ORDER } from './list.js';
 import { mix } from './brush.js';
 import { KING, LIVERIES, wearer } from '../livery.js';
+import { paper } from '../paper.js';
 
 export const PLACES = { green: [62, 46], blue: [50, 92], orange: [94, 130], gold: [160, 138], teal: [228, 142], pink: [274, 106], red: [272, 60], rust: [214, 34], silver: [142, 28], black: [104, 82], violet: [220, 92], king: [164, 82] };
 const LAND = { green: '#3f6a3c', blue: '#4a7a6c', orange: '#a0702c', gold: '#cfa45c', teal: '#d9cc98', pink: '#b88496', red: '#5a3430', rust: '#7c5a48', silver: '#c4d0e4', black: '#444a4c', violet: '#77689a', king: '#8a9a58' };
@@ -10,20 +11,25 @@ const NAMES = { king: 'Crown Keep' };
 const W = 320, H = 180;
 
 const lattice = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (lattice(i, j) * (1 - a) + lattice(i + 1, j) * a) * (1 - b) + (lattice(i, j + 1) * (1 - a) + lattice(i + 1, j + 1) * a) * b; };
+// The same at whole numbers, which `noise` asks for over and over.
+const known = new Float64Array(256 * 256).fill(-1);
+const corner = (i, j) => { const at = j * 256 + i; return known[at] < 0 ? (known[at] = lattice(i, j)) : known[at]; };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (corner(i, j) * (1 - a) + corner(i + 1, j) * a) * (1 - b) + (corner(i, j + 1) * (1 - a) + corner(i + 1, j + 1) * a) * b; };
 const rough = (x, y) => noise(x / 26, y / 26) * 0.6 + noise(x / 11, y / 11) * 0.28 + noise(x / 5, y / 5) * 0.12;
 
 export function paintMap(scene) {
-  const tex = scene.textures.createCanvas('map', W, H), c = tex.getContext();
+  const tex = paper(scene, 'map', W, H), c = tex.getContext();
   const box = (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
   const shore = (x, y) => Math.hypot((x - 164) / 146, (y - 88) / 80) ** 1.6 + (rough(x + 40, y + 9) - 0.5) * 0.85;
-  const whose = (x, y) => { const wx = x + (rough(x, y + 200) - 0.5) * 34, wy = y + (rough(x + 300, y) - 0.5) * 34; let best = null, near = 1e9; for (const [k, [px, py]] of Object.entries(PLACES)) { const d = Math.hypot(wx - px, (wy - py - 4) * 1.25) - (k === 'king' ? 4 : 0); if (d < near) { near = d; best = k; } } return best; };
-  const land = [];
+  const holds = Object.entries(PLACES);
+  const whose = (x, y) => { const wx = x + (rough(x, y + 200) - 0.5) * 34, wy = y + (rough(x + 300, y) - 0.5) * 34; let best = null, near = 1e9; for (const [k, [px, py]] of holds) { const d = Math.hypot(wx - px, (wy - py - 4) * 1.25) - (k === 'king' ? 4 : 0); if (d < near) { near = d; best = k; } } return best; };
+  const land = [], shade = {}; // each land's colours: at the shore, high, low, and plain
+  for (const [k, base] of Object.entries(LAND)) shade[k] = [mix(base, '#e8d8a4', 0.6), mix(base, '#ffffff', 0.1), mix(base, '#000000', 0.12), base];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const s = shore(x, y), i = y * W + x;
     if (s > 1) { land[i] = null; box(s < 1.05 ? '#8fc0bc' : s < 1.13 ? '#3f7f94' : s < 1.24 && (x + y) % 2 ? '#2c6480' : '#1f4a6c', x, y); continue; }
-    const k = land[i] = whose(x, y), n = rough(x * 2, y * 2), base = LAND[k];
-    box(s > 0.955 ? mix(base, '#e8d8a4', 0.6) : n > 0.6 ? mix(base, '#ffffff', 0.1) : n < 0.42 ? mix(base, '#000000', 0.12) : base, x, y);
+    const k = land[i] = whose(x, y), n = rough(x * 2, y * 2);
+    box(shade[k][s > 0.955 ? 0 : n > 0.6 ? 1 : n < 0.42 ? 2 : 3], x, y);
   }
   const at = (x, y) => land[Math.round(y) * W + Math.round(x)];
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = at(x, y); if (k && ((at(x + 1, y) && at(x + 1, y) !== k) || (at(x, y + 1) && at(x, y + 1) !== k)) && (x + y) % 3) box(mix(LAND[k], '#1c1420', 0.55), x, y); if (k && !at(x, y + 1)) box('#5a4838', x, y + 1); }

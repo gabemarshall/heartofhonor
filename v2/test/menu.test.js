@@ -121,3 +121,10 @@ test('sideways turns what turns, and each side of it is an arrow', () => {
   finger.up(130, mid(1), 100);
   assert.deepEqual(did, [1, -1, 1, -1], 'a short quick one counts too');
 });
+
+test('a row with a spot of its own keeps it, and leaves the room to the others', () => {
+  const spot = { x: 85, y: 30, w: 75, h: 26 };
+  const [mine, other] = bands([{ text: 'a', spot }, { text: 'b' }]);
+  assert.deepEqual(mine, spot);
+  assert.equal(other.w, 320);
+});

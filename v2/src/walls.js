@@ -1,5 +1,6 @@
 // The castle walls that close off either end of the field.
 import { WALL, WORLD } from './view.js';
+import { paper } from './paper.js';
 
 const TOP = 30;
 const STONE = ['#3d3350', '#463a58', '#514463', '#3a2f4a'];
@@ -8,7 +9,7 @@ const STONE = ['#3d3350', '#463a58', '#514463', '#3a2f4a'];
 function paint(scene, groundY) {
   const w = WALL + 12;
   const h = groundY + 4 - TOP;
-  const tex = scene.textures.createCanvas('wall', w, h);
+  const tex = paper(scene, 'wall', w, h);
   const c = tex.getContext();
   const box = (color, x, y, bw = 1, bh = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), bw, bh); };
   let seed = 23;

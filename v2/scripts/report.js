@@ -17,8 +17,8 @@ const change = (a, b, least) => (Math.abs(b - a) < least ? `${mb(b)}, no change`
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
 const sound = (k) => sum(k.art.sound.map((s) => s[1]));
 
-/** The kinds of fight that a version really has: one from before the weather cannot rain. */
-const real = ({ kinds }) => Object.fromEntries(Object.entries(kinds).filter(([name, k]) => k.weather !== null || ['title', 'plain', 'street'].includes(name)));
+/** The kinds of fight that a version really has: one from before the weather cannot rain, nor one from before the realms go anywhere. */
+const real = ({ kinds }) => Object.fromEntries(Object.entries(kinds).filter(([name, k]) => (['city', 'throne'].includes(name) ? k.arena !== null : k.weather !== null || ['title', 'plain', 'street'].includes(name))));
 
 /** The numbers worth keeping from one version. */
 export function weigh(version) {

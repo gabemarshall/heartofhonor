@@ -45,7 +45,8 @@ Nobody has to conquer their own realm. There is no story yet, and the King has n
 
 **Arenas:** the village, eleven realms and the throne room, or random, chosen beside the weather. Online, whoever makes the room chooses (`venue` is
 what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
-the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. No weather gets into the throne room. The King's crown,
+the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. The map hides the next realm going up, so that
+the fight starts at once; anything painted in the middle of play should be on `paper` (`src/paper.js`), which is much quicker than Phaser's canvases. No weather gets into the throne room. The King's crown,
 cloak and shine are `src/regalia.js`; nobody can choose to be him.
 
 **One player:** you are Red and may use either side of the keyboard. Your opponent's temperament is picked at random each

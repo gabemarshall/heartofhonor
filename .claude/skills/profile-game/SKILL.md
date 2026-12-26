@@ -10,7 +10,7 @@ Run from `v2/`:
 ```bash
 npm run profile                              # the files as they are now, about half a minute
 npm run profile -- origin/main .             # what is live, beside what you have now
-npm run profile -- . --only plain,snow       # only some kinds: title plain street snow rain thunderstorm fog
+npm run profile -- . --only plain,snow       # only some kinds: title plain street snow rain thunderstorm fog city throne
 ```
 
 Also `--slow 6` (hold the processor back more), `--frames 1500` (steadier numbers), `--json out.json` (everything).

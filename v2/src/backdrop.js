@@ -2,11 +2,12 @@
 
 import { MOON } from './sky.js';
 import { span } from './view.js';
+import { paper } from './paper.js';
 
 /** A canvas for one plane, painted in that plane's own coordinates. */
 function sheet(scene, key, plane, h) {
   const [left, width] = span(plane);
-  const tex = scene.textures.createCanvas(key, width, h);
+  const tex = paper(scene, key, width, h);
   const c = tex.getContext();
   c.translate(-left, 0);
   const box = (color, x, y, bw = 1, bh = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), bw, bh); };

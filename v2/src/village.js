@@ -4,6 +4,7 @@
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
 import { Brush } from './realms/brush.js';
+import { paper } from './paper.js';
 
 export const STREET = 9;             // how far above the fight's ground line the onlookers stand
 const WALL = '#3a2640';
@@ -97,7 +98,7 @@ function drawFolk(scene, key, k) {
 /** Paints the houses and street; returns where the windows, chimneys and torches are. */
 function paint(scene, groundY) {
   const [start, w] = span('town');
-  const tex = scene.textures.createCanvas('village', w, groundY + 4);
+  const tex = paper(scene, 'village', w, groundY + 4);
   tex.getContext().translate(-start, 0);
   const box = tools(tex.getContext());
   const street = groundY - 13;
@@ -222,7 +223,7 @@ function paintRealm(scene, realm, groundY) {
 }
 
 function paintRail(scene, w, [bar, shade, post] = ['#54393f', '#3a2530', '#5d4046']) {
-  const tex = scene.textures.createCanvas('rail', w, 9);
+  const tex = paper(scene, 'rail', w, 9);
   const box = tools(tex.getContext());
   box(bar, 0, 1, w, 1); box(shade, 0, 2, w, 1);
   box(bar === '#54393f' ? '#4a3139' : bar, 0, 5, w, 1);

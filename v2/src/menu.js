@@ -42,12 +42,13 @@ const ROW = 12;
 const TALL = 22, FLOOR = 150;  // a finger's row at its tallest, and how far down a menu may go
 const WIDE = 320;
 
-/** Where each item goes for a finger: { x, y, w, h } of its band. Items with `y` and `h` of their own keep them, those with `across` stand
+/** Where each item goes for a finger: { x, y, w, h } of its band. Items with a `spot`, or `y` and `h`, of their own keep them, those with `across` stand
  *  side by side along the bottom, and the rest fill the room from `top` down, as tall as they can be. */
 export function bands(items, top = 52) {
-  const beside = items.filter((i) => i.across), listed = items.filter((i) => !i.across && i.y === undefined);
+  const beside = items.filter((i) => i.across), listed = items.filter((i) => !i.across && !i.spot && i.y === undefined);
   const h = Math.min(TALL, Math.floor((FLOOR - top) / Math.max(1, listed.length))), from = top + Math.floor((FLOOR - top - h * listed.length) / 2);
   return items.map((item) => {
+    if (item.spot) return item.spot;
     if (item.across) return { x: beside.indexOf(item) * WIDE / beside.length, y: 120, w: WIDE / beside.length, h: 40 };
     if (item.y !== undefined) return { x: 0, y: item.y, w: WIDE, h: item.h };
     return { x: 0, y: from + listed.indexOf(item) * h, w: WIDE, h };
@@ -184,7 +185,7 @@ export class MenuView {
       row.setText(typeof text === 'function' ? text() : text).setTint(i === this.menu.at ? 0xffe9a0 : 0xffffff);
       if (i !== this.menu.at) return;
       const n = row.fontSize / 8;
-      this.heart.setVisible(!(this.spots && this.menu.item.across)); // no room for it there, and the bar says enough
+      this.heart.setVisible(!(this.spots && (this.menu.item.across || this.menu.item.spot))); // no room for it there, and the bar says enough
       this.heart.setPosition(Math.round(row.x - row.width / 2) - 10 * (n > 1 ? 1.4 : 1), row.y + 3 * n).setScale((now % 900 < 160 ? 1.3 : 1) * (n > 1 ? 1.5 : 1));
       if (this.spots) { const s = this.spots[i]; this.bar.setPosition(s.x, s.y).setSize(s.w, s.h); }
     });

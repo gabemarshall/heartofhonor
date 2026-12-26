@@ -4,6 +4,7 @@
 // It is drawn beneath the dusk (light.js), so torches light the rain and the fog as they do everything else.
 import { VIEW, span } from './view.js';
 import { Drift } from './drift.js';
+import { paper } from './paper.js';
 
 export const KINDS = ['none', 'snow', 'rain', 'thunderstorm', 'fog'];
 export const CHOICES = [...KINDS, 'random'];
@@ -157,7 +158,7 @@ export class Weather {
   /** Fog and settled snow take a moment to paint, so they wait until somebody asks for them. */
   makeFog() {
     this.banks ??= BANKS.map((bank, n) => {
-      const tex = this.scene.textures.createCanvas(`fog_${n}`, LAP, bank.h), c = tex.getContext(), image = c.createImageData(LAP, bank.h);
+      const tex = paper(this.scene, `fog_${n}`, LAP, bank.h), c = tex.getContext(), image = c.createImageData(LAP, bank.h);
       for (let y = 0; y < bank.h; y++) for (let x = 0; x < LAP; x++) {
         const v = Math.floor(haze(x, y, bank.h, n * 2.1 + 1) * 6 + BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 6;
         image.data.set([186, 178, 210, Math.max(0, Math.min(1, v)) * 255], (y * LAP + x) << 2);
@@ -178,7 +179,7 @@ export class Weather {
     if (this.deck) return;
     const { scene, groundY } = this, h = groundY + 4;
     if (!scene.textures.exists('overcast')) {
-      const tex = scene.textures.createCanvas('overcast', LAP, h), c = tex.getContext(), image = c.createImageData(LAP, h);
+      const tex = paper(scene, 'overcast', LAP, h), c = tex.getContext(), image = c.createImageData(LAP, h);
       for (let y = 0; y < h; y++) for (let x = 0; x < LAP; x++) {
         const n = Math.floor(overcast(x, y) * (CLOUDS.length - 1) + BAYER[(y & 3) * 4 + (x & 3)] * 0.7 + 0.5);
         image.data.set([...CLOUDS[Math.max(0, Math.min(CLOUDS.length - 1, n))], 255], (y * LAP + x) << 2);
@@ -194,7 +195,7 @@ export class Weather {
     if (this.bolt) return;
     const { scene } = this, h = 118;
     for (let n = 0; n < BOLTS && !scene.textures.exists(`bolt_${n}`); n++) {
-      const tex = scene.textures.createCanvas(`bolt_${n}`, 96, h), c = tex.getContext(), line = forks(n + 1, h);
+      const tex = paper(scene, `bolt_${n}`, 96, h), c = tex.getContext(), line = forks(n + 1, h);
       c.fillStyle = '#7f86c8';
       for (const [x, y, wide] of line) c.fillRect(x - 1, y, wide + 2, 1); // its glow
       c.fillStyle = '#f4f2ff';
@@ -233,7 +234,7 @@ export class Weather {
       const source = o.texture.getSourceImage(), sw = source.width, sh = source.height;
       if (!scene.textures.exists(key)) {
         const from = source.getContext('2d').getImageData(0, 0, sw, sh);
-        const tex = scene.textures.createCanvas(key, sw, sh);
+        const tex = paper(scene, key, sw, sh);
         from.data.set(settle(from.data, sw, sh, this.straw));
         tex.getContext().putImageData(from, 0, 0);
         tex.refresh();

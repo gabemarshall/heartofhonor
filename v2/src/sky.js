@@ -4,6 +4,7 @@
 // online fight is under the same cloud at the same moment, with nothing to send.
 
 import { span } from './view.js';
+import { paper } from './paper.js';
 
 export const MOON = { x: 62, y: 62, r: 13 };
 
@@ -83,7 +84,7 @@ export class Sky {
     this.moon = 1;
     // A halo, so the moon looks like the light it is.
     this.realm = scene.realm;
-    const tex = scene.textures.createCanvas('halo', 96, 96);
+    const tex = paper(scene, 'halo', 96, 96);
     const c = tex.getContext();
     for (let r = 47; r > MOON.r; r -= 4) {
       c.fillStyle = 'rgba(190,170,220,0.022)';
@@ -94,7 +95,7 @@ export class Sky {
 
     const SHADES = this.realm?.clouds ?? NIGHT;
     this.clouds = CLOUDS.map((cloud, n) => {
-      const t = scene.textures.createCanvas(`cloud_${n}`, cloud.w, cloud.h);
+      const t = paper(scene, `cloud_${n}`, cloud.w, cloud.h);
       const g = t.getContext();
       cloud.rows.forEach((row, y) => row.forEach((v, x) => { if (v) { g.fillStyle = SHADES[v - 1]; g.fillRect(x, y, 1, 1); } }));
       t.refresh();
