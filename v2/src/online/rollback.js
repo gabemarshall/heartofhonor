@@ -31,7 +31,7 @@ export function hashState(state) {
 }
 
 // Things that must never be shown on a guess and then taken back.
-const FINAL = new Set(['hit', 'bled', 'wound', 'over', 'match', 'ready', 'fight', 'splat']);
+const FINAL = new Set(['hit', 'bled', 'wound', 'glance', 'over', 'match', 'ready', 'fight', 'splat']);
 
 export class Rollback {
   constructor(duel, side, { delay = 2, limit = 10, hashEvery = 60 } = {}) {

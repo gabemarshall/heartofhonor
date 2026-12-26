@@ -54,6 +54,8 @@ export class Sfx {
   lock() { this.noise(3200, 0.3, 0.4); this.tone('sawtooth', 420, 260, 0.25, 0.05); }
   push(ahead) { this.noise(2600, 0.06, 0.25); this.tone('square', 240 + ahead * 160, 200 + ahead * 140, 0.05, 0.05); }
   helm() { this.noise(2400, 0.08, 0.5); this.tone('square', 880, 860, 0.3, 0.07); this.tone('triangle', 1410, 1390, 0.45, 0.1, 0.01); } // struck like a bell
+  ringing() { this.tone('sine', 3150, 3120, 2.4, 0.05); this.tone('sine', 4210, 4190, 1.9, 0.025); this.tone('sine', 70, 45, 0.5, 0.5); } // inside a struck helmet
+  gasp() { for (const [f, d] of [[1100, 0.35], [1700, 0.28], [2500, 0.22]]) this.noise(f, d, 0.16); } // a street drawing breath
   clink(vol) { this.tone('triangle', 1250, 1180, 0.12, 0.12 * vol); this.noise(3000, 0.04, 0.25 * vol); }
   beg() { this.tone('triangle', 520, 660, 0.12, 0.12); this.tone('triangle', 640, 400, 0.3, 0.12, 0.13); } // a whimper
   hold() { this.tone('sawtooth', 294, 292, 0.28, 0.07); this.tone('sawtooth', 220, 218, 0.6, 0.08, 0.26); this.tone('triangle', 440, 436, 0.6, 0.06, 0.26); } // a horn

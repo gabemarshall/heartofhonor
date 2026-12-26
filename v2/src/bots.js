@@ -64,6 +64,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let was = 'guard';
   let leap = null;                     // plan for the lunge after a won bind
   let rise = null;                     // height to come up to after losing a bind
+  let stars = null;                    // dazed: when they come to enough to raise their spear, and how far
+  let mercy = null;                    // they are dazed: finish it high, or drop to the quicker thrust that will do as well now
   let wary = null;                     // what to do about someone aiming at us
   let lift = null;                     // holding the spear up, on the way to aiming a throw
   let lob = null;                      // aiming: how they mean to go about it, or whether it is all show
@@ -85,7 +87,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     // What bleeding has added will not go away by waiting, so it is no reason to hold back.
     const nerve = crippled(me) ? 0 : me.bpm - Math.max(0, restingRate(me) - (me.body ? TUNE.bleedRest : TUNE.bpmRest));
     // Once their legs have gone, or while they fall past, a low thrust is a waste: finish it higher up.
-    const finish = duel.wounds && (crippled(foe) || foe.state === 'stumble');
+    const finish = duel.wounds && (crippled(foe) || foe.state === 'stumble' || foe.state === 'dazed');
     const kneeling = downed(me) || downed(foe);
     const aim = (h) => { if (h > me.guard) out.up = true; else if (h < me.guard) out.down = true; };
 
@@ -115,6 +117,14 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (leap && me.state === 'leap' && me.t > leap.turn) aim(leap.to);
     if (me.state === 'strike' || me.leap === 0 && me.state === 'guard') leap = null;
     if (leap) return out;
+
+    // Struck on the helmet: guess where the next one is coming, and get the spear up in time, or just sway there.
+    if (me.state !== 'dazed') stars = null;
+    else {
+      stars ??= { at: between(taste.react), to: luck() < taste.match ? 1 + Math.floor(luck() * 2) : 0 };
+      if (me.t >= stars.at && !me.grope) aim(stars.to);
+      return out;
+    }
 
     // Lost the bind, spear beaten down: some wait to see the leap, others guess early.
     if (me.state === 'shoved' && me.t === 1) rise = luck() < 0.5 ? { at: 8 + luck() * 24, to: Math.floor(luck() * 3) } : null;
@@ -224,12 +234,20 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.
-    const open = ['stagger', 'stumble', 'splat', 'cry', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    const open = ['stagger', 'stumble', 'dazed', 'splat', 'cry', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    if (foe.state !== 'dazed') mercy = null;
+    else mercy ??= luck() < 0.5 ? 1 : 2;
     if (!open) { punish = false; chase = null; }
     else if (noticed) punish = true;
     if (punish && gap < 68 && !spentMe) {
       // Pick a height they are not holding before the thrust, low if that is quicker.
       const side = duel.wounds && !finish && foe.guard !== 0 ? 0 : foe.guard === 1 ? 2 : 1;
+      if (mercy !== null) { // keep to the plan, unless their spear is already there
+        const at = foe.guard === mercy ? 3 - mercy : mercy;
+        aim(at);
+        if (me.state === 'guard' && me.guard === at) out.attack = 1;
+        return out;
+      }
       if (!['stagger', 'stumble', 'splat', 'cry'].includes(foe.state) && me.guard === foe.guard) aim(side);
       else if (finish && me.guard === 0) aim(side);
       if (me.state === 'guard' && !(finish && me.guard === 0)) out.attack = 1;

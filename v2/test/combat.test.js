@@ -56,6 +56,99 @@ test('wounds: high kills, a mid wound bleeds, and a second mid finishes it', () 
   assert.ok(has(stab(d, 1), 'hit'));
 });
 
+// ---- glancing off the helmet ----
+
+/** Red thrusts high from `gap` away, at a Blue in whatever state `set` leaves them. */
+function high(gap, set = () => {}) {
+  const d = duel(gap, W);
+  d.fighters[0].guard = 2;
+  set(d.fighters[1], d.fighters[0], d);
+  return [d, run(d, 33, { 0: [A, {}] })];
+}
+/** The same, once the attacker is ready to go again. */
+function dazed() {
+  const [d] = high(64);
+  while (d.fighters[0].state !== 'guard') d.step();
+  return d;
+}
+
+test('a high thrust that only just reaches takes the helmet and not the life; any closer and it kills', () => {
+  const [d, ev] = high(64);
+  assert.ok(has(ev, 'glance') && !has(ev, 'hit'));
+  assert.equal(d.phase, 'fight');
+  assert.ok(d.fighters[1].bare);
+  assert.equal(d.fighters[1].state, 'dazed');
+  for (const gap of [46, 52, 58]) assert.ok(has(high(gap)[1], 'hit'), `from ${gap}`);
+  let turned = 0; // one distance at which it changes, with no luck in it
+  for (let gap = 50, was = true; gap <= 65; gap += 0.5) { const kills = has(high(gap)[1], 'hit'); if (kills !== was) turned++; was = kills; }
+  assert.equal(turned, 1);
+});
+
+test('nothing glances off a bare head, someone on one knee, or in the old one-hit game', () => {
+  assert.ok(has(high(64, (f) => { f.bare = true; })[1], 'hit'));
+  assert.ok(has(high(64, (f) => { f.legs = 3; })[1], 'hit'));
+  const old = duel(64);
+  old.fighters[0].guard = 2;
+  assert.ok(has(run(old, 33, { 0: [A, {}] }), 'hit'));
+});
+
+test('dazed: no moving, fighting or dodging, and a mid thrust kills', () => {
+  const d = dazed();
+  const { x } = d.fighters[1];
+  const ev = run(d, 40, { 0: [{}, { dodge: true }], 5: [{}, A], 10: [{}, { sprint: -1 }] }, [{}, { left: true, upHeld: true }]);
+  assert.ok(!['dodge', 'windup', 'sprint', 'throwing'].some((t) => has(ev, t)));
+  assert.equal(d.fighters[1].x, x);
+  const e = dazed();
+  run(e, 14);
+  e.fighters[0].guard = 1;
+  assert.ok(has(run(e, 30, { 0: [A, {}] }), 'hit'));
+});
+
+test('dazed: the spear comes up slowly, one height at a time, and can still block, but never parry', () => {
+  const d = dazed();
+  const b = d.fighters[1];
+  assert.equal(b.guard, 0);
+  run(d, 12, { 0: [{}, { up: true }], 5: [{}, { up: true }] });
+  assert.equal(b.guard, 0);
+  run(d, 12);
+  assert.equal(b.guard, 1, 'and the second press was lost');
+  d.fighters[0].guard = 1;
+  const ev = run(d, 30, { 0: [A, {}] });
+  assert.ok(has(ev, 'block') && !has(ev, 'parry'));
+  assert.equal(b.state, 'dazed', 'which does not clear their head');
+});
+
+test('dazed: whoever is left alone comes to, bareheaded until the next round', () => {
+  const d = dazed();
+  run(d, 90);
+  assert.equal(d.fighters[1].state, 'guard');
+  assert.ok(d.fighters[1].bare);
+  const x = d.fighters[1].x;
+  run(d, 10, {}, [{}, { right: true }]);
+  assert.ok(d.fighters[1].x > x);
+  while (d.phase === 'fight') stab(d, 2);
+  while (d.phase !== 'fight') d.step();
+  assert.ok(!d.fighters[1].bare);
+});
+
+test('dazed: a low thrust brings them to one knee', () => {
+  const d = dazed();
+  run(d, 14);
+  d.fighters[0].guard = 0;
+  d.fighters[1].guard = 1;
+  assert.ok(run(d, 30, { 0: [A, {}] }).find((e) => e.type === 'wound').down);
+});
+
+test('a bareheaded knight never dies the 2013 way, whose frames have a helmet', () => {
+  for (let i = 0; i < 200; i++) {
+    const d = duel(56, W);
+    Object.assign(d.fighters[1], { bare: true, body: 1 });
+    d.t = i * 7;
+    d.endRound([d.fighters[1]], 1);
+    assert.notEqual(d.fighters[1].fate.way, 'classic');
+  }
+});
+
 test('wounds: leg hits build up: a limp, then crippled, then down on one knee, and never a kill', () => {
   const d = duel(60, W);
   const f = d.fighters[1];
@@ -127,6 +220,7 @@ test('on one knee you can crawl, block and thrust, but not dodge, run, throw or 
   assert.ok(has(run(d, 45, { 0: [A, {}] }), 'block'));
   f.guard = 2;
   run(d, 60);
+  d.fighters[0].x = f.x - 52;
   assert.ok(has(run(d, 60, { 0: [{}, A] }), 'hit'), 'and can still win it');
 });
 

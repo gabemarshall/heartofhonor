@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed } from './combat.js';
-import { outfit } from './livery.js';
+import { bareheaded, outfit } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
 const HEADSHOT_LANDS = 47;            // ticks until the body hits the ground
@@ -47,6 +47,7 @@ const helmetAt = (t) => FLIGHT[Math.min(FLIGHT.length - 1, Math.floor(t))];
 export class Knight {
   constructor(scene, side, groundY) {
     this.away = false;    // not here at all: a dummy has their place
+    this.scene = scene;
     this.data = scene.cache.json.get('moves');
     this.side = side;
     this.dir = side === 0 ? 1 : -1;
@@ -74,12 +75,15 @@ export class Knight {
   /** Dress in one of the LIVERIES. */
   wear(livery) {
     this.outfit = outfit(livery, this.side);
+    this.outfit.bare = bareheaded(this.scene, livery);
+    this.lost = false;
     this.body.setTexture(this.outfit.moves, 0).setFlipX(this.outfit.flip);
   }
 
   reset() {
     this.tilt = 0;
     this.drop = 0;
+    this.off = null;      // where and when the helmet was knocked off someone who lived
     this.skipped = 0;     // how much of a fall was left out, for someone already on one knee
     this.landed = null;   // what has just hit the ground, for the scene to make something of
     this.entered = null;  // the angle at which a thrown spear struck
@@ -90,6 +94,9 @@ export class Knight {
     this.flourish = null; // a block or parry being shown
     this.stains.forEach((s) => { s.age = 0; }); // ticks since each wound
   }
+
+  /** The drawings of them as they are now: with a helmet, or without. */
+  get sheet() { return this.lost ? this.outfit.bare : this.outfit.moves; }
 
   /** Strike the victory pose; `settled` skips straight to the end of it. */
   celebrate(settled = false) {
@@ -144,7 +151,7 @@ export class Knight {
         if (!f.armed) return walking ? ['bare_run', cycle(3)] : this.at('bare_idle', clock, { loop: true });
         if (walking) {
           if (f.legs) return ['limp', cycle(2)];
-          return f.body ? ['bleed_walk', cycle(2.5)] : null;
+          return f.body ? ['bleed_walk', cycle(2.5)] : f.bare ? ['stride', cycle(2.5)] : null;
         }
         if (this.flourish && clock - this.flourish.at < sum(this.data.moves[this.flourish.move].ticks)) {
           return this.at(this.flourish.move, clock - this.flourish.at);
@@ -214,6 +221,10 @@ export class Knight {
     this.helmet.setVisible(false);
     this.skewer.setVisible(false);
     this.landed = null;
+    this.clinks = false;
+    this.lost = !!f.bare;
+    if (!f.bare) this.off = null;
+    else this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;
     if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks, downed(f));
     else if (f.state === 'dead' && f.fate.way !== 'classic') this.drawFall(f, x, ticks);
@@ -250,7 +261,7 @@ export class Knight {
       const { start, ticks: lengths } = this.data.moves[move];
       const frame = start + f.guard * lengths.length + i;
       spear = this.data.spears[frame];
-      this.body.setTexture(this.outfit.moves, frame);
+      this.body.setTexture(this.sheet, frame);
       for (const s of this.stains) {
         const stage = s.age < 40 ? 0 : s.age < 180 ? 1 : 2;
         s.sprite.setTexture(`stain_${s.kind}_${stage}`, frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
@@ -274,18 +285,23 @@ export class Knight {
     this.drop += ticks;
     const t = this.drop;
     const [move, i] = this.at(low ? 'low_headshot' : 'headshot', t);
-    this.body.setTexture(this.outfit.moves, moves[move].start + moves[move].ticks.length + i);
+    this.body.setTexture(this.sheet, moves[move].start + moves[move].ticks.length + i);
     this.stains.forEach((s) => s.sprite.setVisible(false));
     this.shadow.setPosition(x - (i > 6 ? this.dir * 14 : 0), this.groundY);
 
     this.dropSpear(x, 5);
 
+    if (!this.lost) this.drawHelmet(x, before, t, low ? 7 : 0);
+    this.landed = { body: before < HEADSHOT_LANDS && t >= HEADSHOT_LANDS, at: -20, helmet: this.clinks, spurting: t < HEADSHOT_LANDS - 8, low };
+  }
+
+  /** The helmet, `t` ticks after it was struck off at `x`. It stays where it comes to rest. */
+  drawHelmet(x, before, t, lower = 0) {
     const h = helmetAt(t);
-    const { start, ticks: turns } = moves.helmet;
+    const { start, ticks: turns } = this.data.moves.helmet;
     this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
-      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - Math.max(3, h.y - (low ? 7 : 0))));
-    const passed = (at) => before < at && t >= at;
-    this.landed = { body: passed(HEADSHOT_LANDS), at: -20, helmet: BOUNCES.some(passed), spurting: t < HEADSHOT_LANDS - 8, low };
+      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - Math.max(3, h.y - lower)));
+    this.clinks = BOUNCES.some((at) => before < at && t >= at);
   }
 
   /** The other ways to go. */
@@ -307,7 +323,7 @@ export class Knight {
     const room = Math.max(0, this.dir === 1 ? x - ARENA.left - 22 : ARENA.right - 22 - x);
     const gone = Math.min(1, t / 26);
     x -= Math.round(this.dir * Math.min(slide, room) * (1 - (1 - gone) ** 2));
-    this.body.setTexture(this.outfit.moves, frame).setPosition(x, this.groundY);
+    this.body.setTexture(this.sheet, frame).setPosition(x, this.groundY);
     this.stains.forEach((s) => s.sprite.setVisible(false));
     const down = body.length > 0 && t >= lands(body[0]);
     this.shadow.setPosition(x + (down ? this.dir * at : 0), this.groundY);

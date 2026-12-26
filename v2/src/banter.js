@@ -7,6 +7,7 @@ export const CRIES = {
   low: ['Ow! My leg!', 'My knee!', 'Not the leg!', 'Ow, my shin!', 'My leg!'],
   crippled: ['My legs!', "I can't stand...", "Can't... run...", 'Both legs?!'],
   down: ["I can't get up...", "I'm not done!", 'Come here, then!', 'So cold...', 'Still here!', "That's it, then..."],
+  glance: ['My head...', 'My helmet!', 'Stars...', 'Which way...?', 'Two of them?!', 'So loud...', 'Who... where...'],
   mid: ["That's deep...", 'Just a scratch!', 'My ribs!', "I'm bleeding...", 'Ow! My side!'],
 };
 const GRUNTS = 0.45;
@@ -17,6 +18,7 @@ export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 
 export const REMARKS = {
   straw: [0.09, ['He had a family!', 'Poor straw fellow!', 'He felt that!', 'Stuffing everywhere!', 'He never blinked!', 'My cow eats that!', 'He owed me money!', 'Do his hat again!']],
   wound: [0.22, ['Ooh!', 'Oof!', "That'll scar!", 'Walk it off!', 'Fetch the barber!', 'I felt that!']],
+  glance: [0.85, ['Finish it!', 'Their helmet!', 'Now! NOW!', 'Still standing?!', 'Mind the helmet!', 'Get your guard up!', 'Ohhh!', 'Good helmet, that!']],
   bled: [0.5, ['Rest now.', 'Hats off.', 'Poor soul...', 'Brave to the end.', "Don't look, child."]],
   parry: [0.16, ['Nicely done!', 'Did you see that?', 'Ooh!', 'Lovely!']],
   foil: [0.4, ['How?!', 'Nobody blinked!', 'Did you see that?!', 'Impossible!', 'These two!', 'I had my eyes shut!']],
@@ -173,9 +175,9 @@ export function pick(list, roll) {
 }
 
 /** What a wounded knight cries. It comes from the wound, not from chance, so online both players read the same. */
-export function cry({ x, who, kind, crippled, down }) {
+export function cry({ type, x, who, kind, crippled, down }) {
   const roll = (n) => { const v = Math.sin((x * 64 + who * 31 + n * 977) * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  const words = CRIES[down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
+  const words = CRIES[type === 'glance' ? 'glance' : down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
   return pick(roll(1) < GRUNTS ? CRIES.grunt : words, roll(2));
 }
 

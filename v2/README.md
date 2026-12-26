@@ -46,6 +46,12 @@ knight stays within reach: backing off stops it (without a spear it only slows),
 game never says so. The signs are the pool of blood, a pulse that grows faint, and a head that starts to hang. A low thrust into someone
 who has been slipped in a bind brings them to one knee at once.
 
+**Glancing off the helmet.** A high thrust that only just reaches, with the last few pixels of the spear, takes the helmet off instead of
+killing (`glances` in `src/combat.js`). It is distance alone that decides, never luck, and the game never says so. A lunge always goes in, and so
+does anything at someone on one knee. Whoever is hit reels for a second and a half: they cannot move or fight, a mid thrust kills them as well as a
+high one, and all they can do is bring their spear up, slowly, and hope to block. Few live. Those who do fight bareheaded until the round
+ends, and then any high hit kills. With computer knights about one head hit in seven glances, and about one in twenty of those knights still wins the round.
+
 A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
 wound alone stops short of robbing you of your breath for good; two do not.
 

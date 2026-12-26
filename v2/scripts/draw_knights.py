@@ -27,6 +27,7 @@ HELMET = {8: "cccc", 9: "cccc", 10: "ccff", 11: "ccff"}
 GUSH = [(15, 13), (16, 13), (16, 14), (15, 14), (16, 15), (15, 15), (16, 16), (14, 14), (15, 16), (16, 17), (15, 17), (16, 18), (16, 19)]
 TORSO = {13: "gggg", 14: "gghg", 15: "ghhh", 16: "gghg", 17: "gghg", 18: "gghg", 19: "gghg", 20: "jjkj"}
 SKIRT = {21: "gghg", 22: "gghg", 23: ".ghg", 24: ".ghg", 25: ".ggg", 26: ".ggg", 27: ".ggg", 28: "..gg", 29: "..gg"}
+HURT_HEAD = {**BARE_HEAD, 11: ".eee", 12: ".ee."}         # the same from a blow that only took the helmet
 STAIN = {
     "mid": [[(15, 16), (16, 16), (15, 17)],
             [(14, 17), (16, 17), (15, 18), (16, 18), (15, 19)],
@@ -117,9 +118,10 @@ def arm(cv, shoulder, hand, l1, l2):
     cv.put(*hand, "f")
 
 
-def render(pose, height, stain=None):
-    """Returns (pixels, spear) for one frame. `stain` is (kind, stage)."""
+def render(pose, height, stain=None, bald=False):
+    """Returns (pixels, spear) for one frame. `stain` is (kind, stage). `bald`: with the helmet already lost, but alive."""
     p = {**REST, **pose}
+    helmless = bald or p["bare"]
     cv = Canvas()
     hip, sink, lean = p["hip"], p["sink"], p["lean"]
     up = p["up"]
@@ -160,11 +162,11 @@ def render(pose, height, stain=None):
 
     sx, sy = lean_at(13), 13 + sink + chest
     hx, hyy = sx + p["head"][0], sink + chest + p["head"][1]
-    for row, text in (BARE_HEAD if p["bare"] else HEAD).items():
+    for row, text in (BARE_HEAD if p["bare"] else HURT_HEAD if bald else HEAD).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + (sx if row == 12 else hx), row + hyy, ch)
-    for row, text in ({} if p["bare"] else PLUME).items():
+    for row, text in ({} if helmless else PLUME).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + hx - round(p["plume"] * (8 - row) / 4), row + hyy, ch)
@@ -724,6 +726,34 @@ def victory(h):
     ]
 
 
+# ---- struck on the helmet ----
+
+def dazed(h):
+    """Snapped back, then swaying: the spear drags, a hand goes to where the helmet was, and the feet will not stay put."""
+    b = dict(fh=5)
+    return [
+        (4, P(a=-30, lean=-5, hip=0, sink=1, back=(9, 31), front=(20, 28), kf=2, head=(-2, 0), skirt=3, rfree=(-5, 2), **b)),
+        (8, P(a=-8, lean=-6, hip=-2, sink=2, py=1, back=(6, 31), front=(17, 30), kf=2, kb=-1, head=(-2, 1), skirt=2, rfree=(-6, 4), **b)),
+        (12, P(a=12, lean=2, hip=-2, sink=3, py=4, back=(7, 31), front=(17, 31), kf=3, head=(2, 2), rfree=(3, -3), **b)),
+        (13, P(a=15, lean=5, hip=0, sink=4, py=5, back=(8, 31), front=(20, 31), kf=3, kb=1, head=(2, 3), rfree=(4, -1), **b)),
+        (13, P(a=8, lean=-1, hip=-2, sink=3, py=3, back=(8, 31), front=(17, 31), kf=2, head=(-1, 1), rfree=(1, -4), **b)),
+        (13, P(a=13, lean=4, hip=1, sink=3, py=4, back=(10, 31), front=(20, 31), kf=2, kb=1, head=(2, 2), rfree=(3, -2), **b)),
+        (14, P(a=10, lean=1, hip=-1, sink=3, py=3, back=(8, 31), front=(18, 31), kf=2, head=(0, 2), rfree=(1, 6), **b)),
+        (13, P(a=4, lean=2, sink=2, py=2, back=(9, 31), front=(20, 31), kf=1, head=(1, 0), fh=8)),
+    ]
+
+
+def stride(h):
+    """An ordinary walk. Only for someone with no helmet: everyone else has the 2013 one."""
+    out = []
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        s, c = math.sin(a), math.cos(a)
+        out.append((3, dict(lean=1, sink=int(abs(c) > 0.8), py=int(abs(c) > 0.8), skirt=round(-s),
+                            back=(16 - round(5 * c), 31 - round(3 * max(0, -s))), front=(16 + round(5 * c), 31 - round(3 * max(0, s))), kb=1, kf=1)))
+    return out
+
+
 # ---- on one knee ----
 
 KNEE = dict(back=(8, 31), front=(20, 31), kf=1, kb=2, sink=7)
@@ -798,6 +828,7 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              bare_dodge=bare_dodge, beg=beg, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
              die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike,
              kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
+             dazed=dazed, stride=stride,
              **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)})
 
 
@@ -832,12 +863,12 @@ def just_helmet(turn):
     return out
 
 
-def draw(pose, height, stain=None):
+def draw(pose, height, stain=None, bald=False):
     pose = dict(pose)
     if "turn" in pose:
         return just_helmet(pose["turn"]), dict(x=0, y=0, a=0)
     if pose.get("fall"):
-        cv, sp = render(pose, height, stain)
+        cv, sp = render(pose, height, stain, bald)
         cv, down = topple(cv, pose["fall"])
         along, up = pose.get("slide", 0), pose.get("air", 0)
         if pose.get("stuck") is not None:              # the spear goes over with them
@@ -847,12 +878,12 @@ def draw(pose, height, stain=None):
         return {(x + along, y - up): v for (x, y), v in cv.items()}, sp
     shift = pose.pop("shift", None)
     if shift is None:
-        return render(pose, height, stain)
+        return render(pose, height, stain, bald)
     # Upright spear held out in front: move the shaft, and send the hand to it.
     p = {**REST, **pose}
     y = 15 + p["py"]
     pose["ffree"] = (16 + shift - 19, y - p["fh"] - 14 - p["sink"])
-    cv, sp = render(pose, height, stain)
+    cv, sp = render(pose, height, stain, bald)
     sp["x"] = float(shift)
     return cv, sp
 
@@ -875,7 +906,7 @@ def main():
                 frames.append((pose, h))
     rows = -(-len(frames) // COLS)
     size = (W * COLS, H * rows)
-    sheets = {k: Image.new("RGBA", size) for k in ("red_moves", "blue_moves")}
+    sheets = {k: Image.new("RGBA", size) for k in ("red_moves", "blue_moves", "red_moves_bare")}
     stains = {f"stain_{k}_{s}": Image.new("RGBA", size) for k in STAIN for s in range(3)}
     for i, (pose, h) in enumerate(frames):
         at = (i % COLS * W, i // COLS * H)
@@ -883,6 +914,7 @@ def main():
         spears.append([spear["x"], spear["y"], spear["a"]])
         sheets["red_moves"].paste(paint(cv, RED), at)
         sheets["blue_moves"].paste(paint(cv, BLUE, True), at)
+        sheets["red_moves_bare"].paste(paint(draw(pose, h, bald=True)[0], RED), at)   # the other colours are dyed from it: src/livery.js
         for key, sheet in stains.items():
             _, kind, stage = key.split("_")
             wet, _ = draw(pose, h, (kind, int(stage)))
@@ -896,17 +928,17 @@ def main():
         review(path, int(height))
 
 
-def review(path, height=1, blue=False):
+def review(path, height=1):
     spear = Image.open(OUT / "spear.png").convert("RGBA")
     Z = 3
-    names = list(MOVES)
+    names = list(MOVES) if "--only" not in sys.argv else sys.argv[sys.argv.index("--only") + 1].split(",")
     cw, ch = 84, 62
     img = Image.new("RGB", (cw * 8 * Z * -(-len(names) // 10), ch * 10 * Z), "#44283f")
     d = ImageDraw.Draw(img)
     for n, name in enumerate(names):
         ox, oy = (n // 10) * cw * 8 * Z, (n % 10) * ch * Z
         for i, (t, pose) in enumerate(MOVES[name](height)):
-            cv, sp = draw(pose, height)
+            cv, sp = draw(pose, height, bald="--bald" in sys.argv)
             cell = Image.new("RGBA", (cw, ch))
             cell.paste(paint(cv, RED), (0, ch - H - 2))
             if name in BARE:

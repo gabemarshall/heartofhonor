@@ -116,6 +116,12 @@ export const TUNE = {
   shirkCost: 5,        // favour lost for each tick after that...
   shirkLeast: -900,    // ...down to this
   shirkRest: 110,      // and they do not have to look far for another cabbage
+  // A high thrust that only just gets there glances off the helmet instead: the helmet is gone for the rest of the round, and its
+  // owner is left reeling, with next to no hope. It is a matter of distance alone, never of luck. Nobody is told.
+  glance: 6,           // the point would have gone in by less than this. A lunge always goes in, and nobody on one knee is spared
+  dazed: 90,           // they can neither move nor fight. Mid kills them now as well as high
+  dazeRaise: 22,       // all they can do is get their spear up, and it takes this long to answer
+  dazeReel: 8,         // ticks of staggering back, at half a pixel each
   limp: 0.625,         // low wound: walking speed
   limpDodge: 0.5,      // low wound: dodge distance...
   limpDodgeSafe: 7,    // ...and how long it is safe
@@ -272,7 +278,7 @@ function freshState(side) {
   return {
     x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
     guard: 1,
-    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt throw thrown calloff pickup splat cry dead
+    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt dazed throw thrown calloff pickup splat cry dead
     t: 0,               // ticks spent in this state
     len: 0,             // how long this state lasts
     spent: false,       // this strike has already connected
@@ -298,6 +304,8 @@ function freshState(side) {
     shirk: 0,           // ticks spent keeping away from someone on one knee
     fate: null,         // once dead: { way (see WAYS), height, how }
     wound: null,        // the latest: 'mid' or 'low'
+    bare: false,        // their helmet has been knocked off
+    grope: null,        // dazed: { by, t }, the guard they have asked for and the ticks until it comes
     advancing: false,   // walking forward this tick
     taps: 0,            // pushes not yet applied in a bind
     tapAge: 999,        // ticks since the last push in a bind
@@ -321,7 +329,7 @@ function freshState(side) {
 }
 
 /** Spears meeting, which is what the crowd came for. */
-const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'bind', 'slip', 'deflect']);
+const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'glance', 'bind', 'slip', 'deflect']);
 
 export class Duel {
   constructor({ wounds = false } = {}) {
@@ -424,7 +432,7 @@ export class Duel {
 
     // Holding up becomes aiming, but never while a thrust is on its way: then it is just a raised guard, and
     // stays one. Nor does a press from before a bind or a wound count.
-    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'stagger', 'splat'].includes(f.state)) f.lift = 0;
+    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'stagger', 'splat'].includes(f.state)) f.lift = 0;
     else if (!f.lifting) f.lift = 1;
     else if (f.lift > 0) f.lift++;
     f.lifting = !!input.upHeld;
@@ -488,7 +496,7 @@ export class Duel {
       this.emit('strike', { who: f.side });
     } else if (f.state === 'strike' && f.t > f.len) {
       this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0) + this.overrun(f));
-    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'thrown', 'calloff', 'pickup', 'splat', 'cry'].includes(f.state) && f.t > f.len) {
+    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'thrown', 'calloff', 'pickup', 'splat', 'cry'].includes(f.state) && f.t > f.len) {
       if (f.state === 'charge') f.ran = 0;
       this.enter(f, 'guard', 0);
     }
@@ -515,6 +523,13 @@ export class Duel {
     if (f.state === 'recoil' && f.t < 6) move = -f.dir;
     if (f.state === 'shoved' && f.t < 8) move = -f.dir * 2;
     if (f.state === 'hurt' && f.t < (f.len > TUNE.hurt ? TUNE.pierceTicks : 8)) move = -f.dir * 1.5;
+    if (f.state === 'dazed') {
+      if (f.t < TUNE.dazeReel) move = -f.dir * 0.5;
+      if (f.grope && --f.grope.t <= 0) {
+        f.guard += f.grope.by;
+        f.grope = null;
+      }
+    }
     if (f.state === 'stumble' && f.t < 7) move = f.dir * 2;
     if (f.state === 'slip' && f.t < 9) move = f.dir * 2;
 
@@ -537,6 +552,10 @@ export class Duel {
   moveGuard(f, input) {
     const want = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     if (want === 0 || !f.armed) return;
+    if (f.state === 'dazed') { // one thing at a time, and slowly. Never a parry.
+      if (!f.grope && f.guard + want >= 0 && f.guard + want <= 2) f.grope = { by: want, t: TUNE.dazeRaise };
+      return;
+    }
     const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat' || f.state === 'cry'
       || f.state === 'charge' || f.state === 'retreat' || (f.state === 'windup' && f.rush) // a run commits you to a height
       || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
@@ -1006,6 +1025,7 @@ export class Duel {
     const results = [[a, b], [b, a]].map(([atk, def]) => (striking(atk) ? this.outcome(atk, def) : null));
     const dead = [];
     const wounded = [];
+    const dazed = [];
     results.forEach((res, i) => {
       if (!res) return;
       const atk = this.fighters[i];
@@ -1013,7 +1033,7 @@ export class Duel {
       const x = def.x + def.dir * 6;
       atk.spent = true;
       if (res === 'hit') {
-        (this.lethal(atk, def) ? dead : wounded).push(def);
+        (this.glances(atk, def) ? dazed : this.lethal(atk, def) ? dead : wounded).push(def);
       } else if (res === 'parry') {
         this.tried(def);
         atk.foil = null;
@@ -1055,7 +1075,28 @@ export class Duel {
       by.rush = false;
       if (by.surge) this.beatDown(f);
     });
+    dazed.forEach((f) => this.daze(f));
     if (dead.length) this.endRound(dead);
+  }
+
+  /** Whether a thrust that has landed only caught the helmet with its tip: how far in it is, and what is left of the step behind it. */
+  glances(atk, def) {
+    if (!this.wounds || atk.guard !== 2 || atk.surge || def.bare || downed(def)) return false;
+    const left = Math.max(0, TUNE.lungeTicks - 1 - atk.t) * (downed(atk) ? TUNE.kneelLunge : TUNE.lunge);
+    return TUNE.spearReach + TUNE.strikeReach - this.gap + left < TUNE.glance;
+  }
+
+  daze(f) {
+    f.bare = true;
+    f.grope = null;
+    f.leap = 0;
+    f.rush = f.surge = false;
+    f.bufAttack = f.bufDodge = f.bufSprint = f.bufCry = 0;
+    this.enter(f, 'dazed', TUNE.dazed);
+    this.beatDown(f);
+    this.strain(f, TUNE.shock);
+    this.freeze = 10;
+    this.emit('glance', { who: f.side, x: f.x, height: 2 });
   }
 
   lethal(atk, def) {
@@ -1065,7 +1106,7 @@ export class Duel {
   /** In wounds mode, whether a blow at this height finishes them. */
   fatal(height, def) {
     if (height === 2) return true;
-    return height === 1 && def.body + def.legs > 0;
+    return height === 1 && (def.body + def.legs > 0 || def.state === 'dazed');
   }
 
   applyWound(f, kind, surge = false, len = TUNE.hurt) {
@@ -1073,7 +1114,7 @@ export class Duel {
     const was = downed(f);
     if (kind === 'mid') f.body++;
     else if (was) f.ebb = Math.max(Math.min(f.ebb, TUNE.lastBreath), f.ebb - TUNE.bleedMore);
-    else f.legs = f.state === 'stumble' ? TUNE.legsToKneel : f.legs + 1;
+    else f.legs = f.state === 'stumble' || f.state === 'dazed' ? TUNE.legsToKneel : f.legs + 1;
     if (downed(f)) f.leap = 0;
     this.enter(f, 'hurt', len);
     f.bufAttack = 0;
@@ -1089,7 +1130,8 @@ export class Duel {
     if (def.state === 'hurt') return null;
     if (def.state === 'dodge' && def.t <= dodgeSafe(def)) return null;
     if (def.state === 'stagger' && def.foil !== null && def.foil <= TUNE.foilWindow[atk.guard] && !def.winded) return 'foil';
-    if (def.state === 'guard' && def.armed && def.guard === atk.guard) {
+    if (def.state === 'dazed' && atk.surge) return 'hit'; // nothing they can do will hold that
+    if ((def.state === 'guard' || def.state === 'dazed') && def.armed && def.guard === atk.guard) {
       return def.parryAge <= TUNE.parryWindow ? 'parry' : 'block';
     }
     return 'hit';
@@ -1120,7 +1162,7 @@ export class Duel {
     }
     if (how === 'bled') return 'fold'; // off their knees and onto their face
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
-    const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => w !== 'kneel' || f.armed);
+    const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
     const ways = could.filter((w) => w !== last);
     return ways[this.stir(6) % ways.length];
   }

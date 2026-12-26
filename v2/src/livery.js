@@ -26,24 +26,40 @@ const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** Makes `green_dyed`, `green_moves_dyed` and so on: every livery, facing right. */
 export function dyeKnights(scene) {
-  for (const [sheet, frameWidth, frameHeight] of [['red', 32, 32], ['red_moves', 64, 44]]) {
-    const image = scene.textures.get(sheet).getSourceImage();
-    for (const { key, dye } of LIVERIES) {
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const c = canvas.getContext('2d', { willReadFrequently: true });
-      c.drawImage(image, 0, 0);
-      const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
-      const to = new Map(RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]));
-      const d = pixels.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        if (next) [d[i], d[i + 1], d[i + 2]] = next;
-      }
-      c.putImageData(pixels, 0, 0);
-      scene.textures.addSpriteSheet(`${sheet.replace('red', key)}_dyed`, canvas, { frameWidth, frameHeight });
+  dye(scene, 'red', LIVERIES, 32, 32);
+  dye(scene, 'red_moves', LIVERIES, 64, 44);
+}
+
+const KEEP = 4; // big sheets, so only the last few colours fought in are kept
+const bare = [];
+
+/** The sheet for a livery with its helmet knocked off, facing right. Made when a fighter puts it on, not in the middle of a fight. */
+export function bareheaded(scene, livery) {
+  const { key } = LIVERIES[livery], name = `${key}_moves_bare_dyed`;
+  if (bare.includes(name)) bare.splice(bare.indexOf(name), 1);
+  else dye(scene, 'red_moves_bare', [LIVERIES[livery]], 64, 44);
+  bare.push(name);
+  if (bare.length > KEEP) scene.textures.remove(bare.shift());
+  return name;
+}
+
+function dye(scene, sheet, liveries, frameWidth, frameHeight) {
+  const image = scene.textures.get(sheet).getSourceImage();
+  for (const { key, dye } of liveries) {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    c.drawImage(image, 0, 0);
+    const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
+    const to = new Map(RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]));
+    const d = pixels.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      if (next) [d[i], d[i + 1], d[i + 2]] = next;
     }
+    c.putImageData(pixels, 0, 0);
+    scene.textures.addSpriteSheet(`${sheet.replace('red', key)}_dyed`, canvas, { frameWidth, frameHeight });
   }
 }
 

@@ -74,6 +74,7 @@ export class DuelScene extends Phaser.Scene {
       this.load.spritesheet(key, file(`${key}.png`), { frameWidth: 32, frameHeight: 32 });
       this.load.spritesheet(`${key}_moves`, file(`${key}_moves.png`), { frameWidth: 64, frameHeight: 44 });
     }
+    this.load.image('red_moves_bare', file('red_moves_bare.png')); // dyed for whoever is fighting: src/livery.js
     for (const kind of ['mid', 'low']) {
       for (let i = 0; i < 3; i++) this.load.spritesheet(`stain_${kind}_${i}`, file(`stain_${kind}_${i}.png`), { frameWidth: 64, frameHeight: 44 });
     }
@@ -599,6 +600,7 @@ export class DuelScene extends Phaser.Scene {
 
   playMusic(key) {
     if (this.music?.key === key && this.music.isPlaying) return;
+    if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
     this.music.play();
@@ -710,6 +712,7 @@ export class DuelScene extends Phaser.Scene {
     if (!ticks) return;
     this.knights.forEach((k, i) => {
       const f = this.duel.fighters[i];
+      if (f.bare && k.clinks) this.sfx.clink(Math.max(0.3, 1 - k.off.t / 90));
       if (f.state !== 'dead' || !k.landed) return;
       const { body, knees, at, helmet, spurting, seeping } = k.landed;
       const x = k.shadow.x;
@@ -719,7 +722,7 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(5, x, GROUND - 1);
       }
       if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - (k.landed.low ? 16 : 23));
-      if (helmet) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
+      if (helmet && !f.bare) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
       if (!body) return;
       this.sfx.thud();
       this.dust.explode(12, x, GROUND - 1);
@@ -866,7 +869,7 @@ export class DuelScene extends Phaser.Scene {
 
   react(e) {
     this.crowd.react(e.type);
-    const loud = { hit: 1, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
+    const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
@@ -1048,6 +1051,17 @@ export class DuelScene extends Phaser.Scene {
         this.slow = e.down ? 420 : 180;
         this.say(cry(e), { side: e.who });
         break;
+      case 'glance': // the helmet took it
+        this.sfx.helm();
+        this.sfx.gasp();
+        this.sound.play('hit', { volume: 1 });
+        this.strike(30, e.x, spotY);
+        this.blood.explode(4, e.x, spotY);
+        cam.shake(170, 0.01);
+        this.slow = 320;
+        this.say(cry(e), { side: e.who, wait: 20 });
+        if (this.hears(e.who)) this.stun();
+        break;
       case 'hit':
         this.blood.explode(34, e.x, spotY);
         if (e.height === 2) {
@@ -1087,6 +1101,22 @@ export class DuelScene extends Phaser.Scene {
           : `${e.who === 0 ? 'You beat' : 'You fell to'} ${MANNER[this.manner]} knight`);
         break;
     }
+  }
+
+  /** Whether whoever plays `side` is listening here. */
+  hears(side) {
+    if (this.act) return false;
+    return this.online ? this.online.seat === side : !this.bot || side === 0;
+  }
+
+  /** What a blow to the helmet sounds like from inside it: ringing, and everything else a long way off. */
+  stun() {
+    this.sfx.ringing();
+    const { music } = this;
+    if (!music) return;
+    this.tweens.killTweensOf(music);
+    music.setVolume(0.04);
+    this.tweens.add({ targets: music, volume: 0.35, delay: 900, duration: 1300 });
   }
 
   /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */

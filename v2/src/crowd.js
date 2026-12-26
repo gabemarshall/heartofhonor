@@ -92,7 +92,7 @@ export class Crowd {
       const wait = 3 + i * 6 + Math.floor(Math.random() * 10);
       const { bold, pleased } = p.temper;
       if (type === 'hit') this.start(p, Math.random() < bold + 0.3 ? 'cheer' : pleased, wait);
-      else if (type === 'wound') this.start(p, Math.random() < bold ? 'flinch' : 'nod', wait >> 1);
+      else if (type === 'wound' || type === 'glance') this.start(p, Math.random() < bold ? 'flinch' : 'nod', wait >> 1);
       else if (type === 'parry' || type === 'foil' || type === 'slip') this.start(p, pleased, wait);
       else if (type === 'shame') this.start(p, 'fist', wait);
       else if (type === 'bled') this.start(p, 'nod', wait * 3);

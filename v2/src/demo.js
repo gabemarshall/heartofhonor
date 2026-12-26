@@ -21,7 +21,7 @@ const aimed = (from, thrust, until = thrust + 1) => (t) => ({ up: t === from, up
 export const ACTS = [
   { title: 'Heart of Honor', card: true, gap: 152, ticks: 170 },
   {
-    title: 'One clean thrust ends it', note: 'Strike where they are not guarding', gap: 62, ticks: 230,
+    title: 'One clean thrust ends it', note: 'Strike where they are not guarding', gap: 57, ticks: 230,
     red: play({ 25: UP, 45: A }), blue: nothing, expect: ['hit'],
   },
   {
