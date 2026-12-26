@@ -18,6 +18,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 - **Recolouring knights as they are drawn,** only if speed or memory ever becomes a problem. Now each colour somebody is fighting in gets its own
   copy of the drawings (about 3 MB). Instead there could be one set, with the graphics chip swapping the colours as it draws. Worth it for
   a great many colours or outfits on screen at once. It is more work, and needs testing on a range of phones.
+- **Music in mono,** optional. It takes 25 MB of memory once unpacked, the most of anything in the game, and would take half that. Left and right are
+  all but the same already, so nobody should hear it; listen first all the same. Convert from the best copy there is. Do not stream it
+  instead: it could leave a gap each time it loops.
 - **More than four in a tournament.** The bracket is written for exactly four, one fight at a time.
 - **Notifications, matching, then an app,** in that order. Each step is of use without the next, and nearly all of it carries over.
   1. *Tell me when someone joins my room.* iPhones allow this for a web app on the Home Screen (iOS 16.4 on), once the player has tapped to
