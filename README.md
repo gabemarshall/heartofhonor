@@ -1,0 +1,7 @@
+# How the game has grown
+
+Written by `.github/workflows/report.yml` after each push. All but the draw calls are in MB.
+
+| Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
+|---|---|---|---|---|---|---|
+| 2026-12-26 | Places go up in half the time, behind the map, so that story fights start at once | 9.9 | 16.3 | 24.7 | 1.54 | 46 |

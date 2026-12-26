@@ -1,0 +1,38 @@
+[
+ {
+  "sha": "a70204cb82ac051829712cdb8aee0c08d0c6c98a",
+  "date": "2026-12-26",
+  "title": "Places go up in half the time, behind the map, so that story fights start at once",
+  "art": 9.918491999999993,
+  "most": 16.30825199999999,
+  "sound": 24.694784,
+  "download": 1.544209,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.73,
+   "plain": 1.061,
+   "street": 1.117,
+   "snow": 1.267,
+   "rain": 1.201,
+   "thunderstorm": 1.281,
+   "fog": 1.069,
+   "city": 1.188,
+   "throne": 1.124
+  },
+  "pictures": {
+   "title": 9.92,
+   "plain": 9.92,
+   "street": 16.31,
+   "snow": 11.18,
+   "rain": 10.23,
+   "thunderstorm": 10.46,
+   "fog": 10.27,
+   "city": 9.93,
+   "throne": 13.79
+  }
+ }
+]
