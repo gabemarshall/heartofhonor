@@ -3,7 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed, heftAngle } from './combat.js';
+import { ARENA, STAYS, TUNE, aimAngle, bareheaded, dodgeSafe, downed, heftAngle } from './combat.js';
 import { clothe } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
@@ -24,7 +24,6 @@ const FALLS = {
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
-const UNHELMED = 6;                   // ticks into taking it off at which their own helmet leaves their head
 const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
 
@@ -233,7 +232,7 @@ export class Knight {
     this.landed = null;
     this.clinks = false;
     this.lost = !!f.bare;
-    this.open = this.lost || (f.state === 'heft' && f.t >= UNHELMED) || (f.state === 'calloff' && !f.armed && f.t < 4) || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
+    this.open = bareheaded(f) || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
     this.body.setFlipX(this.open ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
     if (!f.bare) this.off = null;
     else if (!f.flung) this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);

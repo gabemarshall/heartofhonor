@@ -28,7 +28,7 @@ import { KING, LIVERIES, wearer, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { Attract, INVITES } from './attract.js';
 import { LEANS, atLevel, makeBot } from './bots.js';
-import { Recorder } from './recorder.js';
+import { Recorder, canShare, download } from './recorder.js';
 import { MenuView } from './menu.js';
 import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
@@ -671,7 +671,11 @@ export class DuelScene extends Phaser.Scene {
   }
 
   endDemo(finished) {
-    this.recorder?.stop(finished);
+    // A computer simply saves it. A phone has better things to do with a video, but only when it is touched.
+    this.recorder?.stop(!finished ? null : !this.touching ? download : (file) => {
+      this.video = file;
+      if (this.page === 'saved') this.openMenu('video');
+    });
     this.recorder = null;
     const { fight } = this.act?.spec ?? {};
     this.toTitle(this.alone && finished ? 'title' : 'main');
@@ -774,9 +778,19 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { y: this.touching ? 44 : 62, h: 44, small: true, text: () => `<  ${told(this.chosen)}  >`, turn: (d) => { this.shelfAt = Phaser.Math.Wrap(this.shelfAt + d, 0, this.fights.length); this.sure = false; this.showShelf(); } },
         { y: 108, across: true, text: 'Watch', go: () => this.replay() },
-        ...(this.touching ? [] : [{ y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
+        ...(!Recorder.able ? [] : [this.touching ? { across: true, text: 'Video', go: () => this.replay(this.chosen, true) } : { y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
         { y: 132, across: true, text: () => (!this.sure ? 'Delete' : this.touching ? 'Sure?' : 'Delete it for good?'), go: () => this.discard() },
         { y: 144, across: true, text: 'Back', go: () => this.openAt('more', 'Saved Fights') },
+      ],
+    }),
+    video: () => ({
+      y: 90,
+      top: 60,
+      back: () => this.openShelf(this.chosen.when),
+      items: [
+        ...(canShare(this.video) ? [{ text: 'Send it', go: () => navigator.share({ files: [this.video] }).catch(() => { /* changed their mind */ }) }] : []),
+        { text: 'Save it', go: () => download(this.video) },
+        { text: 'Back', go: () => this.openShelf(this.chosen.when) },
       ],
     }),
     options: () => ({
@@ -840,9 +854,9 @@ export class DuelScene extends Phaser.Scene {
     this.runText.setVisible(name === 'story' || name === 'fallen').setY(name !== 'story' ? 96 : this.touching ? 140 : 126);
     if (name === 'story') this.runText.setText(this.record);
     this.logo.setVisible(['title', 'main', 'more', 'options', 'story', 'practice'].includes(name) || !!this.act?.spec.card);
-    const shelf = name === 'saved';
+    const shelf = name === 'saved' || name === 'video';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
-    this.heading.setVisible(shelf || name === 'paused').setText(shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
+    this.heading.setVisible(shelf || name === 'paused').setText(name === 'video' ? 'Your video' : shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
     this.showShelf();
     [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
     this.showHelp();

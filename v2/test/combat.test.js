@@ -1537,3 +1537,34 @@ test('thrown straight up, it comes down on whoever threw it', () => {
   const { ev } = helmet(TUNE.helmetReady + TUNE.throwSwing / 2, { ticks: 400, gap: 150 });
   assert.ok(ev.some((e) => e.type === 'clonk' && e.own && e.who === 0));
 });
+
+test('a spear to a bare head always kills: thrown away, or only in their hands', () => {
+  for (const how of ['flung', 'heft']) for (let gap = 50; gap <= 72; gap++) {
+    const d = duel(gap, W), red = d.fighters[0];
+    red.armed = false;
+    if (how === 'flung') red.bare = red.flung = true;
+    else run(d, TUNE.throwHold + 14, {}, [HOLD, {}]);
+    if (how === 'heft') assert.equal(red.state, 'heft');
+    d.fighters[1].guard = 2;
+    const ev = run(d, 70, { 0: [{}, A] }, [how === 'heft' ? HOLD : {}, {}]);
+    assert.ok(!has(ev, 'glance'), `${how} at ${gap}`);
+    if (has(ev, 'hit')) { assert.equal(red.fate.height, 2); assert.ok(red.bare && red.flung); assert.equal(d.helmets.length, how === 'heft' ? 1 : 0); }
+  }
+  // Thrown flat at the head: a wound through a helmet, and the end without one.
+  let kills = 0;
+  for (let aim = TUNE.throwReady; aim < 60; aim++) for (const gap of [70, 90, 110]) {
+    const go = (bare) => { const d = duel(gap, W); Object.assign(d.fighters[1], { bare, armed: false }); const ev = []; for (let i = 0; i < 160; i++) ev.push(...d.step(thrower(d, aim), {})); return [ev, d]; };
+    const [covered] = go(false), [open, d] = go(true);
+    if (has(open, 'hit') && !has(covered, 'hit')) { kills++; assert.equal(d.fighters[1].fate.height, 2); }
+  }
+  assert.ok(kills > 3, `${kills}`);
+});
+
+test('wounded with the helmet in their hands, they drop it', () => {
+  const d = duel(56, W);
+  d.fighters[0].armed = false;
+  run(d, TUNE.throwHold + 12, {}, [HOLD, {}]);
+  const ev = run(d, 120, { 0: [{}, { ...A }] }, [HOLD, {}]);
+  assert.ok(has(ev, 'wound') && !has(ev, 'lob'));
+  assert.ok(d.fighters[0].bare && d.helmets.length === 1 && d.helmets[0].state === 'still');
+});

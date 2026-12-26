@@ -2,7 +2,22 @@
 
 const TYPES = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 
+/** Saves a file, as if it had been a link. */
+export function download(file) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+/** Whether this device has a share sheet that takes files. */
+export const canShare = (file) => !!navigator.canShare?.({ files: [file] });
+
 export class Recorder {
+  /** Whether this browser can do it at all. */
+  static get able() { return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream && TYPES.some((t) => MediaRecorder.isTypeSupported(t)); }
+
   constructor(game, sfx) {
     this.game = game;
     this.canvas = document.createElement('canvas');
@@ -30,17 +45,12 @@ export class Recorder {
     document.title = '● Recording: Heart of Honor';
   }
 
-  /** Ends the recording; `save` downloads it. */
-  stop(save = true) {
+  /** Ends the recording. `done` is given the file, unless it is not wanted. */
+  stop(done = download) {
     this.media.onstop = () => {
       const type = this.media.mimeType.split(';')[0];
       this.blob = new Blob(this.parts, { type });
-      if (!save) return;
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(this.blob);
-      link.download = `heart-of-honor.${type.endsWith('mp4') ? 'mp4' : 'webm'}`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      done?.(new File([this.blob], `heart-of-honor.${type.endsWith('mp4') ? 'mp4' : 'webm'}`, { type }));
     };
     this.media.stop();
     this.game.events.off('postrender', this.copy);

@@ -78,7 +78,8 @@ only: too early, or mashing, and the counter lands. Medium computer knights mana
 
 **The last thing left to throw.** With the spear gone, holding up again takes the helmet off, and a thrust throws it; letting go puts it back on. It starts level and the
 aim climbs as it does with a spear. It wounds nobody, but stuns: 0.6 seconds on the body, 1.3 on the head, a little longer on a bare one, which is about enough to
-fetch the spear. A spear held at the right height bats it away, and it can be dodged. The thrower is bareheaded for the rest of the round, so nothing glances off them. Not
+fetch the spear. A spear held at the right height bats it away, and it can be dodged. The thrower is bareheaded for the rest of the round, so nothing glances off them, and
+any spear to the head kills, a thrown one too. That goes from the moment it leaves their head; hit with it in their hands, they drop it. Not
 mentioned anywhere in the game. (`heft`, `hurlHelmet` and `stunned` in `src/combat.js`; the `doff` drawings.)
 
 **On one knee.** Low never kills. Someone on one knee can crawl, block, parry and thrust, but not dodge, run, throw or bind. Any mid or
@@ -167,7 +168,7 @@ minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc st
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
 **Saving a fight:** after any match, *Save this fight* is on the menu; online it is K, or the button on a phone. *Saved Fights* then appears on
-the *More* menu, to watch one again (Esc stops), make a video of it, or delete it. They stay on that device and in that browser: nothing
+the *More* menu, to watch one again (Esc stops), make a video of it (a computer saves the file; a phone asks whether to send it or save it), or delete it. They stay on that device and in that browser: nothing
 is sent anywhere, and clearing the browser's data clears them. Safari may also clear them if the game is not opened for a week, unless it is on the Home Screen.
 
 What is saved is every button both knights pressed, not the picture, so a match is only a few kilobytes and plays out exactly as it did. What

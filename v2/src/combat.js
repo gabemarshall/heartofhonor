@@ -151,7 +151,8 @@ export const TUNE = {
   bareSpeed: 1.25,     // an unarmed knight runs
   // With the spear gone there is still the helmet. The same buttons throw that. It wounds nobody, but rings whoever it hits, and the
   // thrower's head is bare for the rest of the round. Nobody is told.
-  helmetReady: 26,     // it has to come off first
+  helmetOff: 6,        // it has left their head by this...
+  helmetReady: 26,     // ...and can be thrown from here
   helmetSpeed: 5.4,
   helmetCost: 14,
   helmetWidth: 9,      // it is blunter than a spear, and easier to be hit by
@@ -267,6 +268,9 @@ export function landsAfter(vx, vy) {
 }
 
 export const crippled = (f) => f.legs >= TUNE.legsToCripple;
+
+/** Whether there is nothing on their head: it has gone, or it is in their hands. Any spear to a bare head kills. */
+export const bareheaded = (f) => f.bare || (f.state === 'heft' && f.t >= TUNE.helmetOff) || (f.state === 'calloff' && !f.armed && f.t < 4);
 
 /** On one knee, and bleeding to death. */
 export const downed = (f) => f.legs >= TUNE.legsToKneel;
@@ -694,8 +698,8 @@ export class Duel {
       this.strain(def, TUNE.costDeflect);
       this.freeze = 5;
       this.emit('deflect', { who: def.side, x: def.x, height: guard, clean });
-    } else if (this.wounds && s.a < TUNE.skyKill && !this.fatal(Math.min(height, 1), def)) {
-      // Never a clean kill, however high it hits: it wounds, or finishes someone already wounded. The spear drops in front of them.
+    } else if (this.wounds && s.a < TUNE.skyKill && !(height === 2 && bareheaded(def)) && !this.fatal(Math.min(height, 1), def)) {
+      // Never a clean kill of anyone with a helmet on, however high it hits: it wounds, or finishes someone already wounded. The spear drops in front of them.
       Object.assign(s, { state: 'fall', t: 0, from: s.x, top: s.y, at: Math.max(ARENA.left + 4, Math.min(ARENA.right - 4, def.x - s.dir * TUNE.wrench)) });
       this.applyWound(def, height === 0 ? 'low' : 'mid', false, TUNE.pierced);
     } else {
@@ -717,6 +721,13 @@ export class Duel {
     this.helmets.push({ side: f.side, state: 'air', x: f.x + f.dir * 6, y: 27, vx: f.dir * exact(forward), vy: exact(upward), t: 0, passed: false });
     this.emit('lob', { who: f.side });
     this.tried(f);
+  }
+
+  /** Something has happened to them with the helmet in their hands. */
+  dropHelmet(f) {
+    if (f.bare || !bareheaded(f) || (f.state === 'calloff' && f.t >= f.len)) return;
+    f.bare = f.flung = true;
+    this.helmets.push({ side: f.side, state: 'air', x: f.x - f.dir * 6, y: 26, vx: -f.dir * 0.5, vy: 0, t: 0, passed: true });
   }
 
   stepHelmets() {
@@ -756,7 +767,7 @@ export class Duel {
   /** It rings them, whatever they were in the middle of. Nobody already helpless is any more so for it. */
   clonk(h, f, height = 2) {
     Object.assign(h, { passed: true, vx: h.vx * -0.25, vy: 1.5 });
-    const len = height < 2 ? TUNE.clonk : f.bare ? TUNE.clonkBare : TUNE.clonkHead;
+    const len = height < 2 ? TUNE.clonk : bareheaded(f) ? TUNE.clonkBare : TUNE.clonkHead;
     this.freeze = height === 2 ? 7 : 4;
     this.emit('clonk', { who: f.side, x: f.x, height, own: f.side === h.side });
     if (['dazed', 'stunned', 'stumble', 'stagger'].includes(f.state) && f.len - f.t >= len) return;
@@ -791,6 +802,7 @@ export class Duel {
   }
 
   enter(f, state, len) {
+    if (state !== 'thrown' && state !== 'calloff') this.dropHelmet(f);
     f.state = state;
     f.t = 0;
     f.len = len;
@@ -1163,7 +1175,7 @@ export class Duel {
 
   /** Whether a thrust that has landed only caught the helmet with its tip: how far in it is, and what is left of the step behind it. */
   glances(atk, def) {
-    if (!this.wounds || atk.guard !== 2 || atk.surge || def.bare || downed(def)) return false;
+    if (!this.wounds || atk.guard !== 2 || atk.surge || bareheaded(def) || downed(def)) return false;
     const left = Math.max(0, TUNE.lungeTicks - 1 - atk.t) * (downed(atk) ? TUNE.kneelLunge : TUNE.lunge);
     return TUNE.spearReach + TUNE.strikeReach - this.gap + left < TUNE.glance;
   }
@@ -1222,6 +1234,7 @@ export class Duel {
   endRound(dead, height, how = 'thrust') {
     const last = this.lastWay;
     for (const f of dead) {
+      this.dropHelmet(f);
       const at = height ?? this.fighters[1 - f.side].guard;
       const way = this.wayToGo(f, at, how, last);
       if (how === 'bled') this.emit('bled', { who: f.side, x: f.x });
