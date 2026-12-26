@@ -210,7 +210,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   game still asks for a frame by its number. The sheets are about a fifth as tall as the most some phones can take, which leaves room for 100 or more new deaths.
 - `scripts/profile.js`: how heavy the game is. `npm run profile` measures it as it is, and `npm run profile -- 2c34de8 .` two versions side by side:
   work per frame, hitches, memory for art and sound, download and loading. It needs Chrome.
-  `scripts/report.js` makes a note of it after each push, which GitHub leaves on the commit (`.github/workflows/report.yml`).
+  `scripts/report.js` makes a note of it after each push, which GitHub leaves on the commit if something really changed (`.github/workflows/report.yml`).
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
 - `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
   an open room, `cup.js` a tournament, `chat.js` the talking,

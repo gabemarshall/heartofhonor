@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { note, page, tested, weigh } from '../scripts/report.js';
+import { notable, note, page, tested, weigh } from '../scripts/report.js';
 
 const kind = (ms, art, { weather = 'none', calls = 32 } = {}) => ({
   weather, fast: { typical: ms, calls }, art: { total: art, sound: [['battle', 15.8, 45], ['hit', 0.1, 1]], largest: [['red_moves', 512, 826, 1.7]] },
@@ -29,6 +29,14 @@ test('something new is held up against an ordinary fight, not against nothing', 
   const old = version({ plain: kind(0.45, 9.9, { weather: null }), snow: kind(0.45, 9.9, { weather: null }) });
   assert.deepEqual(Object.keys(old.work), ['plain'], 'a version without weather has no snow');
   assert.match(note(old, version({ plain: kind(0.45, 9.9), snow: kind(0.585, 11.1, { weather: 'snow' }) }), ['Snow'], OK), /New, snow: 1\.20 MB more artwork than an ordinary fight, and about 30% more work/);
+});
+
+test('nobody is told unless something really changed', () => {
+  assert.equal(notable(calm, calm), false);
+  assert.equal(notable(calm, version({ plain: kind(0.49, 10.1), street: kind(0.46, 16.2) }, 1.52)), false);
+  assert.ok(notable(calm, version({ plain: kind(0.45, 11), street: kind(0.5, 17) })), 'artwork');
+  assert.ok(notable(calm, version({ plain: kind(0.6, 9.9), street: kind(0.5, 16) })), 'speed');
+  assert.ok(notable(calm, version({ plain: kind(0.45, 9.9), street: kind(0.5, 16), fog: kind(0.45, 9.9, { weather: 'fog' }) })), 'something new');
 });
 
 test('titles cannot mark up the note or call anybody', () => {

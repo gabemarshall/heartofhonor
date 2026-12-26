@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const NAMES = { title: 'the title', plain: 'an ordinary fight', street: 'a full street', snow: 'snow', rain: 'rain', thunderstorm: 'a thunderstorm', fog: 'fog' };
 const called = (k) => NAMES[k] ?? k;
-const SLOWER = 0.35;     // how much more work a frame must take before we say so. The computers this runs on are shared, and wander.
+const SLOWER = 0.2;      // how much more work a frame must take before we say so. The same game measured twice on GitHub differs by up to 0.09.
 const ART = 0.1, FILES = 0.02, DRAWS = 8; // changes smaller than these, in MB and in draw calls, are not worth a word
 const ROOMY = { art: 50, download: 5 };   // MB at which it is worth a thought
 
@@ -37,6 +37,13 @@ export function tested(text) {
   const n = (what) => Number(text.match(new RegExp(`^\\S+ ${what} (\\d+)$`, 'm'))?.[1] ?? NaN);
   if (!(n('pass') >= 0)) return '❔ The tests did not finish, so there is nothing to say about them';
   return n('fail') ? `✋ ${n('fail')} of ${n('fail') + n('pass')} tests need a look, so this was not published` : `✅ ${n('pass')} tests passed`;
+}
+
+/** Whether there is anything in it that somebody would want to know. If not, the note stays on the run's own page and nobody is told. */
+export function notable(before, after) {
+  const apart = (k, least) => Math.abs(after[k] - before[k]) >= least;
+  return apart('art', 0.5) || apart('most', 0.5) || apart('sound', 0.5) || apart('download', 0.1) || after.draws - before.draws >= DRAWS
+    || Object.keys(after.work).some((k) => !(k in before.work) || Math.abs(after.work[k] / before.work[k] - 1) >= SLOWER);
 }
 
 /** The note. `titles`: what was pushed, newest first. */
@@ -83,11 +90,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [file, before, testsFile, historyFile, dir] = process.argv.slice(2);
   const read = (f, or) => { try { return readFileSync(f, 'utf8'); } catch { return or; } };
   const measured = JSON.parse(readFileSync(file, 'utf8')), git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
-  const now = weigh(measured['.']), titles = git('log', '--format=%s', `${before}..HEAD`).split('\n').filter(Boolean);
+  const now = weigh(measured['.']), was = weigh(measured[before]), titles = git('log', '--format=%s', `${before}..HEAD`).split('\n').filter(Boolean);
   const history = JSON.parse(read(historyFile, '[]'));
   history.push({ sha: git('rev-parse', 'HEAD'), date: git('log', '-1', '--format=%cs'), title: titles[0] ?? git('log', '-1', '--format=%s'), ...now });
   mkdirSync(join(dir, 'history'), { recursive: true });
-  writeFileSync(join(dir, 'note.md'), note(weigh(measured[before]), now, titles, tested(read(testsFile, ''))));
+  writeFileSync(join(dir, 'note.md'), note(was, now, titles, tested(read(testsFile, ''))));
+  if (notable(was, now)) writeFileSync(join(dir, 'notable'), 'yes\n');
   writeFileSync(join(dir, 'history', 'history.json'), `${JSON.stringify(history, null, 1)}\n`);
   writeFileSync(join(dir, 'history', 'README.md'), page(history));
 }

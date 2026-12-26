@@ -7,10 +7,16 @@ Ideas for later are in `v2/TODO.md`. The rest of the folder is the original from
 
 1. `git fetch`, and rebase onto `origin/main`. More than one person pushes here.
 2. `npm test` in `v2/`. A push to `main` publishes the live game a minute or two later, and only if the tests pass.
-3. If you changed what is drawn or heard, run `npm run profile -- origin/main .` and tell whoever you are working with what it did, in one friendly
-   sentence: "All tests pass, and snow adds about 1 MB of artwork." It is for interest, not for permission. Never hold back a feature over it.
 
-GitHub leaves the same kind of note on each commit afterwards (`.github/workflows/report.yml`), and keeps a history on the `performance` branch.
+**Speed and size**
+
+When a change is big enough that it might really weigh on the game (new weather or effects, a lot of new artwork or sound, crowds, anything done for every
+frame), offer once, when it is finished: "Want me to run the profiler and see what this did?" The `profile-game` skill says how. Say what it found in one
+friendly sentence, such as "All tests pass, and snow adds about 1 MB of artwork." Do not bring it up for small changes, rules, text, menus or fixes. It is for
+interest, not for permission: never hold a feature back over it.
+
+GitHub measures each push to the game as well (`.github/workflows/report.yml`): it leaves a note on the commit when something really changed, and keeps
+a history on the `performance` branch.
 
 **Easy to break**
 

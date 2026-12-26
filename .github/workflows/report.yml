@@ -1,5 +1,5 @@
-# After a push to main: how much heavier or lighter did it make the game? The answer is a short note on the commit, and a line in a history kept
-# on the "performance" branch. It runs beside publish.yml, nobody waits for it, and whatever it finds, nothing is held back.
+# After a push to main: how much heavier or lighter did it make the game? Every answer is a line in a history kept on the
+# "performance" branch and a note on the run's own page. Only when something really changed is the note left on the commit as well. It runs beside publish.yml, nobody waits for it, and whatever it finds, nothing is held back.
 name: Performance note
 
 on:
@@ -67,8 +67,8 @@ jobs:
         with:
           name: report
           path: report
-      - name: Leave the note on the commit
-        run: gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@report/note.md --silent
+      - name: Leave the note on the commit, if it is worth reading
+        run: if [ -f report/notable ]; then gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@report/note.md --silent; fi
       - name: Add it to the history
         if: github.ref == 'refs/heads/main'
         run: |
