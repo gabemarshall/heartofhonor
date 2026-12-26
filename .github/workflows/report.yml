@@ -1,0 +1,81 @@
+# After a push to main: how much heavier or lighter did it make the game? The answer is a short note on the commit, and a line in a history kept
+# on the "performance" branch. It runs beside publish.yml, nobody waits for it, and whatever it finds, nothing is held back.
+name: Performance note
+
+on:
+  push:
+    branches: [main]
+    paths: ['v2/src/**', 'v2/public/**', 'v2/index.html', 'v2/package-lock.json', 'v2/vite.config.js']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. If several come quickly the newest is measured, against the last that was.
+concurrency:
+  group: performance
+
+jobs:
+  # Runs our code, and can only read.
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - run: npm ci
+        working-directory: v2
+      - name: Run the tests
+        working-directory: v2
+        run: npm test > "$RUNNER_TEMP/tests.txt" 2>&1 || true
+      - name: Measure this version beside the last one
+        working-directory: v2
+        env:
+          PUSHED_OVER: ${{ github.event.before }}
+        run: |
+          git show origin/performance:history.json > "$RUNNER_TEMP/history.json" 2>/dev/null || echo '[]' > "$RUNNER_TEMP/history.json"
+          usable() { [ -n "$1" ] && git merge-base --is-ancestor "$1" HEAD 2>/dev/null && [ "$(git rev-parse "$1")" != "$(git rev-parse HEAD)" ]; }
+          BEFORE=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).at(-1)?.sha ?? ""' "$RUNNER_TEMP/history.json")
+          usable "$BEFORE" || BEFORE="$PUSHED_OVER"
+          usable "$BEFORE" || BEFORE=$(git rev-parse HEAD~1)
+          node scripts/profile.js "$BEFORE" . --frames 400 --json "$RUNNER_TEMP/measured.json"
+          node scripts/report.js "$RUNNER_TEMP/measured.json" "$BEFORE" "$RUNNER_TEMP/tests.txt" "$RUNNER_TEMP/history.json" "$RUNNER_TEMP/report"
+          cat "$RUNNER_TEMP/report/note.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
+
+  # Can write, and runs none of our code.
+  tell:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: report
+          path: report
+      - name: Leave the note on the commit
+        run: gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@report/note.md --silent
+      - name: Add it to the history
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git init -q kept && cd kept
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          if git fetch -q --depth 1 origin performance; then git checkout -q -b performance FETCH_HEAD; else git checkout -q --orphan performance; fi
+          cp ../report/history/* .
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "$(date -u +%F)"
+          git push -q origin performance

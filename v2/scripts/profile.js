@@ -72,7 +72,7 @@ const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
 async function browser() {
   const home = join(tmp, 'chrome');
-  const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-extensions', '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
+  const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-extensions', '--window-size=1280,720', ...(process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []), 'about:blank'], { stdio: 'ignore' });
   const port = join(home, 'DevToolsActivePort');
   for (let i = 0; !existsSync(port) || !readFileSync(port, 'utf8').includes('\n'); i++) { if (i > 150) { proc.kill(); throw new Error('Chrome did not start'); } await sleep(100); }
   const at = readFileSync(port, 'utf8').split('\n')[0];
@@ -93,9 +93,11 @@ async function browser() {
 // ---- these run in the page ----
 
 async function arrive() {
+  // Without a graphics chip, on a server say, Chrome paints in software. Slow, but the comparison still holds.
   for (let i = 0; !(window.game?.scene?.getScene('duel')?.lobby); i++) { if (i > 1500) throw new Error('the game never started'); await new Promise((ok) => { setTimeout(ok, 20); }); }
   const ms = performance.now(), { game } = window;
   game.loop.sleep(); // from here on we turn the handle, and stay in reach of it, or the title would start showing off (src/attract.js)
+  if (!game.renderer.gl) throw new Error('this Chrome has no WebGL');
   const gl = game.renderer.gl, info = gl.getExtension('WEBGL_debug_renderer_info');
   const P = window.P = { t: ms + 1e5, calls: 0, step() { game.scene.getScene('duel').attract?.touched(); game.step(P.t += 1000 / 60, 1000 / 60); } };
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const was = gl[k]; gl[k] = function count(...a) { P.calls++; return was.apply(this, a); }; }
