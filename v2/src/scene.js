@@ -351,7 +351,7 @@ export class DuelScene extends Phaser.Scene {
     // The title asks one thing. Under it is the way to the help, which can be tapped.
     this.invite = this.text(W / 2, 84, '', { size: 16, color: 0xffe9a0 });
     this.hint = this.text(W / 2, 111, '', { color: 0xe8c9a0 });
-    this.hintZone = this.add.zone(W / 2, 102, 130, 26).setOrigin(0.5, 0).setScrollFactor(0).setInteractive({ useHandCursor: true });
+    this.hintZone = this.add.zone(W / 2, 102, 200, 36).setOrigin(0.5, 0).setScrollFactor(0).setInteractive({ useHandCursor: true });
     this.hintZone.on('pointerdown', () => { if (this.page === 'title' && !this.lobby?.isOpen) { this.sfx.pick(); this.openHelp(); } });
     this.mapText = [0, 1].map(() => this.text(W / 2, 0, '', { color: 0xe8c9a0 }).setVisible(false));
     this.keepText = this.text(W / 2, 164 - LIFT, '', { color: 0xe8c9a0 }); // under the prompt for a rematch
@@ -595,6 +595,8 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- menus ----
 
+  get touching() { return this.controls.device === 'touch'; }
+
   /** The items on each menu, made fresh every time it opens. */
   screens = {
     main: () => ({
@@ -662,11 +664,11 @@ export class DuelScene extends Phaser.Scene {
     saved: () => ({
       back: () => this.openAt('more', 'Saved Fights'),
       items: [
-        { y: 62, text: () => `<  ${told(this.chosen)}  >`, turn: (d) => { this.shelfAt = Phaser.Math.Wrap(this.shelfAt + d, 0, this.fights.length); this.sure = false; this.showShelf(); } },
-        { y: 108, text: 'Watch', go: () => this.replay() },
-        ...(this.controls.device === 'touch' ? [] : [{ y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
-        { y: this.controls.device === 'touch' ? 120 : 132, text: () => (this.sure ? 'Delete it for good?' : 'Delete'), go: () => this.discard() },
-        { y: this.controls.device === 'touch' ? 132 : 144, text: 'Back', go: () => this.openAt('more', 'Saved Fights') },
+        { y: this.touching ? 44 : 62, h: 44, small: true, text: () => `<  ${told(this.chosen)}  >`, turn: (d) => { this.shelfAt = Phaser.Math.Wrap(this.shelfAt + d, 0, this.fights.length); this.sure = false; this.showShelf(); } },
+        { y: 108, across: true, text: 'Watch', go: () => this.replay() },
+        ...(this.touching ? [] : [{ y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
+        { y: 132, across: true, text: () => (!this.sure ? 'Delete' : this.touching ? 'Sure?' : 'Delete it for good?'), go: () => this.discard() },
+        { y: 144, across: true, text: 'Back', go: () => this.openAt('more', 'Saved Fights') },
       ],
     }),
     options: () => ({
@@ -684,12 +686,13 @@ export class DuelScene extends Phaser.Scene {
       at: 1,
       back: () => this.closeHelp(),
       items: [
-        { y: 14, text: () => `<  ${HELP[this.helpPage].name}  >`, turn: (d) => { this.helpPage = Phaser.Math.Wrap(this.helpPage + d, 0, HELP.length); this.showHelp(); } },
-        { y: 160 - LIFT, text: 'Back', go: () => this.closeHelp() },
+        { y: this.touching ? 4 : 14, h: 30, text: () => `<  ${HELP[this.helpPage].name}  >`, turn: (d) => { this.helpPage = Phaser.Math.Wrap(this.helpPage + d, 0, HELP.length); this.showHelp(); } },
+        { y: this.touching ? 143 : 160 - LIFT, h: 17, text: 'Back', go: () => this.closeHelp() },
       ],
     }),
     paused: () => ({
       y: 80,
+      top: 70,
       back: () => this.pause(false),
       items: [
         { text: 'Resume', go: () => this.pause(false) },
@@ -702,11 +705,11 @@ export class DuelScene extends Phaser.Scene {
       y: LIFT ? 120 : 142, // clear of an iPhone's swipe bar
       back: () => this.toTitle(),
       items: [
-        ...(!this.trial ? [{ text: 'Rematch', go: () => this.startMatch() }]
-          : this.beaten ? [{ text: 'Onward', go: () => (this.beaten.last ? this.crown() : this.openMap(this.beaten.key)) }]
-            : [{ text: 'Try Again', go: () => this.startMatch(1) }]),
-        ...(this.last ? [{ text: () => ({ SAVED: 'Saved', FULL: 'No room to save it', SAVE: 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
-        this.trial && !this.beaten ? { text: 'Back to the Map', go: () => this.openMap() } : { text: 'Main Menu', go: () => this.toTitle() },
+        { across: true, ...(!this.trial ? { text: 'Rematch', go: () => this.startMatch() }
+          : this.beaten ? { text: 'Onward', go: () => (this.beaten.last ? this.crown() : this.openMap(this.beaten.key)) }
+            : { text: 'Try Again', go: () => this.startMatch(1) }) },
+        ...(this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
+        { across: true, ...(this.trial && !this.beaten ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() } : { text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }) },
       ],
     }),
   };
@@ -944,7 +947,11 @@ export class DuelScene extends Phaser.Scene {
       else if (front && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
       else if (sys.has('help') && ['title', 'main', 'more', 'paused'].includes(this.page)) this.openHelp();
       else if (this.page === 'title') { if (sys.has('any') && !sys.has('mute') && !sys.has('pause')) this.begin(); }
-      else if (this.page === 'main' && this.paired !== this.controls.pair) this.openAt('main', this.menu.menu.item.text); // a gamepad has come or gone
+      else if (this.menu.big !== this.touching || (this.page === 'main' && this.paired !== this.controls.pair)) { // they have picked up something else to play with
+        const { at, items } = this.menu.menu;
+        this.openMenu(this.page);
+        this.menu.menu.at = Math.max(0, this.page === 'main' ? this.menu.menu.items.findIndex((i) => i.text === items[at].text) : Math.min(at, this.menu.menu.items.length - 1));
+      }
       else if (this.page === 'paused' && sys.has('padstart')) this.pause(false);
       else if (this.menuReady) this.menu.input(nav);
     }
@@ -1583,7 +1590,7 @@ export class DuelScene extends Phaser.Scene {
     this.menu.draw(this.time.now);
     this.map.draw(Math.min(100, this.game.loop.delta));
     const lit = this.time.now % 1000 < 650, title = this.page === 'title';
-    this.prompt.setVisible((this.page === 'main' || this.alone && this.showing || (!!this.online && this.mode === 'match')) && lit).setY(this.showing ? 24 : 155 - LIFT);
+    this.prompt.setVisible((this.page === 'main' && !this.touching || this.alone && this.showing || (!!this.online && this.mode === 'match')) && lit).setY(this.showing ? 24 : 155 - LIFT);
     this.prompt.setText(this.showing ? INVITES[device].start : { keys: 'Press Enter', pad: 'Press A', touch: 'Tap to choose' }[device]);
     this.invite.setVisible(title && lit).setText(INVITES[device].start);
     this.hint.setVisible(title).setText(INVITES[device].help);

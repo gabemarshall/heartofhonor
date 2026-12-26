@@ -29,7 +29,9 @@ and so on in turn. Any button ends that and opens the main menu. A menu nobody h
 
 **Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
 On the title and the main menu 1 and 2 set up a game for one or two, 3 plays online and H is the help, which has the controls.
-The bot's difficulty (easy, medium or hard) is chosen with the weather, before a fight. Help, saved fights and options are under More. A phone offers
+The bot's difficulty (easy, medium or hard) is chosen with the weather, before a fight. Help, saved fights and options are under More.
+For a finger the rows are about twice as tall and reach right across the screen. Touching one lights it, sliding lights another, and letting go chooses; a
+quick swipe only moves the light, or turns what turns. Beside the menu a tap does nothing. (`Finger` and `bands` in `src/menu.js`.) A phone offers
 *2 Players* only with two gamepads. Choices are remembered.
 
 **Weather:** none, snow, rain, thunderstorm, fog or random, chosen before a fight. Left and right turn it, and it shows behind the menu. Random is always
