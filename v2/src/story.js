@@ -46,32 +46,79 @@ export function trial(me, step, seed = 0) {
 
 const KEY = 'heart-of-honor-story';
 const SEEDS = 1e5;
+const WINS = 3; // rounds to a match
+const whole = (n, below) => Number.isInteger(n) && n >= 0 && n < below;
 
-/** How far they have got, kept between visits where the browser allows it. `box` is localStorage, or anything like it. */
+/** One run at the crown, kept between visits where the browser allows it. Losing once is forgiven, and losing twice is the end of it.
+ *  `box` is localStorage, or anything like it. */
 export class Journey {
   constructor(box) {
     try { this.box = box ?? localStorage; } catch { this.box = null; }
-    Object.assign(this, { me: 0, step: 0, crowned: false, seed: 0 });
+    // `spared`: has had the one mercy. `best`: most realms won in a run that is over. `perfect`: has taken the crown without mercy, some time.
+    // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
+    Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false });
     try {
-      const { me, step, crowned, seed } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, fight, best, crowned, perfect } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
-      if (Number.isInteger(step) && step >= 0 && step < LADDER.length) this.step = step;
-      if (Number.isInteger(seed) && seed >= 0 && seed < SEEDS) this.seed = seed;
-      this.crowned = crowned === true; // has beaten the King, some time
+      if (whole(step, LADDER.length)) this.step = step;
+      if (whole(seed, SEEDS)) this.seed = seed;
+      this.spared = spared === true;
+      this.crowned = crowned === true;
+      this.perfect = perfect === true;
+      this.best = this.crowned ? LADDER.length : whole(best, LADDER.length + 1) ? best : 0;
+      if (fight?.wins?.length === 2 && fight.wins.every((n) => whole(n, WINS + 1)) && whole(fight.round, 1000)) this.fight = { wins: fight.wins, round: fight.round, live: fight.live === true };
     } catch { /* nothing kept, or nothing we can read */ }
+    this.settle();
   }
 
-  save() { try { this.box.setItem(KEY, JSON.stringify({ me: this.me, step: this.step, crowned: this.crowned, seed: this.seed })); } catch { /* private browsing */ } }
-  begin(me, seed = Math.floor(Math.random() * SEEDS)) { Object.assign(this, { me, step: 0, seed }); this.save(); }
-  get trial() { return trial(this.me, this.step, this.seed); }
-  get under() { return this.step > 0; }
-
-  /** They won. True if that was the King, and the road starts again from the beginning. */
-  won() {
-    const last = this.step >= LADDER.length - 1;
-    this.step = last ? 0 : this.step + 1;
-    if (last) { this.crowned = true; this.seed = Math.floor(Math.random() * SEEDS); }
+  /** The game was closed in the middle of a fight. Whatever round was on is lost, or closing it would be a way out of losing. */
+  settle() {
+    const { fight } = this;
+    if (!fight) return;
+    if (fight.live) { fight.live = false; fight.wins[1]++; fight.round++; }
+    if (fight.wins[1] >= WINS) this.lost();
+    else if (fight.wins[0] >= WINS) { // it was over, but for saying so. For the King they must be there to see it
+      if (this.step === LADDER.length - 1) fight.wins[0] = WINS - 1; else this.won();
+    }
     this.save();
-    return last;
+  }
+
+  save() {
+    const { me, step, seed, spared, fight, best, crowned, perfect } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect })); } catch { /* private browsing */ }
+  }
+
+  /** Where the fight has got to. `live`: a round is starting, and not just over. */
+  score(wins, round, live) { this.fight = { wins: [...wins], round, live }; this.save(); }
+
+  begin(me, seed = Math.floor(Math.random() * SEEDS)) { this.end(); Object.assign(this, { me, seed }); this.save(); }
+
+  /** The run is over, however it went, and the next one would start from the beginning. */
+  end() {
+    this.best = Math.max(this.best, this.step);
+    Object.assign(this, { step: 0, spared: false, fight: null, seed: Math.floor(Math.random() * SEEDS) });
+  }
+
+  get trial() { return trial(this.me, this.step, this.seed); }
+  get under() { return this.step > 0 || this.spared || !!this.fight; }
+
+  /** They won. Null, or if that was the King, { perfect }, and the road starts again from the beginning. */
+  won() {
+    const last = this.step >= LADDER.length - 1, perfect = !this.spared;
+    this.step++;
+    this.fight = null;
+    if (last) { this.end(); this.crowned = true; this.perfect ||= perfect; }
+    this.save();
+    return last ? { perfect } : null;
+  }
+
+  /** They lost. Null if they are spared, or else how the run ended: { key, step, best, fresh }, where `fresh` is further than ever before. */
+  lost() {
+    this.fight = null;
+    if (!this.spared) { this.spared = true; this.save(); return null; }
+    const { step, best } = this, { key } = this.trial;
+    this.end();
+    this.save();
+    return { key, step, best: this.best, fresh: step > best };
   }
 }

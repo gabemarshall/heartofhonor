@@ -32,12 +32,43 @@ test('it starts with two beginners, never gets easier, and ends harder than Hard
 test('the road is beaten one realm at a time, and is remembered', () => {
   const b = box(), a = new Journey(b);
   a.begin(3);
-  for (let i = 0; i < LADDER.length - 1; i++) assert.equal(a.won(), false);
+  for (let i = 0; i < LADDER.length - 1; i++) assert.equal(a.won(), null);
   assert.equal(new Journey(b).trial.key, 'king');
-  assert.equal(a.won(), true);
+  assert.deepEqual(a.won(), { perfect: true });
   const after = new Journey(b);
-  assert.deepEqual([after.me, after.step, after.crowned], [3, 0, true]);
-  for (const junk of ['{', '{"me":99,"step":-4}', 'null', '{"step":11}']) { const c = box(); c.setItem('heart-of-honor-story', junk); assert.equal(new Journey(c).step, 0); }
+  assert.deepEqual([after.me, after.step, after.crowned, after.perfect, after.best, after.under], [3, 0, true, true, LADDER.length, false]);
+  for (const junk of ['{', '{"me":99,"step":-4}', 'null', '{"step":11}', '{"fight":{"wins":[9,"x"],"round":1}}', '{"fight":7}']) { const c = box(); c.setItem('heart-of-honor-story', junk); const j = new Journey(c); assert.equal(j.step, 0); assert.equal(j.fight, null); }
+});
+
+test('losing once is forgiven, losing twice ends the run, and the furthest is remembered', () => {
+  const b = box(), j = new Journey(b);
+  j.begin(0);
+  for (let i = 0; i < 4; i++) j.won();
+  const { key } = j.trial;
+  assert.equal(j.lost(), null);
+  assert.equal(new Journey(b).trial.key, key, 'the same fight again');
+  assert.deepEqual(j.lost(), { key, step: 4, best: 4, fresh: true });
+  assert.deepEqual([j.step, j.spared, j.under, j.best], [0, false, false, 4]);
+  j.won(); j.lost();
+  assert.deepEqual([j.lost().fresh, j.best], [false, 4]);
+});
+
+test('a crown taken after mercy is not a perfect one', () => {
+  const j = new Journey(box());
+  j.begin(0); j.lost();
+  let end; for (let i = 0; i < LADDER.length; i++) end = j.won();
+  assert.deepEqual(end, { perfect: false });
+  assert.deepEqual([j.crowned, j.perfect, j.spared], [true, false, false]);
+});
+
+test('closing the game in a round loses the round, and between rounds loses nothing', () => {
+  const b = box(), at = (...score) => { const j = new Journey(b); j.begin(0); j.won(); j.score(...score); return new Journey(b); };
+  assert.deepEqual(at([2, 1], 4, true).fight, { wins: [2, 2], round: 5, live: false });
+  assert.deepEqual(new Journey(b).fight.wins, [2, 2], 'and only once');
+  assert.deepEqual(at([2, 1], 3, false).fight.wins, [2, 1]);
+  const beaten = at([0, 2], 3, true);
+  assert.deepEqual([beaten.spared, beaten.step, beaten.fight], [true, 1, null]);
+  assert.deepEqual([at([3, 0], 3, false).step], [2], 'a fight that was won stays won');
 });
 
 test('someone middling gets past the early knights far more often than the King', () => {

@@ -18,7 +18,7 @@ import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { REALMS, placeName } from './realms/realms.js';
 import { ARENAS, ORDER, pickArena } from './realms/list.js';
-import { Journey, natural, road } from './story.js';
+import { Journey, LADDER, natural, road } from './story.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
@@ -176,7 +176,9 @@ export class DuelScene extends Phaser.Scene {
     this.venue = 'village'; // and the place, from ARENAS
     this.journey = new Journey();
     this.trial = null;     // the fight of the story that is on, if one is
-    this.beaten = null;    // ...and once it is won, whose realm that was
+    this.beaten = null;    // ...and once it is won, whose realm that was, and `end` if it was the King's
+    this.fell = null;      // ...or if it is lost and the run with it, how that ended: see Journey
+    this.held = null;      // a fight of the story that something else came in the middle of, to go on with: { duel, tape, bot }
     this.bot = null;
     this.fullScreen = true; // whether a phone may take over the whole screen
     this.chatty = true;    // whether to show what others say online
@@ -361,6 +363,8 @@ export class DuelScene extends Phaser.Scene {
     this.hintZone = this.add.zone(W / 2, 102, 200, 36).setOrigin(0.5, 0).setScrollFactor(0).setInteractive({ useHandCursor: true });
     this.hintZone.on('pointerdown', () => { if (this.page === 'title' && !this.lobby?.isOpen) { this.sfx.pick(); this.openHelp(); } });
     this.mapText = [0, 1].map(() => this.text(W / 2, 0, '', { color: 0xe8c9a0 }).setVisible(false));
+    this.mercy = this.add.image(0, 0, 'heart').setScrollFactor(0).setVisible(false);
+    this.runText = this.text(W / 2, 140, '', { color: 0xe8c9a0 }).setVisible(false);
     this.joinText = this.text(W / 2, 170 - LIFT * 0.75, '', { color: 0xe8c9a0 }).setAlpha(0.6);
     this.seatText = [0, 1].map((i) => [0, 1].map((j) => this.text(W / 2 + (i ? 78 : -78), 98 + j * 12)));
     this.keepText = this.text(W / 2, 164 - LIFT, '', { color: 0xe8c9a0 }); // under the prompt for a rematch
@@ -377,12 +381,13 @@ export class DuelScene extends Phaser.Scene {
   /** Out of whatever was going on, to the main menu, or to `page`. `arena`: the scenery to put up behind it. */
   toTitle(page = 'main', arena = 'village') {
     this.landing = page;
+    this.holdFight();
     this.sfx.hushed = false;
     this.speech.forEach((line) => { line.t = 9999; });
     this.marshal.dismiss();
     this.dummy.dismiss();
     this.showLine([]);
-    this.trial = this.beaten = this.rival = this.spar = null;
+    this.trial = this.beaten = this.fell = this.rival = this.spar = null;
     this.controls.settle();
     this.setArena(arena);
     this.weather.set();
@@ -415,17 +420,40 @@ export class DuelScene extends Phaser.Scene {
     tidy(this);
   }
 
-  /** The next fight of the story. */
+  /** The next fight of the story, or the one they were in the middle of. */
   startMatch() {
-    const { trial } = this;
+    const { trial, held, journey } = this;
+    this.held = this.fell = null;
     this.setArena(trial.key);
     this.dressTrial();
     this.controls.seats.solo(performance.now());
     this.takeField(trial.weather);
     this.newBot();
     this.playMusic('battle');
+    if (journey.fight && held) { // as it was, to the instant, and not until they are ready
+      Object.assign(this, held);
+      this.show();
+      this.pause(true);
+      return;
+    }
+    if (journey.fight) { // the game was closed since: only the score is left, which is not enough to save the fight by
+      const { wins, round } = journey.fight;
+      this.duel.fighters.forEach((f, i) => { f.wins = wins[i]; });
+      this.duel.round = round;
+      this.tape = null;
+    }
+    this.keepScore(true);
     this.sfx.start();
     this.show();
+  }
+
+  keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }
+
+  /** Something else is about to happen in the middle of a fight of the story. */
+  holdFight() {
+    if (!this.trial || this.act || !['play', 'paused'].includes(this.mode)) return;
+    const { duel, tape, bot } = this;
+    this.held = { duel, tape, bot };
   }
 
   /** What they have asked for in the practice menu: the dummy, or a computer knight in a temper of its own. */
@@ -457,6 +485,7 @@ export class DuelScene extends Phaser.Scene {
   /** Somebody else at this machine wants to fight whoever is playing. It happens where they stand, and the story, or the practice, waits for them. */
   challenge() {
     const me = this.spar ? 0 : this.journey.me, foe = me === 1 ? 0 : 1, from = this.trial ? 'story' : this.spar ? 'practice' : 'main';
+    this.holdFight();
     if (from === 'main') this.setArena(ORDER[Math.floor(Math.random() * ORDER.length)]);
     this.trial = this.beaten = this.spar = null;
     this.rival = { from };
@@ -723,7 +752,7 @@ export class DuelScene extends Phaser.Scene {
       y: this.mapY + 28,
       back: () => this.toTitle(),
       items: [
-        { text: 'Fight!', spot: this.mapSpot(0), go: () => this.startMatch() },
+        { text: this.journey.fight ? 'Go on!' : 'Fight!', spot: this.mapSpot(0), go: () => this.startMatch() },
         { text: this.touching ? 'Menu' : 'Main Menu', spot: this.mapSpot(1), go: () => this.toTitle() },
       ],
     }),
@@ -731,6 +760,14 @@ export class DuelScene extends Phaser.Scene {
       y: LIFT ? 136 : 160,
       back: () => this.toTitle(),
       items: [{ spot: { x: 215, y: 124, w: 105, h: 40 }, text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }], // not on top of the new King
+    }),
+    fallen: () => ({
+      y: LIFT ? 120 : 142,
+      back: () => this.toTitle(),
+      items: [
+        { across: true, text: 'New Run', go: () => { this.toTitle(); this.openStory(); } },
+        { across: true, text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() },
+      ],
     }),
     saved: () => ({
       back: () => this.openAt('more', 'Saved Fights'),
@@ -768,7 +805,7 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { text: 'Resume', go: () => this.pause(false) },
         { text: 'How to Play', go: () => this.openHelp() },
-        ...(this.trial ? [{ text: 'Back to the Map', go: () => this.openMap() }] : this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.openMap() }]
+        ...(this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.backToStory() }]
           : this.practising ? [{ text: 'Back to Practice', go: () => this.quitPractice() }] : []),
         { text: 'Quit', go: () => this.toTitle() },
       ],
@@ -778,11 +815,12 @@ export class DuelScene extends Phaser.Scene {
       back: () => this.toTitle(),
       items: [
         { across: true, ...(this.rival ? { text: 'Rematch', go: () => this.rematch() }
-          : this.beaten ? { text: 'Onward', go: () => (this.beaten.last ? this.crown() : this.openMap(this.beaten.key)) }
-            : this.spar ? { text: 'Again', go: () => this.startSparring() } : { text: 'Try Again', go: () => this.startMatch() }) },
+          : this.beaten ? { text: 'Onward', go: () => (this.beaten.end ? this.crown(this.beaten.end) : this.openMap(this.beaten.key)) }
+            : this.spar ? { text: 'Again', go: () => this.startSparring() } 
+              : this.fell ? { text: 'So be it', go: () => this.fall() } : { text: 'Fight Again', go: () => this.startMatch() }) },
         ...(this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
-        { across: true, ...(this.trial && !this.beaten ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() }
-          : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.openMap() }
+        { across: true, ...(this.trial && !this.beaten && !this.fell ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() }
+          : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.backToStory() }
             : this.practising ? { text: this.touching ? 'Practice' : 'Back to Practice', go: () => this.quitPractice() } : { text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }) },
       ],
     }),
@@ -798,6 +836,9 @@ export class DuelScene extends Phaser.Scene {
     if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
     if (name !== 'map') this.map.close();
     this.mapText.forEach((t) => t.setVisible(name === 'map'));
+    this.mercy.setVisible(name === 'map');
+    this.runText.setVisible(name === 'story' || name === 'fallen').setY(name !== 'story' ? 96 : this.touching ? 140 : 126);
+    if (name === 'story') this.runText.setText(this.record);
     this.logo.setVisible(['title', 'main', 'more', 'options', 'story', 'practice'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
@@ -841,6 +882,33 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- the story ----
 
+  /** Their best run so far, in a few words. */
+  get record() {
+    const { best, crowned, perfect } = this.journey;
+    return perfect ? 'You have worn the crown, and never begged for it' : crowned ? 'You have worn the crown' : best ? `Best run: ${best} of ${LADDER.length} realms won` : '';
+  }
+
+  /** After a challenger: to the fight they broke into, or the map if there was none. */
+  backToStory() {
+    if (!this.held) { this.openMap(); return; }
+    this.toTitle('main', this.journey.trial.key);
+    this.trial = this.journey.trial;
+    this.startMatch();
+  }
+
+  /** The run is over: whoever ended it stands alone where it happened. */
+  fall() {
+    const { trial: { foe }, fell } = this, { me } = this.journey, realm = REALMS[fell.key];
+    this.toTitle('main', fell.key);
+    this.dress([me, foe]);
+    Object.assign(this.duel, { practice: true, me: 1, eyes: [160, 160] });
+    this.duel.fighters[1].x = 160;
+    this.openMenu('fallen');
+    this.big.setText(`Here fell ${wearer(me).name}`).setTint(this.colors[0]);
+    this.sub.setText(foe === KING ? `Before the throne, ${LADDER.length} of ${LADDER.length}` : `At ${realm.name}, ${fell.step + 1} of ${LADDER.length}`);
+    this.runText.setText(fell.fresh ? 'Further than ever before' : this.record);
+  }
+
   openStory() {
     this.sure = false;
     this.pose();
@@ -848,7 +916,7 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Whether a second player may break in: at any time in the story, but the crowning, and when sparring. */
-  get joinable() { return !!this.mind && !this.act && !this.online && !this.lobby.isOpen && !this.beaten?.last; }
+  get joinable() { return !!this.mind && !this.act && !this.online && !this.lobby.isOpen && !this.beaten?.end && !this.fell; }
 
   /** Asks once more first. */
   startAgain() {
@@ -879,7 +947,9 @@ export class DuelScene extends Phaser.Scene {
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
-    this.mapText[1].setText(`${realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
+    const { fight, spared } = this.journey;
+    this.mercy.setPosition(94, this.mapY + 9).setTint(spared ? 0x4a3450 : 0xff3b3b); // the one mercy, while they have it
+    this.mapText[1].setText(`${fight ? `Rounds  ${fight.wins[0]} - ${fight.wins[1]}` : realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
   }
 
   /** For a finger: the two halves of the foot of the map's panel. */
@@ -894,7 +964,7 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** The King is dead. */
-  crown() {
+  crown({ perfect }) {
     const { me } = this.journey, everyone = LIVERIES.map((_, i) => i).filter((i) => i !== me);
     this.toTitle('main', 'king');
     this.dress([me, me], null, everyone.slice(-this.crowd.people.length));
@@ -903,8 +973,8 @@ export class DuelScene extends Phaser.Scene {
     this.duel.fighters[0].x = 160;
     this.openMenu('crowned');
     this.dim.setVisible(false);
-    this.big.setText(`Long live King ${wearer(me).name}`).setTint(this.colors[0]);
-    this.sub.setText('Honor is satisfied');
+    this.big.setText(`Long live King ${wearer(me).name}`).setTint(perfect ? 0xffd84a : this.colors[0]);
+    this.sub.setText(perfect ? 'Eleven realms, and never once spared. Honor is perfect' : 'Honor is satisfied');
     this.sfx.cheer();
     this.village.cheer(1);
   }
@@ -1515,23 +1585,29 @@ export class DuelScene extends Phaser.Scene {
         this.big.setText(e.who === 'both' ? 'Both have fallen' : `${this.called[1 - e.who]} falls`);
         if (e.who !== 'both') this.big.setTint(this.colors[1 - e.who]);
         this.sub.setText(e.who === 'both' ? 'No honor is won' : { sky: 'Struck from the sky', thrown: 'Run through from afar', own: 'By their own spear', bled: 'Claimed by their wounds' }[e.how] ?? '');
+        this.keepScore(false);
         break;
       case 'ready':
         this.knights.forEach((k) => k.reset());
         this.newBot();
+        this.keepScore(true);
         this.big.setText('').setTint(0xffffff);
         this.sub.setText('');
         this.sfx.start();
         break;
       case 'match':
         this.finished();
-        if (this.trial && !this.act && e.who === 0) this.beaten = { key: this.trial.key, last: this.journey.won() };
+        if (this.trial && !this.act) {
+          if (e.who === 0) this.beaten = { key: this.trial.key, end: this.journey.won() };
+          else this.fell = this.journey.lost();
+        }
         this.mode = 'match';
         this.playMusic('death');
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
-          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}`);
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}${this.trial && e.who === 1 && !this.fell ? '. The crowd cries mercy!' : ''}`);
+        if (this.trial && !this.act && e.who === 1 && !this.fell) this.sfx.cheer();
         break;
     }
   }

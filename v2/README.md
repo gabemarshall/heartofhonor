@@ -48,7 +48,14 @@ and the snow that knights plough through and that settles on them when they stan
 is `ORDER` in `src/realms/list.js`; who is how good is `LADDER` in `src/story.js`, from 0, a beginner, through 3, the same as Hard, to the King at 3.6.
 Nobody has to conquer their own realm. How they fight is dealt afresh for each journey (`temper`): anything from bold to reckless, wary to stubborn, steady,
 or patient, though only late on, and never the same way twice running. It is about taste and not skill, which is still `LADDER`'s. Whoever beats you fights the same way when you try
-again. There is no story yet, and the King has no moves of his own.
+again.
+
+A run has one mercy: the first match lost is fought again, and the second ends the run. The heart on the map is the mercy, grey once it is spent. The best run is
+remembered, and taking the crown with the mercy unspent has an ending of its own. There is no way out of a losing fight: quitting to the menu, or a second player
+breaking in, keeps it to the instant (`holdFight` in `src/scene.js`), and closing the game in the middle of a round loses that round (`Journey` in `src/story.js`),
+not the match, since phones close games by themselves. A fight picked up from its score alone cannot be saved to watch again.
+
+There is no story yet, and the King has no moves of his own.
 
 **Arenas:** the village, eleven realms and the throne room, or random, chosen for practice or a room online beside the weather. Whoever makes the room chooses (`venue` is
 what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
