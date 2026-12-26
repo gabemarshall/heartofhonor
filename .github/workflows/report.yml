@@ -45,7 +45,7 @@ jobs:
           BEFORE=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).at(-1)?.sha ?? ""' "$RUNNER_TEMP/history.json")
           usable "$BEFORE" || BEFORE="$PUSHED_OVER"
           usable "$BEFORE" || BEFORE=$(git rev-parse HEAD~1)
-          node scripts/profile.js "$BEFORE" . --frames 400 --json "$RUNNER_TEMP/measured.json"
+          node scripts/profile.js "$BEFORE" . --frames 400 --passes 2 --json "$RUNNER_TEMP/measured.json"
           node scripts/report.js "$RUNNER_TEMP/measured.json" "$BEFORE" "$RUNNER_TEMP/tests.txt" "$RUNNER_TEMP/history.json" "$RUNNER_TEMP/report"
           cat "$RUNNER_TEMP/report/note.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

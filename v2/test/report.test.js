@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { note, page, tested, weigh } from '../scripts/report.js';
 
 const kind = (ms, art, { weather = 'none', calls = 32 } = {}) => ({
-  weather, fast: { mean: ms, calls }, art: { total: art, sound: [['battle', 15.8, 45], ['hit', 0.1, 1]], largest: [['red_moves', 512, 826, 1.7]] },
+  weather, fast: { typical: ms, calls }, art: { total: art, sound: [['battle', 15.8, 45], ['hit', 0.1, 1]], largest: [['red_moves', 512, 826, 1.7]] },
 });
 const version = (kinds, download = 1.5) => weigh({ kinds, download });
 const calm = version({ plain: kind(0.45, 9.9), street: kind(0.5, 16) });

@@ -2,6 +2,7 @@
 //   npm run profile                    the files as they are now
 //   npm run profile -- 2c34de8 .       two versions side by side: anything git knows, and "." for the files as they are now
 //   npm run profile -- --only rain,fog --slow 6 --frames 1500 --json out.json
+//   npm run profile -- --passes 3    each measured three times, keeping the quietest
 //
 // Each version is built as it would be published, and plays the same computer-against-computer fight in a Chrome of its own, with nobody's
 // tabs or extensions in it. Every kind of fight gets a fresh page, so that nothing is left over from the last.
@@ -16,7 +17,7 @@ import { build } from 'vite';
 import { WebSocket } from 'ws';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const args = process.argv.slice(2), refs = [], opts = { slow: '4', frames: '600', only: '', json: '' };
+const args = process.argv.slice(2), refs = [], opts = { slow: '4', frames: '600', only: '', json: '', passes: '1' };
 while (args.length) { const a = args.shift(); if (a.startsWith('--')) { if (!(a.slice(2) in opts)) throw new Error(`no such option: ${a}`); opts[a.slice(2)] = args.shift(); } else refs.push(a); }
 if (!refs.length) refs.push('.');
 
@@ -93,15 +94,18 @@ async function browser() {
 // ---- these run in the page ----
 
 async function arrive() {
-  // Without a graphics chip, on a server say, Chrome paints in software. Slow, but the comparison still holds.
   for (let i = 0; !(window.game?.scene?.getScene('duel')?.lobby); i++) { if (i > 1500) throw new Error('the game never started'); await new Promise((ok) => { setTimeout(ok, 20); }); }
   const ms = performance.now(), { game } = window;
   game.loop.sleep(); // from here on we turn the handle, and stay in reach of it, or the title would start showing off (src/attract.js)
   if (!game.renderer.gl) throw new Error('this Chrome has no WebGL');
   const gl = game.renderer.gl, info = gl.getExtension('WEBGL_debug_renderer_info');
   const P = window.P = { t: ms + 1e5, calls: 0, step() { game.scene.getScene('duel').attract?.touched(); game.step(P.t += 1000 / 60, 1000 / 60); } };
-  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const was = gl[k]; gl[k] = function count(...a) { P.calls++; return was.apply(this, a); }; }
-  return { ms, gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '?' };
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const was = gl[k]; gl[k] = function count(...a) { P.calls++; return P.blind ? undefined : was.apply(this, a); }; }
+  const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '?';
+  // Without a graphics chip, on a server say, Chrome paints in software, and that would drown out everything we want to know. So nothing
+  // is painted there, and what is timed is only our own work.
+  P.blind = /swiftshader|llvmpipe|software/i.test(gpu);
+  return { ms, gpu, blind: P.blind };
 }
 
 /** Starts the fight, and says how long that held everything up. */
@@ -128,7 +132,8 @@ function frames(n, drawn) {
   }
   const mean = took.reduce((a, b) => a + b, 0) / n;
   took.sort((a, b) => a - b);
-  return { mean, p99: took[Math.floor(n * 0.99)], worst: took[n - 1], calls: P.calls / n };
+  const most = took.slice(0, Math.ceil(n * 0.98)); // without the odd frame when the computer had something else to do
+  return { mean, typical: most.reduce((a, b) => a + b, 0) / most.length, p99: took[Math.floor(n * 0.99)], worst: took[n - 1], calls: P.calls / n };
 }
 
 function pictures() {
@@ -156,9 +161,9 @@ async function measure(b, site, spec) {
   await sleep(50);
   await send('Page.navigate', { url: site.url });
   await sleep(200);
-  const { ms: load, gpu } = await run(arrive);
+  const { ms: load, gpu, blind } = await run(arrive);
   const { hitch, weather } = await run(begin, spec);
-  const fast = await run(frames, n, false), whole = await run(frames, n, true);
+  const fast = await run(frames, n, false), whole = blind ? null : await run(frames, n, true);
   await send('Emulation.setCPUThrottlingRate', { rate: Number(opts.slow) });
   const slow = await run(frames, Math.min(n, 600), false);
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -173,8 +178,9 @@ try {
   const dirs = await Promise.all(refs.map(make)), sites = await Promise.all(dirs.map(serve));
   b = await browser();
   await b.send('Page.enable');
-  for (const [name, spec] of kinds) for (const [i, ref] of refs.entries()) { // the versions take turns, so that neither gets the quieter minute
-    ((out[ref] ??= { kinds: {} }).kinds)[name] = await measure(b, sites[i], spec);
+  for (let pass = 0; pass < Number(opts.passes); pass++) for (const [name, spec] of kinds) for (const [i, ref] of refs.entries()) { // the versions take turns, so that neither gets the quieter minute
+    const known = ((out[ref] ??= { kinds: {} }).kinds), found = await measure(b, sites[i], spec);
+    if (!known[name] || found.fast.typical < known[name].fast.typical) known[name] = found;
     process.stderr.write('.');
   }
   refs.forEach((ref, i) => { out[ref].download = [...sites[i].seen.values()].reduce((x, y) => x + y, 0) / 1e6; sites[i].server.close(); });
@@ -191,7 +197,7 @@ for (const ref of refs) {
   const { kinds: ks, download } = out[ref];
   console.log(`== ${ref === '.' ? 'as it is now' : ref}   to download: ${f(download, 2)} MB`);
   console.table(Object.fromEntries(Object.entries(ks).filter(([, k]) => !(k.weather === null && KINDS[Object.keys(ks).find((n) => ks[n] === k)].weather)).map(([name, k]) => [name, {
-    'ms': f(k.fast.mean, 2), 'ms with GPU': f(k.whole.mean, 2), 'worst': f(k.fast.worst), 'slow ms': f(k.slow.mean, 2), 'slow 99%': f(k.slow.p99), 'draws': f(k.fast.calls, 0),
+    'ms': f(k.fast.mean, 2), 'ms with GPU': k.whole ? f(k.whole.mean, 2) : '-', 'worst': f(k.fast.worst), 'slow ms': f(k.slow.mean, 2), 'slow 99%': f(k.slow.p99), 'draws': f(k.fast.calls, 0),
     'hitch ms': f(k.hitch, 0), 'art MB': f(k.art.total), 'knights': f(k.art.groups.knights ?? 0), 'weather': f(k.art.groups.weather ?? 0), 'scenery': f(k.art.groups.scenery ?? 0), 'sound MB': f(k.art.sound.reduce((a, x) => a + x[1], 0)), 'JS MB': f(k.heap), 'load ms': f(k.load, 0),
   }])));
 }

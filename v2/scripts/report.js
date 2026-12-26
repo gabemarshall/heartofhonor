@@ -27,7 +27,7 @@ export function weigh(version) {
   return {
     art: plain.art.total, most: Math.max(...all.map((k) => k.art.total)), sound: sound(plain), download: version.download,
     draws: Math.round(Math.max(...all.map((k) => k.fast.calls))), heavy: [heavy[0], +heavy[1].toFixed(1)],
-    work: Object.fromEntries(Object.entries(kinds).map(([n, k]) => [n, +k.fast.mean.toFixed(3)])),
+    work: Object.fromEntries(Object.entries(kinds).map(([n, k]) => [n, +k.fast.typical.toFixed(3)])),
     pictures: Object.fromEntries(Object.entries(kinds).map(([n, k]) => [n, +k.art.total.toFixed(2)])),
   };
 }
