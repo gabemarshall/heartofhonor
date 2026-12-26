@@ -18,6 +18,7 @@ import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { LIVERIES, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
+import { Attract, INVITES } from './attract.js';
 import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
 import { MenuView } from './menu.js';
@@ -193,7 +194,8 @@ export class DuelScene extends Phaser.Scene {
     this.names = [0, 1].map((i) => this.text(W / 2 + (i ? 4 : -4), 23, '', { ox: i ? 0 : 1, color: COLORS[i] }));
     this.coins = [];       // the line for an online fight, as [id, coin, whose, under]
     this.menu = new MenuView(this, W);
-    this.toTitle();
+    this.attract = new Attract();
+    this.toTitle('title');
     this.lobby = new Lobby(this);
     addTouch(this);
   }
@@ -243,7 +245,11 @@ export class DuelScene extends Phaser.Scene {
     this.note = this.text(W / 2, 171, '');
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
     this.prompt = this.text(W / 2, 155 - LIFT, '');
-    this.hint = this.text(W / 2, 167 - LIFT, 'H  help', { color: 0xe8c9a0 });
+    // The title asks one thing. Under it is the way to the help, which can be tapped.
+    this.invite = this.text(W / 2, 84, '', { size: 16, color: 0xffe9a0 });
+    this.hint = this.text(W / 2, 111, '', { color: 0xe8c9a0 });
+    this.hintZone = this.add.zone(W / 2, 102, 130, 26).setOrigin(0.5, 0).setScrollFactor(0).setInteractive({ useHandCursor: true });
+    this.hintZone.on('pointerdown', () => { if (this.page === 'title' && !this.lobby?.isOpen) { this.sfx.pick(); this.openHelp(); } });
     this.keepText = this.text(W / 2, 164 - LIFT, '', { color: 0xe8c9a0 }); // under the prompt for a rematch
     this.shelfText = [0, 1].map((i) => this.text(W / 2, 78 + i * 12, '', { color: 0xe8c9a0 }));
     this.credits = [
@@ -255,7 +261,10 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- screens ----
 
-  toTitle() {
+  /** Out of whatever was going on, to the main menu, or to `page`. */
+  toTitle(page = 'main') {
+    this.landing = page;
+    this.sfx.hushed = false;
     this.speech.forEach((line) => { line.t = 9999; });
     this.marshal.dismiss();
     this.dummy.dismiss();
@@ -389,7 +398,7 @@ export class DuelScene extends Phaser.Scene {
     this.fights = this.shelf.all();
     this.shelfAt = Math.max(0, this.fights.findIndex((f) => f.when === when));
     this.sure = false;
-    this.openMenu(this.fights.length ? 'saved' : 'title');
+    this.openMenu(this.fights.length ? 'saved' : 'more');
   }
 
   get chosen() { return this.fights[this.shelfAt]; }
@@ -407,8 +416,11 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- demo ----
 
-  startDemo(record, acts = ACTS) {
+  /** `alone`: nobody asked for it. It is silent then, and plays once. */
+  startDemo(record, acts = ACTS, alone = false) {
     this.acts = acts;
+    this.alone = alone;
+    this.sfx.hushed = alone;
     this.controls.takeSystem();
     if (record) this.recorder = new Recorder(this.game, this.sfx);
     this.ground.clear();
@@ -416,9 +428,12 @@ export class DuelScene extends Phaser.Scene {
     this.playAct(0);
   }
 
+  /** Whether this is the showcase, which any button ends, and not a saved fight or a recording. */
+  get showing() { return !!this.act && !this.recorder && !this.acts[0].once; }
+
   playAct(index) {
     if (index >= this.acts.length) {
-      if (this.recorder || this.acts[0].once) { this.endDemo(true); return; }
+      if (this.recorder || this.alone || this.acts[0].once) { this.endDemo(true); return; }
       this.ground.clear();
       index = 0; // loop until someone presses a key
     }
@@ -439,7 +454,7 @@ export class DuelScene extends Phaser.Scene {
     this.recorder?.stop(finished);
     this.recorder = null;
     const { fight } = this.act?.spec ?? {};
-    this.toTitle();
+    this.toTitle(this.alone && finished ? 'title' : 'main');
     if (fight) this.openShelf(fight.when);
   }
 
@@ -457,55 +472,64 @@ export class DuelScene extends Phaser.Scene {
     this.roundText.setVisible(!title && !practice);
     this.big.setText('');
     this.sub.setText('');
-    this.openMenu(this.online || this.act ? null : { title: 'title', match: 'match' }[this.mode]);
+    this.openMenu(this.online || this.act ? null : { title: this.landing, match: 'match' }[this.mode]);
   }
 
   // ---- menus ----
 
   /** The items on each menu, made fresh every time it opens. */
   screens = {
-    title: () => ({
-      y: this.shelf.all().length ? 54 : 62,
+    main: () => ({
+      y: 66,
+      back: () => this.toTitle('title'),
       items: [
         { text: '1 Player', go: () => this.setUp(1) },
-        { text: '2 Players', go: () => this.setUp(2) },
-        { text: 'Practice', go: () => this.startPractice() },
+        ...(this.controls.pair ? [{ text: '2 Players', go: () => this.setUp(2) }] : []),
         { text: 'Play Online', go: () => this.lobby.menu() },
-        ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
+        { text: 'Practice', go: () => this.startPractice() },
+        { text: 'More', go: () => this.openMenu('more') },
+      ],
+    }),
+    more: () => ({
+      y: 66,
+      back: () => this.openAt('main', 'More'),
+      items: [
         { text: 'How to Play', go: () => this.openHelp() },
+        ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
         { text: 'Options', go: () => this.openMenu('options') },
+        { text: 'Back', go: () => this.openAt('main', 'More') },
       ],
     }),
     setup: () => ({
       y: 72,
-      at: 1, // so choosing twice starts a fight, and left and right still turn the weather
+      at: this.players === 1 ? 2 : 1, // so choosing twice starts a fight
       back: () => this.leaveSetUp(),
       items: [
+        ...(this.players === 1 ? [{ text: () => `Opponent  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } }] : []),
         { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) },
         { text: 'Fight!', go: () => this.startMatch() },
         { text: 'Back', go: () => this.leaveSetUp() },
       ],
     }),
     saved: () => ({
-      back: () => this.openTitle('Saved Fights'),
+      back: () => this.openAt('more', 'Saved Fights'),
       items: [
         { y: 62, text: () => `<  ${told(this.chosen)}  >`, turn: (d) => { this.shelfAt = Phaser.Math.Wrap(this.shelfAt + d, 0, this.fights.length); this.sure = false; this.showShelf(); } },
         { y: 108, text: 'Watch', go: () => this.replay() },
         ...(this.controls.device === 'touch' ? [] : [{ y: 120, text: 'Make a video', go: () => this.replay(this.chosen, true) }]),
         { y: this.controls.device === 'touch' ? 120 : 132, text: () => (this.sure ? 'Delete it for good?' : 'Delete'), go: () => this.discard() },
-        { y: this.controls.device === 'touch' ? 132 : 144, text: 'Back', go: () => this.openTitle('Saved Fights') },
+        { y: this.controls.device === 'touch' ? 132 : 144, text: 'Back', go: () => this.openAt('more', 'Saved Fights') },
       ],
     }),
     options: () => ({
       y: 68,
-      back: () => this.openTitle('Options'),
+      back: () => this.openAt('more', 'Options'),
       items: [
-        { text: () => `Difficulty  < ${LEVELS[this.level]} >`, turn: (d) => { this.level = Phaser.Math.Wrap(this.level + d, 0, LEVELS.length); this.remember(true); } },
         { text: () => `Sound  < ${this.muted ? 'off' : 'on'} >`, turn: () => this.toggleSound() },
         { text: () => `Online chat  < ${this.chatty ? 'on' : 'off'} >`, turn: () => this.toggleChat() },
         ...(canFill() ? [{ text: () => `Full screen  < ${this.fullScreen ? 'on' : 'off'} >`, turn: () => this.toggleFull() }] : []),
         { text: 'Watch the demo', go: () => this.startDemo(false) },
-        { text: 'Back', go: () => this.openTitle('Options') },
+        { text: 'Back', go: () => this.openAt('more', 'Options') },
       ],
     }),
     help: () => ({
@@ -539,8 +563,13 @@ export class DuelScene extends Phaser.Scene {
   /** Shows a menu, or none, and whatever belongs behind it. */
   openMenu(name = null, at = 0) {
     this.page = name;
-    this.menu.open(name && { at, ...this.screens[name]() });
-    this.logo.setVisible(['title', 'setup', 'options'].includes(name) || !!this.act?.spec.card);
+    this.controls.system.delete('any'); // the press that brought them here is spent
+    const screen = this.screens[name]?.(); // the title has nothing to choose from
+    this.menu.open(screen ? { at, ...screen } : null);
+    this.paired = this.controls.pair;
+    if (name === 'main') this.playMusic('battle');
+    if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
+    this.logo.setVisible(['title', 'main', 'more', 'setup', 'options'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
     this.heading.setVisible(shelf || name === 'paused').setText(shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
@@ -558,7 +587,7 @@ export class DuelScene extends Phaser.Scene {
 
   leaveSetUp() {
     this.weather.set();
-    this.openTitle(this.players === 1 ? '1 Player' : '2 Players');
+    this.openAt('main', this.players === 1 ? '1 Player' : '2 Players');
   }
 
   turnWeather(d) {
@@ -567,9 +596,15 @@ export class DuelScene extends Phaser.Scene {
     if (this.page === 'setup') this.weather.set(this.forecast); // nothing to show for random
   }
 
-  /** Back to the title menu, on the item they left it by. */
-  openTitle(text) {
-    this.openMenu('title');
+  /** From the title to the main menu. */
+  begin() {
+    this.sfx.start();
+    this.openMenu('main');
+  }
+
+  /** Back to a menu, on the item they left it by. */
+  openAt(page, text) {
+    this.openMenu(page);
     this.menu.menu.at = Math.max(0, this.menu.menu.items.findIndex((i) => i.text === text));
   }
 
@@ -592,7 +627,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** Opens on the page for whatever they are playing with. */
   openHelp() {
-    const { page } = this, at = this.menu.menu.items.findIndex((i) => i.text === 'How to Play');
+    const { page } = this, at = Math.max(0, this.menu.menu?.items.findIndex((i) => i.text === 'How to Play') ?? 0);
     this.closeHelp = () => this.openMenu(page, at);
     this.helpPage = HELP.findIndex((p) => p.device === this.controls.device);
     this.openMenu('help');
@@ -638,7 +673,11 @@ export class DuelScene extends Phaser.Scene {
    *  Nor are clicks on the online panel, which Phaser hears too. */
   get menuReady() { return !this.lobby?.isOpen && (this.mode !== 'match' || this.duel.t > 60); }
 
+  /** One of the sounds from 2013. */
+  play(key, volume) { if (!this.sfx.hushed) this.sound.play(key, { volume }); }
+
   playMusic(key) {
+    if (this.sfx.hushed) return;
     if (this.music?.key === key && this.music.isPlaying) return;
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
@@ -654,20 +693,28 @@ export class DuelScene extends Phaser.Scene {
     this.controls.pollPads();
     if (this.lobby.isOpen) this.lobby.steer(this.nav(this.controls.takeSystem()));
     const sys = this.controls.takeSystem();
+    if (sys.has('any') || sys.has('help') || this.lobby.isOpen) this.attract.touched();
     if (sys.has('mute')) this.toggleSound();
 
     if (this.act) {
       [0, 1].forEach((i) => this.controls.take(i));
-      if (['start', 'pause', 'padstart'].some((k) => sys.has(k))) this.endDemo(false);
+      const key = this.showing && !sys.has('mute') ? 'any' : null;
+      if (['start', 'pause', 'padstart', key].some((k) => sys.has(k))) this.endDemo(false);
+      else if (this.showing && sys.has('help')) { this.endDemo(false); this.openHelp(); }
     } else if (this.mode === 'play') {
       if (['pause', 'padstart', 'blur'].some((k) => sys.has(k))) this.pause(true);
     } else if (!this.lobby.isOpen) {
-      const nav = this.nav(sys);
-      if (this.page === 'title' && sys.has('one')) this.setUp(1);
-      else if (this.page === 'title' && sys.has('two')) this.setUp(2);
-      else if (this.page === 'title' && sys.has('online')) this.lobby.menu();
-      else if (this.page === 'title' && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
-      else if (sys.has('help') && ['title', 'paused'].includes(this.page)) this.openHelp();
+      const nav = this.nav(sys), front = ['title', 'main'].includes(this.page);
+      const due = this.attract.tick(Math.min(delta, 100), this.page);
+      if (due === 'show') this.startDemo(false, this.attract.shows % 2 ? ACTS : REEL, true);
+      else if (due === 'title') this.toTitle('title');
+      else if (front && sys.has('one')) this.setUp(1);
+      else if (front && sys.has('two')) this.setUp(2);
+      else if (front && sys.has('online')) { this.openMenu('main'); this.lobby.menu(); }
+      else if (front && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
+      else if (sys.has('help') && ['title', 'main', 'more', 'paused'].includes(this.page)) this.openHelp();
+      else if (this.page === 'title') { if (sys.has('any') && !sys.has('mute') && !sys.has('pause')) this.begin(); }
+      else if (this.page === 'main' && this.paired !== this.controls.pair) this.openAt('main', this.menu.menu.item.text); // a gamepad has come or gone
       else if (this.page === 'paused' && sys.has('padstart')) this.pause(false);
       else if (this.menuReady) this.menu.input(nav);
     }
@@ -939,7 +986,7 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(14, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'smash':
-        this.sound.play('hit', { volume: 1 });
+        this.play('hit', 1);
         this.sfx.smash();
         this.strike(30, e.x, spotY);
         this.dust.explode(14, this.duel.fighters[1 - e.who].x, GROUND - 1);
@@ -978,7 +1025,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'deflect':
         this.knights[e.who].show(e.clean ? 'parry' : 'block');
-        this.sound.play('hit', { volume: 0.8 });
+        this.play('hit', 0.8);
         if (e.clean) this.sfx.parry();
         this.strike(16, e.x, spotY - 4);
         cam.shake(90, 0.005);
@@ -1032,12 +1079,12 @@ export class DuelScene extends Phaser.Scene {
         this.knights[e.who].show('block');
       // falls through
       case 'clash':
-        this.sound.play('hit', { volume: 0.7 });
+        this.play('hit', 0.7);
         this.strike(8, e.x, spotY);
         cam.shake(80, 0.004);
         break;
       case 'bind':
-        this.sound.play('hit', { volume: 0.7 });
+        this.play('hit', 0.7);
         this.sfx.lock();
         this.strike(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
         cam.shake(90, 0.005);
@@ -1049,14 +1096,14 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(40, 0.002);
         break;
       case 'shove':
-        this.sound.play('hit', { volume: 0.8 });
+        this.play('hit', 0.8);
         this.sfx.shove();
         this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
         cam.shake(130, 0.008);
         this.callout(e.who, e.caught ? 'Caught!' : 'Shove!');
         break;
       case 'part':
-        this.sound.play('hit', { volume: 0.5 });
+        this.play('hit', 0.5);
         break;
       case 'slip':
         this.sfx.dodge();
@@ -1068,14 +1115,14 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'parry':
         this.knights[e.who].show('parry');
-        this.sound.play('hit', { volume: 0.9 });
+        this.play('hit', 0.9);
         this.sfx.parry();
         this.strike(26, e.x, spotY);
         cam.shake(120, 0.008);
         this.callout(e.who, 'Parry!');
         break;
       case 'foil': // no word of what it was: only the ring of it
-        this.sound.play('hit', { volume: 0.9 });
+        this.play('hit', 0.9);
         this.sfx.foil();
         this.strike(34, e.x, spotY);
         cam.shake(130, 0.008);
@@ -1084,7 +1131,7 @@ export class DuelScene extends Phaser.Scene {
       case 'wound':
         this.blood.explode(12, e.x, spotY);
         this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 6, 10);
-        this.sound.play('hit', { volume: 0.5 });
+        this.play('hit', 0.5);
         this.sfx.wound();
         if (e.surge) {
           this.sfx.smash();
@@ -1104,7 +1151,7 @@ export class DuelScene extends Phaser.Scene {
       case 'glance': // the helmet took it
         this.sfx.helm();
         this.sfx.gasp();
-        this.sound.play('hit', { volume: 1 });
+        this.play('hit', 1);
         this.strike(30, e.x, spotY);
         this.blood.explode(4, e.x, spotY);
         cam.shake(170, 0.01);
@@ -1124,14 +1171,14 @@ export class DuelScene extends Phaser.Scene {
           this.sfx.gasp();
           this.blood.explode(8, e.x, GROUND - 19);
         }
-        this.sound.play('die', { volume: 0.8 });
+        this.play('die', 0.8);
         if (e.surge) this.marvel(1 - e.who);
         cam.shake(220, 0.014);
         cam.flash(90, 255, 230, 220);
         this.slow = 650;
         break;
       case 'bled': // no blow, and no flash: they have simply run out
-        this.sound.play('die', { volume: 0.45 });
+        this.play('die', 0.45);
         this.slow = 500;
         break;
       case 'over':
@@ -1301,9 +1348,11 @@ export class DuelScene extends Phaser.Scene {
     const { duel } = this;
     const { device } = this.controls;
     this.menu.draw(this.time.now);
-    this.prompt.setVisible((this.page === 'title' || (!!this.online && this.mode === 'match')) && this.time.now % 1000 < 650);
-    this.prompt.setText({ keys: 'Press Enter', pad: 'Press A', touch: 'Tap to choose' }[device]);
-    this.hint.setVisible(this.page === 'title' && device === 'keys');
+    const lit = this.time.now % 1000 < 650, title = this.page === 'title';
+    this.prompt.setVisible((this.page === 'main' || this.alone && this.showing || (!!this.online && this.mode === 'match')) && lit).setY(this.showing ? 24 : 155 - LIFT);
+    this.prompt.setText(this.showing ? INVITES[device].start : { keys: 'Press Enter', pad: 'Press A', touch: 'Tap to choose' }[device]);
+    this.invite.setVisible(title && lit).setText(INVITES[device].start);
+    this.hint.setVisible(title).setText(INVITES[device].help);
     // Never more than a quiet line: it is there after every match.
     this.keepText.setVisible(!!this.online && this.keepable && device === 'keys').setText({ SAVED: 'Saved', FULL: 'No room to save it', SAVE: 'K  save this fight' }[this.keepLabel]);
     if (this.mode === 'title' || this.act?.spec.card) return;

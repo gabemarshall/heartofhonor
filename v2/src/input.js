@@ -3,6 +3,8 @@
 // Double-tapping left or right is a sprint that way.
 // Attack is a count, so fast tapping survives a low frame rate.
 
+import { PHONE } from './phone.js';
+
 const KEYS = [
   { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge', KeyF: 'cry' },
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge', Period: 'cry' },
@@ -35,6 +37,9 @@ export class Controls {
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // what was used last: 'keys', 'pad' or 'touch'
     window.addEventListener('touchstart', () => { this.device = 'touch'; }, { passive: true });
 
+    // 'any' is for a title that wants nothing in particular. Taps on what lies over the game are not for it.
+    window.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#lobby,#chat,#home,#turn,#touch')) this.system.add('any'); });
+
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.isTrusted) this.device = 'keys'; // the touch buttons press keys too
@@ -43,6 +48,7 @@ export class Controls {
       });
       if (known) e.preventDefault();
       if (!e.repeat && SYSTEM[e.code]) this.system.add(SYSTEM[e.code]);
+      if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(Meta|Control|Alt|Shift|F\d|Tab|CapsLock)/.test(e.code)) this.system.add('any');
       KEYS.forEach((map, i) => map[e.code] && this.held[i].add(e.code));
     });
     window.addEventListener('keyup', (e) => this.held.forEach((h) => h.delete(e.code)));
@@ -78,7 +84,7 @@ export class Controls {
     return known;
   }
 
-  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, Start pauses, or chooses in a menu. */
+  /** First pad is player 1, second is player 2. A/X attack, B/Y dodge, Start pauses, or chooses in a menu, and Select is the help. */
   pollPads() {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean).slice(0, 2);
     pads.forEach((pad, i) => {
@@ -87,17 +93,21 @@ export class Controls {
       const now = {
         left: down(14) || ax < -0.4, right: down(15) || ax > 0.4,
         up: down(12) || ay < -0.6, down: down(13) || ay > 0.6,
-        attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), padstart: down(9),
+        attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), padstart: down(9), help: down(8),
       };
       for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge', 'cry']) {
         if (now[k] && !this.padState[i][k]) this.press(i, k);
       }
       if (Object.keys(now).some((k) => now[k] && !this.padState[i][k])) this.device = 'pad';
-      for (const k of ['padstart', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
+      for (const k of ['padstart', 'help', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
+      if (Object.keys(now).some((k) => k !== 'help' && now[k] && !this.padState[i][k])) this.system.add('any');
       this.padState[i] = now;
     });
     for (let i = pads.length; i < 2; i++) this.padState[i] = {};
   }
+
+  /** Whether there is a way for two people to play here. A phone has one pair of thumbs, so it takes two gamepads. */
+  get pair() { return !PHONE || this.device === 'keys' || [...(navigator.getGamepads?.() ?? [])].filter(Boolean).length > 1; }
 
   /** The input for one tick; clears the presses it returns. */
   take(i) {

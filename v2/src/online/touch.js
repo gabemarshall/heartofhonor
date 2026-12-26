@@ -109,7 +109,7 @@ export function addTouch(scene) {
   window.addEventListener('touchstart', show, { once: true, passive: true });
   scene.events.on('update', () => {
     root.classList.toggle('watch', scene.online?.seat === null);
-    root.classList.toggle('away', !!scene.page);
+    root.classList.toggle('away', !!scene.page || scene.showing);
     if (scene.page || scene.talker.isOpen) letGo();
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';

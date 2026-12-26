@@ -22,9 +22,15 @@ The single file plays when double-clicked, with no server or internet, so it is 
 
 P or Esc pauses, 0 mutes. Gamepads: A thrusts, B dodges, Start pauses.
 
+**The title** is an arcade cabinet's: it says only *Press Any Key*, *Press Start* or *Tap to Play*, for whatever was used last, with the way to the help
+under it (H, Select, or a tap on the words). Left alone for 20 seconds it plays the showcase, silently and once, then waits 45 and plays the shorter reel,
+and so on in turn. Any button ends that and opens the main menu. A menu nobody has touched for a minute and a half goes back to the title. This is in
+`src/attract.js`. The title shows on arriving; leaving a match goes straight to the main menu.
+
 **Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
-On the title screen 1 and 2 set up a game for one or two, 3 plays online and H is the help, which has the controls.
-The bot's difficulty (easy, medium or hard) and the sound are under Options, and are remembered.
+On the title and the main menu 1 and 2 set up a game for one or two, 3 plays online and H is the help, which has the controls.
+The bot's difficulty (easy, medium or hard) is chosen with the weather, before a fight. Help, saved fights and options are under More. A phone offers
+*2 Players* only with two gamepads. Choices are remembered.
 
 **Weather:** none, snow, rain, thunderstorm, fog or random, chosen before a fight. Left and right turn it, and it shows behind the menu. Random is always
 some weather, and picks again for each match. Online, whoever makes the room chooses for everyone (`forecast` is what they asked for,
@@ -126,12 +132,12 @@ eight things in the air at once. All of that is for dull fights: while the spear
 instead of fed up, nothing more than the odd cabbage is thrown, and a riot that has already begun dies down again (`thrill` in `TUNE`). A shadow marks where each will land. A hit only stuns for a moment by then, and nobody can be stunned
 again straight away, so there is always a way through.
 
-**Demo:** *Watch the demo*, under Options, plays a scripted showcase. On the title screen 9 records it to a video file (about a
+**Demo:** *Watch the demo*, under More and then Options, plays a scripted showcase. On the title screen 9 records it to a video file (about a
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
 **Saving a fight:** after any match, *Save this fight* is on the menu; online it is K, or the button on a phone. *Saved Fights* then appears on
-the title screen, to watch one again (Esc stops), make a video of it, or delete it. They stay on that device and in that browser: nothing
+the *More* menu, to watch one again (Esc stops), make a video of it, or delete it. They stay on that device and in that browser: nothing
 is sent anywhere, and clearing the browser's data clears them. Safari may also clear them if the game is not opened for a week, unless it is on the Home Screen.
 
 What is saved is every button both knights pressed, not the picture, so a match is only a few kilobytes and plays out exactly as it did. What
@@ -139,7 +145,7 @@ the crowd shouts is chance, and differs. A fight only comes out the same under t
 `trig.js` is saved once for each version (`src/saved.js`). Those two must keep working on their own, importing nothing else, and `scene.js`
 and `knight.js` should go on coping with duels from older rules.
 
-**Online:** *Play Online* on the title screen. *Create room* opens a room for up to ten; send people the link. *Tournament* takes two to four
+**Online:** *Play Online* on the main menu. *Create room* opens a room for up to ten; send people the link. *Tournament* takes two to four
 people, and beginner bots fill the empty places. On phones the left thumb is a joystick, wherever
 it comes down: drag to walk, push up or down to move the spear a step, flick to sprint (`src/online/stick.js`). The right has buttons.
 

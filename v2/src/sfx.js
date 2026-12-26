@@ -3,6 +3,7 @@
 export class Sfx {
   constructor(sound) {
     this.sound = sound;
+    this.hushed = false;   // while the game shows itself off to an empty room
     if (!sound.context) return;
     this.bus = sound.context.createGain(); // one place to listen in, for recording
     this.bus.connect(sound.context.destination);
@@ -10,7 +11,7 @@ export class Sfx {
 
   get ctx() {
     const c = this.sound.context;
-    return c && c.state === 'running' && !this.sound.mute ? c : null;
+    return c && c.state === 'running' && !this.sound.mute && !this.hushed ? c : null;
   }
 
   tone(type, from, to, dur, vol, delay = 0) {

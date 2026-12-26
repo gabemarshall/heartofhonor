@@ -95,7 +95,7 @@ export function settle(game) {
   // Nobody touches the screen while watching. Do not let it go dark.
   let lock = null;
   setInterval(async () => {
-    const busy = scene()?.mode === 'play' && document.visibilityState === 'visible';
+    const busy = scene()?.mode === 'play' && !scene().sfx.hushed && document.visibilityState === 'visible';
     try {
       if (busy && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen');
       else if (!busy && lock) { lock.release(); lock = null; }
