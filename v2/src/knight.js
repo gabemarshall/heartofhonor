@@ -223,6 +223,7 @@ export class Knight {
     this.landed = null;
     this.clinks = false;
     this.lost = !!f.bare;
+    this.body.setFlipX(this.lost ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
     if (!f.bare) this.off = null;
     else this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;
