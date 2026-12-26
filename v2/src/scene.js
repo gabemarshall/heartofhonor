@@ -16,8 +16,8 @@ import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
-import { REALMS } from './realms/realms.js';
-import { ARENAS, ORDER } from './realms/list.js';
+import { REALMS, placeName } from './realms/realms.js';
+import { ARENAS, ORDER, pickArena } from './realms/list.js';
 import { Journey, natural, road } from './story.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
@@ -27,7 +27,7 @@ import { RealmMap } from './realms/map.js';
 import { KING, LIVERIES, wearer, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { Attract, INVITES } from './attract.js';
-import { atLevel, makeBot } from './bots.js';
+import { STYLES, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
 import { MenuView } from './menu.js';
 import { HELP } from './help.js';
@@ -62,6 +62,8 @@ const PACKED = globalThis.HEART_OF_HONOR_FILES;
 const file = (name) => PACKED?.[name] ?? name;
 const COLORS = [...LIVERIES, wearer(KING)].map((l) => l.tint);
 
+// Who there is to practise on. All but the first are levels in bots.js.
+const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard'];
 const HERALD = 2600; // ms a challenger is announced for
 // What to say each has to play with, by its number in seats.js.
 const HOLDS = { 0: ['W A S D', 'C thrust  V dodge'], 1: ['Arrow keys', 'M thrust  N dodge'], 2: ['Gamepad', 'A thrust  B dodge'], 3: ['Gamepad', 'A thrust  B dodge'], touch: ['Touch', ''] };
@@ -165,9 +167,11 @@ export class DuelScene extends Phaser.Scene {
     this.controls = new Controls();
     this.sfx = new Sfx(this.sound);
     this.music = null;
+    this.sparrer = 0;      // index into SPARRERS
+    this.spar = null;      // the practice fight that is on, if one is: { style, skill }
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
-    this.forecast = 'none'; // the weather they like for their rooms online, from CHOICES
+    this.forecast = 'none'; // the weather they like, for practice and their rooms online, from CHOICES
     this.venue = 'village'; // and the place, from ARENAS
     this.journey = new Journey();
     this.trial = null;     // the fight of the story that is on, if one is
@@ -377,7 +381,7 @@ export class DuelScene extends Phaser.Scene {
     this.marshal.dismiss();
     this.dummy.dismiss();
     this.showLine([]);
-    this.trial = this.beaten = this.rival = null;
+    this.trial = this.beaten = this.rival = this.spar = null;
     this.controls.settle();
     this.setArena(arena);
     this.weather.set();
@@ -423,6 +427,20 @@ export class DuelScene extends Phaser.Scene {
     this.show();
   }
 
+  /** What they have asked for in the practice menu: the dummy, or a computer knight in a temper of its own. */
+  startSparring() {
+    this.setArena(pickArena(this.venue));
+    const weather = pickWeather(this.forecast);
+    if (!this.sparrer) { this.weather.set(weather); this.startPractice(); return; }
+    this.spar = { style: Phaser.Utils.Array.GetRandom(Object.keys(STYLES)), skill: SPARRERS[this.sparrer].toLowerCase() };
+    this.controls.seats.solo(performance.now());
+    this.takeField(weather);
+    this.newBot();
+    this.playMusic('battle');
+    this.sfx.start();
+    this.show();
+  }
+
   /** A fresh match between whoever is dressed for one. */
   takeField(weather) {
     this.mode = 'play';
@@ -433,11 +451,11 @@ export class DuelScene extends Phaser.Scene {
     this.knights.forEach((k) => k.reset());
   }
 
-  /** Somebody else at this machine wants to fight whoever is playing. It happens where they stand, and the story waits for them. */
+  /** Somebody else at this machine wants to fight whoever is playing. It happens where they stand, and the story, or the practice, waits for them. */
   challenge() {
-    const { me } = this.journey, foe = me === 1 ? 0 : 1, from = this.trial ? 'story' : 'main';
-    if (!this.trial) this.setArena(ORDER[Math.floor(Math.random() * ORDER.length)]);
-    this.trial = this.beaten = null;
+    const me = this.spar ? 0 : this.journey.me, foe = me === 1 ? 0 : 1, from = this.trial ? 'story' : this.spar ? 'practice' : 'main';
+    if (from === 'main') this.setArena(ORDER[Math.floor(Math.random() * ORDER.length)]);
+    this.trial = this.beaten = this.spar = null;
     this.rival = { from };
     this.bot = null;
     this.controls.join();
@@ -477,7 +495,7 @@ export class DuelScene extends Phaser.Scene {
     this.sfx.start();
   }
 
-  /** On your own with a straw dummy, from the menu. */
+  /** On your own with a straw dummy. */
   startPractice() {
     this.mode = 'play';
     this.bot = null;
@@ -497,14 +515,13 @@ export class DuelScene extends Phaser.Scene {
     this.time.delayedCall(900, () => this.duel === yard && this.big.setText(''));
   }
 
+  /** The computer's part, { style, skill }, in the story or in practice. */
+  get mind() { return this.trial ?? this.spar; }
+
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
-    const { trial } = this;
-    if (trial && !this.act) {
-      this.bot = makeBot(1, 1 + Math.floor(Math.random() * 1e6), trial.style, { ...atLevel(trial.style, trial.skill), ...(trial.timid && { throws: 0 }) });
-      return;
-    }
-    this.bot = null;
+    const { mind } = this;
+    this.bot = mind && !this.act ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), mind.style, { ...atLevel(mind.style, mind.skill), ...(mind.timid && { throws: 0 }) }) : null;
   }
 
   /** Both players' buttons. Alone, you may use either side of the keyboard. */
@@ -521,11 +538,12 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, chat: this.chatty, full: this.fullScreen }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, spar: this.sparrer, chat: this.chatty, full: this.fullScreen }));
       else {
-        const { mute, weather, arena, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { mute, weather, arena, spar, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (CHOICES.includes(weather)) this.forecast = weather;
         if (ARENAS.includes(arena)) this.venue = arena;
+        if (spar in SPARRERS) this.sparrer = spar;
         this.chatty = chat !== false;
         this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
@@ -545,6 +563,7 @@ export class DuelScene extends Phaser.Scene {
     this.last = tape && makeFight(Duel, tape, {
       wounds: this.duel.wounds, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
       watching: this.crowd.people.map((p) => p.livery ?? null), weather: this.weather.kind, arena: this.arena,
+      ...(this.spar && { foe: this.spar.skill }),
     });
   }
 
@@ -656,7 +675,7 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { text: 'Play Now', go: () => this.openStory() },
         { text: 'Play Online', go: () => this.lobby.menu() },
-        { text: 'Practice', go: () => this.startPractice() },
+        { text: 'Practice', go: () => this.openPractice() },
         { text: 'More', go: () => this.openMenu('more') },
       ],
     }),
@@ -668,6 +687,18 @@ export class DuelScene extends Phaser.Scene {
         ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
         { text: 'Options', go: () => this.openMenu('options') },
         { text: 'Back', go: () => this.openAt('main', 'More') },
+      ],
+    }),
+    practice: () => ({
+      y: 72,
+      at: 3, // so choosing twice starts
+      back: () => this.leavePractice(),
+      items: [
+        { text: () => `Opponent  < ${SPARRERS[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, SPARRERS.length); this.remember(true); } },
+        { text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
+        { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) },
+        { text: 'Fight!', go: () => this.startSparring() },
+        { text: 'Back', go: () => this.leavePractice() },
       ],
     }),
     // The story: who to be, then the map between fights.
@@ -734,7 +765,8 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { text: 'Resume', go: () => this.pause(false) },
         { text: 'How to Play', go: () => this.openHelp() },
-        ...(this.trial ? [{ text: 'Back to the Map', go: () => this.openMap() }] : this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.openMap() }] : []),
+        ...(this.trial ? [{ text: 'Back to the Map', go: () => this.openMap() }] : this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.openMap() }]
+          : this.practising ? [{ text: 'Back to Practice', go: () => this.quitPractice() }] : []),
         { text: 'Quit', go: () => this.toTitle() },
       ],
     }),
@@ -744,10 +776,11 @@ export class DuelScene extends Phaser.Scene {
       items: [
         { across: true, ...(this.rival ? { text: 'Rematch', go: () => this.rematch() }
           : this.beaten ? { text: 'Onward', go: () => (this.beaten.last ? this.crown() : this.openMap(this.beaten.key)) }
-            : { text: 'Try Again', go: () => this.startMatch() }) },
+            : this.spar ? { text: 'Again', go: () => this.startSparring() } : { text: 'Try Again', go: () => this.startMatch() }) },
         ...(this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
         { across: true, ...(this.trial && !this.beaten ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() }
-          : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.openMap() } : { text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }) },
+          : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.openMap() }
+            : this.practising ? { text: this.touching ? 'Practice' : 'Back to Practice', go: () => this.quitPractice() } : { text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }) },
       ],
     }),
   };
@@ -762,7 +795,7 @@ export class DuelScene extends Phaser.Scene {
     if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
     if (name !== 'map') this.map.close();
     this.mapText.forEach((t) => t.setVisible(name === 'map'));
-    this.logo.setVisible(['title', 'main', 'more', 'options', 'story'].includes(name) || !!this.act?.spec.card);
+    this.logo.setVisible(['title', 'main', 'more', 'options', 'story', 'practice'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
     this.heading.setVisible(shelf || name === 'paused').setText(shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
@@ -771,9 +804,36 @@ export class DuelScene extends Phaser.Scene {
     this.showHelp();
   }
 
+  openPractice() {
+    this.openMenu('practice');
+    this.preview();
+  }
+
+  /** The place and the weather they have chosen, behind the menu. There is nothing to show for random. */
+  preview() {
+    if (this.page !== 'practice') return;
+    this.setArena(this.venue === 'random' ? 'village' : this.venue);
+    this.weather.set(this.forecast);
+  }
+
+  leavePractice() {
+    this.setArena();
+    this.weather.set();
+    this.openAt('main', 'Practice');
+  }
+
+  /** Whether they came by way of the practice menu. */
+  get practising() { return !!this.spar || this.rival?.from === 'practice' || (!!this.duel.practice && !this.online); }
+
+  quitPractice() {
+    this.toTitle('main', this.venue === 'random' ? 'village' : this.venue);
+    this.openPractice();
+  }
+
   turnArena(d) {
     this.venue = ARENAS[Phaser.Math.Wrap(ARENAS.indexOf(this.venue) + d, 0, ARENAS.length)];
     this.remember(true);
+    this.preview();
   }
 
   // ---- the story ----
@@ -784,8 +844,8 @@ export class DuelScene extends Phaser.Scene {
     this.openMenu('story');
   }
 
-  /** Whether a second player may break in: at any time in the story, but the crowning. */
-  get joinable() { return !!this.trial && !this.act && !this.online && !this.lobby.isOpen && !this.beaten?.last; }
+  /** Whether a second player may break in: at any time in the story, but the crowning, and when sparring. */
+  get joinable() { return !!this.mind && !this.act && !this.online && !this.lobby.isOpen && !this.beaten?.last; }
 
   /** Asks once more first. */
   startAgain() {
@@ -849,6 +909,7 @@ export class DuelScene extends Phaser.Scene {
   turnWeather(d) {
     this.forecast = CHOICES[Phaser.Math.Wrap(CHOICES.indexOf(this.forecast) + d, 0, CHOICES.length)];
     this.remember(true);
+    this.preview();
   }
 
   /** From the title to the main menu. */
@@ -1467,7 +1528,7 @@ export class DuelScene extends Phaser.Scene {
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
-          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial.foe === KING ? 'the King' : `${MANNER[this.trial.style]} knight`}`);
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style]} knight`}`);
         break;
     }
   }

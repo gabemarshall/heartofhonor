@@ -28,18 +28,18 @@ and so on in turn. Any button ends that and opens the main menu. A menu nobody h
 `src/attract.js`. The title shows on arriving; leaving a match goes straight to the main menu.
 
 **Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
-*Play Now* is the story, and the only way to play alone. On the title and the main menu 1 goes to it, 2 is a fight between two people here, 3 plays online
+*Play Now* is the story. On the title and the main menu 1 goes to it, 2 is a fight between two people here, 3 plays online
 and H is the help, which has the controls. Help, saved fights and options are under More.
 For a finger the rows are about twice as tall and reach right across the screen. Touching one lights it, sliding lights another, and letting go chooses; a
 quick swipe only moves the light, or turns what turns. Beside the menu a tap does nothing. (`Finger` and `bands` in `src/menu.js`.)
 
-**A new challenger:** there is no menu for two players. As on an arcade cabinet, a second one breaks into the first one's story: J at the keyboard, or
+**A new challenger:** there is no menu for two players. As on an arcade cabinet, a second one breaks into the first one's story, or practice: J at the keyboard, or
 Start on another gamepad, with a quiet line at the foot of the picture saying so. (On a phone it takes a gamepad, and the line only shows if there is one.)
 The challenger is announced, and they fight a full match where they stand. A rematch goes to another realm, at random. Afterwards the story carries on
 where it was, whoever won. Whoever was there first keeps whatever they were holding, either half of the keyboard or a pad, and the challenger has the
 rest: `src/seats.js`. Somebody alone who puts one thing down may pick up another, after four seconds.
 
-**Weather:** none, snow, rain, thunderstorm, fog or random, chosen for a room online. In the story each realm has its own. Random is always
+**Weather:** none, snow, rain, thunderstorm, fog or random, chosen for practice or a room online. In the story each realm has its own. Random is always
 some weather, and picks again for each match. Whoever makes the room chooses for everyone (`forecast` is what they asked for,
 `weather` what it turned out to be). It is only to look at and listen to: the rules know nothing of it. Saved fights remember theirs. It is in `src/weather.js`,
 and the snow that knights plough through and that settles on them when they stand still is in `src/drift.js`.
@@ -48,7 +48,7 @@ and the snow that knights plough through and that settles on them when they stan
 is `ORDER` in `src/realms/list.js`; who is how good is `LADDER` in `src/story.js`, from 0, a beginner, through 3, the same as Hard, to the King at 3.6.
 Nobody has to conquer their own realm. There is no story yet, and the King has no moves of his own.
 
-**Arenas:** the village, eleven realms and the throne room, or random, chosen for a room online beside the weather. Whoever makes the room chooses (`venue` is
+**Arenas:** the village, eleven realms and the throne room, or random, chosen for practice or a room online beside the weather. Whoever makes the room chooses (`venue` is
 what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
 the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. The map hides the next realm going up, so that
 the fight starts at once; anything painted in the middle of play should be on `paper` (`src/paper.js`), which is much quicker than Phaser's canvases. No weather gets into the throne room. The King's crown,
@@ -170,7 +170,8 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
   Anyone watching can press Enter (or the button on a phone) to put a coin down, like a quarter on the edge of the cabinet. The winner stays
   on and the next in line replaces the loser; if a fighter leaves, or steps down to watch, the next in line takes the place. With nobody in
   line the same two can have a rematch, and an empty place goes to the first to press *Step in*. A fighter who drops out keeps it for 15 seconds.
-- *Practice* on the main menu, or while waiting in a room for somebody to come, is a straw dummy with the same reach and timing as a real fight
+- *Practice* on the main menu is a straw dummy, or a fight with an easy, medium or hard computer knight, in any arena and weather. The story knows nothing of it,
+  and a second player can break into those fights too. The dummy is also there while waiting in a room for somebody to come, with the same reach and timing as a real fight
   (`src/practice.js`, `src/dummy.js`). When a challenger comes a horn sounds, the dummy is dragged off, they walk back to their mark and the challenger walks in.
   That takes the same time on both machines and the fight itself has not begun, so neither gets a head start (`src/online/arrival.js`).
 - When somebody drops out or goes quiet, the fight stops and a marshal runs in: "Hold!" The world carries on around it, people can talk, and
