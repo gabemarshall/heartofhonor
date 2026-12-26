@@ -34,5 +34,41 @@
    "city": 9.93,
    "throne": 13.79
   }
+ },
+ {
+  "sha": "1cb92b9285748dffc8ccb7ffff8bf937fe2dbc8a",
+  "date": "2026-12-26",
+  "title": "Play Now is the story, and a second player breaks in like at an arcade cabinet",
+  "art": 9.918491999999993,
+  "most": 16.30825199999999,
+  "sound": 24.694784,
+  "download": 1.544799,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.736,
+   "plain": 1.1,
+   "street": 1.131,
+   "snow": 1.335,
+   "rain": 1.233,
+   "thunderstorm": 1.269,
+   "fog": 1.107,
+   "city": 1.225,
+   "throne": 1.162
+  },
+  "pictures": {
+   "title": 9.92,
+   "plain": 9.92,
+   "street": 16.31,
+   "snow": 11.18,
+   "rain": 10.23,
+   "thunderstorm": 10.46,
+   "fog": 10.27,
+   "city": 9.93,
+   "throne": 13.79
+  }
  }
 ]
