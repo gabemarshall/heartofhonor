@@ -4,5 +4,6 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-26 | A bare head is always fatal, however it got that way, and phones can make videos of saved fights | 10.0 | 16.4 | 24.7 | 1.55 | 46 |
 | 2026-12-26 | Play Now is the story, and a second player breaks in like at an arcade cabinet | 9.9 | 16.3 | 24.7 | 1.54 | 46 |
 | 2026-12-26 | Places go up in half the time, behind the map, so that story fights start at once | 9.9 | 16.3 | 24.7 | 1.54 | 46 |
