@@ -75,6 +75,7 @@ export class DuelScene extends Phaser.Scene {
       this.load.spritesheet(`${key}_moves`, file(`${key}_moves.png`), { frameWidth: 64, frameHeight: 44 });
     }
     this.load.image('red_moves_bare', file('red_moves_bare.png')); // dyed for whoever is fighting: src/livery.js
+    this.load.image('heads', file('heads.png'));
     for (const kind of ['mid', 'low']) {
       for (let i = 0; i < 3; i++) this.load.spritesheet(`stain_${kind}_${i}`, file(`stain_${kind}_${i}.png`), { frameWidth: 64, frameHeight: 44 });
     }

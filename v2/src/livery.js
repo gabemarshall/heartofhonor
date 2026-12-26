@@ -3,8 +3,10 @@
 //
 // The match is exact, so the art must not carry a colour profile.
 //
-// To add a knight, add a line at the end. `tint` colours their name and score.
+// To add a knight, add a line at the end, and one to HEADS in heads.js for who is under the helmet. `tint` colours their name and score.
 // The server uses this list too, to keep two people out of the same colours.
+
+import { putHeads } from './heads.js';
 
 const RED = ['e84e48', 'ea6b67', 'a5f788', 'f1fcb4', 'e63830'];
 
@@ -51,8 +53,9 @@ function dye(scene, sheet, liveries, frameWidth, frameHeight) {
     canvas.height = image.height;
     const c = canvas.getContext('2d', { willReadFrequently: true });
     c.drawImage(image, 0, 0);
+    const heads = sheet === 'red_moves_bare' ? putHeads(c, scene.textures.get('heads').getSourceImage(), scene.cache.json.get('moves').heads, key, frameWidth, frameHeight) : [];
     const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
-    const to = new Map(RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]));
+    const to = new Map([...RED.map((hex, i) => [parseInt(hex, 16), rgb(dye[i])]), ...heads.map(([from, n]) => [from, [n >> 16, (n >> 8) & 255, n & 255]])]);
     const d = pixels.data;
     for (let i = 0; i < d.length; i += 4) {
       const next = d[i + 3] === 255 && to.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);

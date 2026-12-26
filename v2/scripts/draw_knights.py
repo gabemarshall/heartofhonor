@@ -27,7 +27,30 @@ HELMET = {8: "cccc", 9: "cccc", 10: "ccff", 11: "ccff"}
 GUSH = [(15, 13), (16, 13), (16, 14), (15, 14), (16, 15), (15, 15), (16, 16), (14, 14), (15, 16), (16, 17), (15, 17), (16, 18), (16, 19)]
 TORSO = {13: "gggg", 14: "gghg", 15: "ghhh", 16: "gghg", 17: "gghg", 18: "gghg", 19: "gghg", 20: "jjkj"}
 SKIRT = {21: "gghg", 22: "gghg", 23: ".ghg", 24: ".ghg", 25: ".ggg", 26: ".ggg", 27: ".ggg", 28: "..gg", 29: "..gg"}
-HURT_HEAD = {**BARE_HEAD, 11: ".eee", 12: ".ee."}         # the same from a blow that only took the helmet
+# What is under each helmet: hair H, darker hair D, skin F; columns 12-18, with the face at the right. Who has which, and in what
+# colours, is up to src/heads.js. Blood is added by `head_of`.
+HEADS = dict(
+    short={8: "...HH..", 9: "..HHHF.", 10: "..HFFF.", 11: "...FFF.", 12: "...FF.."},
+    bald={8: "...FF..", 9: "..FFFF.", 10: "..DFFF.", 11: "...FFF.", 12: "...FF.."},
+    long={7: "...HH..", 8: "..HHHH.", 9: ".HHHHF.", 10: ".HHFFF.", 11: ".HHFFF.", 12: ".DHFF..", 13: ".DH....", 14: ".DD....", 15: ".D....."},
+    beard={8: "...HH..", 9: "..HHHF.", 10: "..HFFF.", 11: "..HHHHH", 12: "...HHH.", 13: "...DHH.", 14: "....D.."},
+    greybeard={8: "...FF..", 9: "..FFFF.", 10: "..HFFF.", 11: "..HHHHH", 12: "...HHHH", 13: "...DHH.", 14: "....HH.", 15: "....D.."},
+    tail={7: "..HH...", 8: ".HHHHH.", 9: "HHHHHF.", 10: "H.HFFF.", 11: "H..FFF.", 12: "D..FF..", 13: "D......"},
+    curls={6: "..HHH..", 7: ".HHDHH.", 8: "HHHHHHH", 9: "HDHHHF.", 10: "HHHFFF.", 11: ".DHFFF.", 12: "...FF.."},
+    crest={5: "...H...", 6: "..HHH..", 7: ".HHHH..", 8: ".DHHF..", 9: ".HFFFF.", 10: ".DFFFF.", 11: "...FFF.", 12: "...FF.."},
+)
+MARKS = dict(H="ff00ff", D="cc00cc", F="00ff00", S="c41f1f")   # in heads.png, for src/heads.js to change; the last is blood
+TILE, HEADS_ACROSS = 16, 128
+
+
+def head_of(style, dead):
+    """A head just out of its helmet, and the worse for it."""
+    rows = {row: list(text) for row, text in HEADS[style].items()}
+    for row, i in [(10, 5), (11, 4), (12, 3), (12, 4)] if dead else [(10, 5)]:
+        rows[row][i] = "S"
+    return rows
+
+
 STAIN = {
     "mid": [[(15, 16), (16, 16), (15, 17)],
             [(14, 17), (16, 17), (15, 18), (16, 18), (15, 19)],
@@ -118,10 +141,9 @@ def arm(cv, shoulder, hand, l1, l2):
     cv.put(*hand, "f")
 
 
-def render(pose, height, stain=None, bald=False):
-    """Returns (pixels, spear) for one frame. `stain` is (kind, stage). `bald`: with the helmet already lost, but alive."""
+def render(pose, height, stain=None, head=None):
+    """Returns (pixels, spear) for one frame. `stain` is (kind, stage). `head`: one of HEADS in place of the helmet, or "none"."""
     p = {**REST, **pose}
-    helmless = bald or p["bare"]
     cv = Canvas()
     hip, sink, lean = p["hip"], p["sink"], p["lean"]
     up = p["up"]
@@ -162,11 +184,15 @@ def render(pose, height, stain=None, bald=False):
 
     sx, sy = lean_at(13), 13 + sink + chest
     hx, hyy = sx + p["head"][0], sink + chest + p["head"][1]
-    for row, text in (BARE_HEAD if p["bare"] else HURT_HEAD if bald else HEAD).items():
+    for row, text in (head_of(head, p["bare"]) if head in HEADS else {}).items():
+        for i, ch in enumerate(text):
+            if ch != ".":
+                cv.put(12 + i + (sx if row == 12 and ch in "FS" else hx), row + hyy, ch)
+    for row, text in ({} if head else BARE_HEAD if p["bare"] else HEAD).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + (sx if row == 12 else hx), row + hyy, ch)
-    for row, text in ({} if helmless else PLUME).items():
+    for row, text in ({} if head or p["bare"] else PLUME).items():
         for i, ch in enumerate(text):
             if ch != ".":
                 cv.put(14 + i + hx - round(p["plume"] * (8 - row) / 4), row + hyy, ch)
@@ -835,9 +861,9 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
 BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
-def topple(cv, deg, heel=(12, 31)):
+def topple(cv, deg, low=None, heel=(12, 31)):
     """Turns the drawn knight backwards about the heel, and rests the body on the ground (a limp arm may lie under it).
-    Also returns how far down it had to be moved to do that."""
+    Also returns how far down it had to be moved to do that. `low`: the lowest row, if it has been worked out already."""
     s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
     out = {}
     for X in range(-OX, W - OX):
@@ -846,7 +872,8 @@ def topple(cv, deg, heel=(12, 31)):
             q = (round(heel[0] + dx * c + up * s), round(heel[1] - (up * c - dx * s)))
             if q in cv:
                 out[(X, 31 - up)] = cv[q]
-    low = max(y for (_, y), v in out.items() if v not in "fi")
+    if low is None:
+        low = max(y for (_, y), v in out.items() if v not in "fi")
     return {(x, y - low + 31): v for (x, y), v in out.items() if y <= low}, 31 - low
 
 
@@ -863,13 +890,14 @@ def just_helmet(turn):
     return out
 
 
-def draw(pose, height, stain=None, bald=False):
+def draw(pose, height, stain=None, head=None):
     pose = dict(pose)
     if "turn" in pose:
         return just_helmet(pose["turn"]), dict(x=0, y=0, a=0)
     if pose.get("fall"):
-        cv, sp = render(pose, height, stain, bald)
-        cv, down = topple(cv, pose["fall"])
+        cv, sp = render(pose, height, stain, head)
+        low = 31 - topple(render(pose, height)[0], pose["fall"])[1] if head else None   # lying just as they do in a helmet
+        cv, down = topple(cv, pose["fall"], low)
         along, up = pose.get("slide", 0), pose.get("air", 0)
         if pose.get("stuck") is not None:              # the spear goes over with them
             s, c = math.sin(math.radians(pose["fall"])), math.cos(math.radians(pose["fall"]))
@@ -878,12 +906,12 @@ def draw(pose, height, stain=None, bald=False):
         return {(x + along, y - up): v for (x, y), v in cv.items()}, sp
     shift = pose.pop("shift", None)
     if shift is None:
-        return render(pose, height, stain, bald)
+        return render(pose, height, stain, head)
     # Upright spear held out in front: move the shaft, and send the hand to it.
     p = {**REST, **pose}
     y = 15 + p["py"]
     pose["ffree"] = (16 + shift - 19, y - p["fh"] - 14 - p["sink"])
-    cv, sp = render(pose, height, stain, bald)
+    cv, sp = render(pose, height, stain, head)
     sp["x"] = float(shift)
     return cv, sp
 
@@ -907,6 +935,8 @@ def main():
     rows = -(-len(frames) // COLS)
     size = (W * COLS, H * rows)
     sheets = {k: Image.new("RGBA", size) for k in ("red_moves", "blue_moves", "red_moves_bare")}
+    tiles = Image.new("RGBA", (TILE * HEADS_ACROSS, TILE * -(-len(frames) * len(HEADS) // HEADS_ACROSS)))
+    places = []                        # where each frame's head goes in it
     stains = {f"stain_{k}_{s}": Image.new("RGBA", size) for k in STAIN for s in range(3)}
     for i, (pose, h) in enumerate(frames):
         at = (i % COLS * W, i // COLS * H)
@@ -914,14 +944,23 @@ def main():
         spears.append([spear["x"], spear["y"], spear["a"]])
         sheets["red_moves"].paste(paint(cv, RED), at)
         sheets["blue_moves"].paste(paint(cv, BLUE, True), at)
-        sheets["red_moves_bare"].paste(paint(draw(pose, h, bald=True)[0], RED), at)   # the other colours are dyed from it: src/livery.js
+        # Nobody's head at all, and then all the heads by themselves: put together, and dyed, in src/heads.js.
+        sheets["red_moves_bare"].paste(paint(draw(pose, h, head="none")[0], RED), at)
+        heads = [{q: c for q, c in draw(pose, h, head=style)[0].items() if c in MARKS} for style in HEADS]
+        xs, ys = [[q[k] for cv in heads for q in cv] or [0] for k in (0, 1)]
+        assert max(xs) - min(xs) < TILE and max(ys) - min(ys) < TILE, "a head too big for its tile"
+        places.append([min(xs) + OX, min(ys) + OY])
+        for n, cv in enumerate(heads):
+            k = i * len(HEADS) + n
+            for (x, y), c in cv.items():
+                tiles.putpixel((k % HEADS_ACROSS * TILE + x - min(xs), k // HEADS_ACROSS * TILE + y - min(ys)), tuple(bytes.fromhex(MARKS[c])) + (255,))
         for key, sheet in stains.items():
             _, kind, stage = key.split("_")
             wet, _ = draw(pose, h, (kind, int(stage)))
             sheet.paste(paint({q: c for q, c in wet.items() if c in "st"}, RED), at)
-    for name, im in {**sheets, **stains}.items():
+    for name, im in {**sheets, **stains, "heads": tiles}.items():
         im.save(OUT / f"{name}.png", optimize=True)
-    (OUT / "moves.json").write_text(json.dumps(dict(width=W, height=H, moves=moves, spears=spears), separators=(",", ":")))
+    (OUT / "moves.json").write_text(json.dumps(dict(width=W, height=H, moves=moves, spears=spears, heads=dict(styles=list(HEADS), size=TILE, across=HEADS_ACROSS, at=places)), separators=(",", ":")))
     print(len(frames), "frames", size)
     if "--review" in sys.argv:
         path, height = sys.argv[sys.argv.index("--review") + 1:][:2]
@@ -929,6 +968,7 @@ def main():
 
 
 def review(path, height=1):
+    head = sys.argv[sys.argv.index("--head") + 1] if "--head" in sys.argv else None
     spear = Image.open(OUT / "spear.png").convert("RGBA")
     Z = 3
     names = list(MOVES) if "--only" not in sys.argv else sys.argv[sys.argv.index("--only") + 1].split(",")
@@ -938,9 +978,9 @@ def review(path, height=1):
     for n, name in enumerate(names):
         ox, oy = (n // 10) * cw * 8 * Z, (n % 10) * ch * Z
         for i, (t, pose) in enumerate(MOVES[name](height)):
-            cv, sp = draw(pose, height, bald="--bald" in sys.argv)
+            cv, sp = draw(pose, height, head=head)
             cell = Image.new("RGBA", (cw, ch))
-            cell.paste(paint(cv, RED), (0, ch - H - 2))
+            cell.paste(paint(cv, {**RED, **MARKS}), (0, ch - H - 2))
             if name in BARE:
                 img.paste(Image.alpha_composite(Image.new("RGBA", cell.size, "#44283f"), cell).resize((cw * Z, ch * Z), 0).convert("RGB"), (ox + i * cw * Z, oy))
                 continue

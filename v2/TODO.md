@@ -14,6 +14,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 - **Lunge timing that tightens as the heart races.** Keep the right moment where it is and only narrow the room for error around it.
   Leave it until someone lands it every time.
 - **Losing the spear by accident, and real unarmed fighting.** Part of the original idea in 2013.
+- **An arm coming off,** as one more rare way to die. Never something anyone fights on with: they fall over. The script already draws
+  the arms by themselves.
+- **Choosing your own hair and face,** for show only. The heads are a layer of their own already (`src/heads.js`).
 - **More than four in a tournament.** The bracket is written for exactly four, one fight at a time.
 - **Notifications, matching, then an app,** in that order. Each step is of use without the next, and nearly all of it carries over.
   1. *Tell me when someone joins my room.* iPhones allow this for a web app on the Home Screen (iOS 16.4 on), once the player has tapped to

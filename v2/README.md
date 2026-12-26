@@ -52,6 +52,9 @@ does anything at someone on one knee. Whoever is hit reels for a second and a ha
 high one, and all they can do is bring their spear up, slowly, and hope to block. Few live. Those who do fight bareheaded until the round
 ends, and then any high hit kills. With computer knights about one head hit in seven glances, and about one in twenty of those knights still wins the round.
 
+Everyone has their own hair and face under the helmet, by colour: Red is ginger and bearded, Blue is bald, and so on. Who has what is in
+`src/heads.js`, and the shapes are `HEADS` in `scripts/draw_knights.py`.
+
 A wound also tires you. The heart rate you can settle to creeps up by about a beat a second, twice that with two wounds. One
 wound alone stops short of robbing you of your breath for good; two do not.
 

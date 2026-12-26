@@ -76,7 +76,7 @@ export class Knight {
   wear(livery) {
     this.outfit = outfit(livery, this.side);
     this.outfit.bare = bareheaded(this.scene, livery);
-    this.lost = false;
+    this.lost = this.open = false;
     this.body.setTexture(this.outfit.moves, 0).setFlipX(this.outfit.flip);
   }
 
@@ -96,7 +96,7 @@ export class Knight {
   }
 
   /** The drawings of them as they are now: with a helmet, or without. */
-  get sheet() { return this.lost ? this.outfit.bare : this.outfit.moves; }
+  get sheet() { return this.open ? this.outfit.bare : this.outfit.moves; }
 
   /** Strike the victory pose; `settled` skips straight to the end of it. */
   celebrate(settled = false) {
@@ -223,7 +223,8 @@ export class Knight {
     this.landed = null;
     this.clinks = false;
     this.lost = !!f.bare;
-    this.body.setFlipX(this.lost ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
+    this.open = this.lost || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
+    this.body.setFlipX(this.open ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
     if (!f.bare) this.off = null;
     else this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;
