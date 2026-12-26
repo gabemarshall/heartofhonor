@@ -27,7 +27,7 @@ import { RealmMap } from './realms/map.js';
 import { KING, LIVERIES, wearer, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { Attract, INVITES } from './attract.js';
-import { STYLES, atLevel, makeBot } from './bots.js';
+import { LEANS, atLevel, makeBot } from './bots.js';
 import { Recorder } from './recorder.js';
 import { MenuView } from './menu.js';
 import { HELP } from './help.js';
@@ -55,7 +55,8 @@ const VEG = [
   { rows: ['.xx..', '.xx..', '.xx..', '.xxxx', 'ooooo'], dye: { x: 0x6a4428, o: 0x3a2414 }, pulp: [0x8a6a4a, 0x6a4428, 0x3a2414] },   // somebody's boot
 ];
 
-const MANNER = { balanced: 'a steady', aggressive: 'an aggressive', defensive: 'a defensive', patient: 'a patient' };
+// By how far they lean that way: see LEANS in bots.js.
+const MANNER = { balanced: ['a steady'], aggressive: ['a bold', 'an aggressive', 'a reckless'], defensive: ['a wary', 'a defensive', 'a stubborn'], patient: ['a careful', 'a patient'] };
 
 /** Files packed into the page by scripts/build_single.js, if this is the single-file version. */
 const PACKED = globalThis.HEART_OF_HONOR_FILES;
@@ -168,7 +169,7 @@ export class DuelScene extends Phaser.Scene {
     this.sfx = new Sfx(this.sound);
     this.music = null;
     this.sparrer = 0;      // index into SPARRERS
-    this.spar = null;      // the practice fight that is on, if one is: { style, skill }
+    this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
     this.forecast = 'none'; // the weather they like, for practice and their rooms online, from CHOICES
@@ -429,10 +430,12 @@ export class DuelScene extends Phaser.Scene {
 
   /** What they have asked for in the practice menu: the dummy, or a computer knight in a temper of its own. */
   startSparring() {
+    this.trial = this.beaten = this.rival = null;
     this.setArena(pickArena(this.venue));
     const weather = pickWeather(this.forecast);
     if (!this.sparrer) { this.weather.set(weather); this.startPractice(); return; }
-    this.spar = { style: Phaser.Utils.Array.GetRandom(Object.keys(STYLES)), skill: SPARRERS[this.sparrer].toLowerCase() };
+    const { GetRandom } = Phaser.Utils.Array, style = GetRandom(Object.keys(LEANS));
+    this.spar = { style, lean: GetRandom(LEANS[style]), skill: SPARRERS[this.sparrer].toLowerCase() };
     this.controls.seats.solo(performance.now());
     this.takeField(weather);
     this.newBot();
@@ -515,13 +518,13 @@ export class DuelScene extends Phaser.Scene {
     this.time.delayedCall(900, () => this.duel === yard && this.big.setText(''));
   }
 
-  /** The computer's part, { style, skill }, in the story or in practice. */
+  /** The computer's part, { style, lean, skill }, in the story or in practice. */
   get mind() { return this.trial ?? this.spar; }
 
   /** A fresh mind each round, but the same temperament all match. */
   newBot() {
     const { mind } = this;
-    this.bot = mind && !this.act ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), mind.style, { ...atLevel(mind.style, mind.skill), ...(mind.timid && { throws: 0 }) }) : null;
+    this.bot = mind && !this.act ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), mind.style, { ...atLevel(mind.style, mind.skill, mind.lean), ...(mind.timid && { throws: 0 }) }) : null;
   }
 
   /** Both players' buttons. Alone, you may use either side of the keyboard. */
@@ -1528,7 +1531,7 @@ export class DuelScene extends Phaser.Scene {
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
-          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style]} knight`}`);
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}`);
         break;
     }
   }

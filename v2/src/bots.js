@@ -19,6 +19,19 @@ export const STYLES = {
   patient: { range: [66, 88], attack: 0.03, calm: 132, match: 0.42, dodge: 0.35, tap: [7, 11], slip: 0.35, bait: 0.1, meet: 0.25, seek: 0.05, stop: 0.12, leap: 0.4, pounce: 125, charge: 0.008, chase: 0.45, back: 0.25 },
 };
 
+// How far somebody may lean from balanced towards a style: a little, wholly, or beyond it. At the same level none of them is much harder to
+// beat than another, but for the patient ones, who are while they are slow.
+export const LEANS = { balanced: [1], aggressive: [0.5, 1, 1.4], defensive: [0.5, 1, 1.4], patient: [0.5, 1] };
+
+/** A style, by how far they lean to it. */
+export function leaning(style, lean = 1) {
+  const from = STYLES.balanced, to = STYLES[style];
+  if (lean === 1 || to === from) return to;
+  const go = (a, b) => Math.max(0, a + (b - a) * lean);
+  const out = Object.fromEntries(Object.keys(from).map((k) => [k, Array.isArray(from[k]) ? from[k].map((a, i) => Math.max(4, go(a, to[k][i]))) : go(from[k], to[k])]));
+  return { ...out, pounce: undefined }; // only the wholly patient lie in wait
+}
+
 // How good a one-player opponent is: slower or quicker to react, and likelier to do the right thing.
 /** Who stands in for a missing player online. Not a patient one: they win too often, even as beginners. */
 export const STAND_INS = ['balanced', 'aggressive', 'defensive'];
@@ -39,10 +52,11 @@ export function skilled(skill) {
 }
 
 /** A style played at a level, or at a skill from 0 up, as the `extra` for makeBot. */
-export function atLevel(style, level) {
-  const t = STYLES[style];
+export function atLevel(style, level, lean = 1) {
+  const t = leaning(style, lean);
   const l = typeof level === 'number' ? skilled(level) : LEVELS[level];
   return {
+    ...t,
     react: l.react, nerve: l.nerve, timing: l.timing, foil: l.foil,
     match: Math.min(0.75, t.match * l.defend), dodge: Math.min(0.2, t.dodge * l.defend),
     attack: t.attack * l.attack, stop: t.stop * l.attack,

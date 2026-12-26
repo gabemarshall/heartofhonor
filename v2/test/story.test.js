@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Duel } from '../src/combat.js';
 import { atLevel, makeBot, skilled, LEVELS } from '../src/bots.js';
 import { KING, LIVERIES } from '../src/livery.js';
-import { Journey, LADDER, road, trial } from '../src/story.js';
+import { Journey, LADDER, road, temper, trial } from '../src/story.js';
 import { ARENAS, pickArena } from '../src/realms/list.js';
 import { Ring } from '../server/ring.js';
 
@@ -41,7 +41,7 @@ test('the road is beaten one realm at a time, and is remembered', () => {
 });
 
 test('someone middling gets past the early knights far more often than the King', () => {
-  const wins = (step) => { let n = 0; for (let i = 0; i < 30; i++) { const t = trial(0, step), d = new Duel({ wounds: true }); let bots, end; for (let k = 0; k < 40000 && !end; k++) { if (d.phase === 'ready') bots = null; bots ??= [makeBot(0, i * 31 + d.round, 'balanced', atLevel('balanced', 'medium')), makeBot(1, i * 17 + d.round, t.style, { ...atLevel(t.style, t.skill), ...(t.timid && { throws: 0 }) })]; end = d.step(...(d.phase === 'fight' ? bots.map((b) => b(d)) : [{}, {}])).find((e) => e.type === 'match'); } n += end?.who === 0; } return n; };
+  const wins = (step) => { let n = 0; for (let i = 0; i < 30; i++) { const t = trial(0, step), d = new Duel({ wounds: true }); let bots, end; for (let k = 0; k < 40000 && !end; k++) { if (d.phase === 'ready') bots = null; bots ??= [makeBot(0, i * 31 + d.round, 'balanced', atLevel('balanced', 'medium')), makeBot(1, i * 17 + d.round, t.style, { ...atLevel(t.style, t.skill, t.lean), ...(t.timid && { throws: 0 }) })]; end = d.step(...(d.phase === 'fight' ? bots.map((b) => b(d)) : [{}, {}])).find((e) => e.type === 'match'); } n += end?.who === 0; } return n; };
   const [first, king] = [wins(0), wins(LADDER.length - 1)];
   assert.ok(first >= 24, `beat the first ${first} times in 30`);
   assert.ok(king <= 9, `beat the King ${king} times in 30`);
@@ -52,4 +52,20 @@ test('a room is held where its maker said, and nowhere that does not exist', () 
   for (const junk of ['moon', '', null, '__proto__']) assert.equal(pickArena(junk), 'village');
   const seen = new Set(Array.from({ length: 13 }, (_, i) => pickArena('random', () => i / 13)));
   assert.deepEqual([...seen].sort(), ARENAS.filter((a) => a !== 'random').sort());
+});
+
+test('each journey meets different tempers, no two alike in a row, and the same ones when they come back', () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 300; seed++) {
+    const me = seed % LIVERIES.length, all = LADDER.map((_, i) => temper(me, i, seed));
+    all.slice(1, -1).forEach((t, i) => assert.notEqual(t.style, all[i].style));
+    all.slice(0, 7).forEach((t) => assert.notEqual(t.style, 'patient'));
+    assert.deepEqual(all.at(-1), { style: 'defensive', lean: 1 });
+    assert.deepEqual(temper(me, 5, seed), all[5]);
+    all.forEach((t) => seen.add(`${t.style} ${t.lean}`));
+  }
+  assert.equal(seen.size, 9, [...seen].join());
+  const b = box(), j = new Journey(b);
+  j.begin(2, 777);
+  assert.deepEqual(new Journey(b).trial, j.trial);
 });

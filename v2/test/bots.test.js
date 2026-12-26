@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duel } from '../src/combat.js';
-import { LEVELS, STYLES, atLevel, makeBot } from '../src/bots.js';
+import { LEANS, LEVELS, STYLES, atLevel, leaning, makeBot } from '../src/bots.js';
 
 /** How often an ordinary player (the balanced bot) beats an opponent at this level. */
 function odds(level) {
@@ -25,4 +25,11 @@ test('easy, medium and hard are clearly different, and all beatable', () => {
 
 test('no opponent reacts faster than a sharp person', () => {
   for (const { react } of Object.values(LEVELS)) assert.ok(react[0] >= 9);
+});
+
+test('leaning a little is between balanced and the style, and nothing leans off the edge', () => {
+  const { balanced, aggressive } = STYLES, mild = leaning('aggressive', 0.5), wild = leaning('aggressive', 1.4);
+  assert.ok(mild.attack > balanced.attack && mild.attack < aggressive.attack && wild.attack > aggressive.attack);
+  assert.equal(leaning('patient'), STYLES.patient);
+  for (const [style, leans] of Object.entries(LEANS)) for (const n of leans) for (const v of Object.values(leaning(style, n)).flat()) assert.ok(v === undefined || v >= 0);
 });
