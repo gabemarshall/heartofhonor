@@ -37,6 +37,22 @@ export class Practice extends Duel {
     this.strawed(def.x, high > 20 ? 2 : high > 11 ? 1 : 0, { thrown: true });
   }
 
+  helmetMeets(h, def) {
+    Object.assign(h, { passed: true, vx: h.vx * -0.25, vy: 1.5 });
+    this.freeze = 4;
+    this.strawed(def.x, h.y > 20 ? 2 : h.y > 11 ? 1 : 0, { thrown: true });
+  }
+
+  /** Somebody hands it back. */
+  stepHelmets() {
+    super.stepHelmets();
+    const me = this.fighters[this.me], [h] = this.helmets;
+    if (h?.state !== 'still' || h.t < 200) return;
+    this.helmets = [];
+    me.bare = me.flung = false;
+    this.emit('return', { x: h.x });
+  }
+
   /** Only their own spear, on their own head, could do this here. */
   endRound([f]) {
     const s = this.spears.find((x) => x.state === 'lodged');

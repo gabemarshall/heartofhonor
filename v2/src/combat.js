@@ -149,6 +149,15 @@ export const TUNE = {
   bodyHeight: 28,      // it hits if the point comes down inside this box...
   bodyWidth: 7,        // ...(half its width)
   bareSpeed: 1.25,     // an unarmed knight runs
+  // With the spear gone there is still the helmet. The same buttons throw that. It wounds nobody, but rings whoever it hits, and the
+  // thrower's head is bare for the rest of the round. Nobody is told.
+  helmetReady: 26,     // it has to come off first
+  helmetSpeed: 5.4,
+  helmetCost: 14,
+  helmetWidth: 9,      // it is blunter than a spear, and easier to be hit by
+  clonk: 38,           // what a knight stands there for, struck on the body...
+  clonkHead: 76,       // ...on the helmet...
+  clonkBare: 92,       // ...or where there is none
   beg: 110,            // ...or, asked to thrust, begs for mercy. It costs nothing, does nothing, and any other move ends it
   pickup: 16,
   pickupReach: 14,
@@ -231,13 +240,16 @@ function makeFighter(side) {
  *  A quick one is flat, for someone close; the longer the hold the higher it goes, past the furthest throw to straight up. */
 export const aimAngle = (t) => 90 * sin(Math.PI * (t - TUNE.throwStart) / TUNE.throwSwing);
 
+/** The same for a helmet: level when it is off and ready to go, and up from there. */
+export const heftAngle = (t) => aimAngle(Math.max(0, t - TUNE.helmetReady + TUNE.throwStart));
+
 /** How much of their full strength a knight can put into a throw. */
 export const arm = (f) => (f.body ? TUNE.weakBody : 1) * (f.legs ? TUNE.weakLegs : 1) * (f.winded ? TUNE.weakBreath : 1);
 
 /** How fast a throw leaves at `deg` above level: [forwards, upwards]. */
-export function throwVelocity(deg, strength = 1) {
+export function throwVelocity(deg, strength = 1, fresh = TUNE.throwSpeed) {
   const up = deg * Math.PI / 180;
-  const speed = TUNE.throwSpeed * strength;
+  const speed = fresh * strength;
   return [speed * cos(up), speed * sin(up)];
 }
 
@@ -279,7 +291,7 @@ function freshState(side) {
   return {
     x: mid + (side === 0 ? -1 : 1) * ARENA.startGap / 2,
     guard: 1,
-    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt dazed throw thrown calloff pickup splat cry dead
+    state: 'guard',     // guard charge retreat windup leap strike recover recoil stagger dodge bind shoved stumble slip hurt dazed throw thrown calloff pickup splat cry heft stunned dead
     t: 0,               // ticks spent in this state
     len: 0,             // how long this state lasts
     spent: false,       // this strike has already connected
@@ -305,7 +317,8 @@ function freshState(side) {
     shirk: 0,           // ticks spent keeping away from someone on one knee
     fate: null,         // once dead: { way (see WAYS), height, how }
     wound: null,        // the latest: 'mid' or 'low'
-    bare: false,        // their helmet has been knocked off
+    bare: false,        // their helmet is off, knocked or thrown
+    flung: false,       // ...by their own hand
     grope: null,        // dazed: { by, t }, the guard they have asked for and the ticks until it comes
     advancing: false,   // walking forward this tick
     taps: 0,            // pushes not yet applied in a bind
@@ -330,7 +343,7 @@ function freshState(side) {
 }
 
 /** Spears meeting, which is what the crowd came for. */
-const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'glance', 'bind', 'slip', 'deflect']);
+const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'glance', 'bind', 'slip', 'deflect', 'swat', 'clonk']);
 
 export class Duel {
   constructor({ wounds = false } = {}) {
@@ -344,6 +357,7 @@ export class Duel {
     this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
     this.bindCd = 0;
     this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
+    this.helmets = [];      // thrown ones: { side, state: air still, x, y, vx, vy, t, passed }
     this.pelts = [];        // rotten things in the air: { id, at (whom), x (where it comes down), t, kind }
     this.peltN = 0;
     this.peltCd = 0;
@@ -404,6 +418,7 @@ export class Duel {
     this.moveBoth(moves);
     if (this.bindCd > 0) this.bindCd--;
     this.stepThrown();
+    this.stepHelmets();
     this.stepPelts();
     if (live && this.phase === 'fight') this.bleedOut();
     if (live) {
@@ -433,7 +448,7 @@ export class Duel {
 
     // Holding up becomes aiming, but never while a thrust is on its way: then it is just a raised guard, and
     // stays one. Nor does a press from before a bind or a wound count.
-    if (!input.upHeld || !f.armed || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'stagger', 'splat'].includes(f.state)) f.lift = 0;
+    if (!input.upHeld || (!f.armed && f.bare) || attacked || ['bind', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'stagger', 'splat', 'stunned'].includes(f.state)) f.lift = 0;
     else if (!f.lifting) f.lift = 1;
     else if (f.lift > 0) f.lift++;
     f.lifting = !!input.upHeld;
@@ -443,6 +458,11 @@ export class Duel {
       // A thrust pressed too soon waits for the arm to be ready, even if up is let go meanwhile.
       if (f.bufAttack > 0) {
         if (f.t >= TUNE.throwReady) this.letFly(f);
+        else f.bufAttack = TUNE.buffer;
+      } else if (!input.upHeld) this.callOff(f);
+    } else if (f.state === 'heft') {
+      if (f.bufAttack > 0) {
+        if (f.t >= TUNE.helmetReady) this.hurlHelmet(f);
         else f.bufAttack = TUNE.buffer;
       } else if (!input.upHeld) this.callOff(f);
     } else if (f.state === 'guard' && !f.armed && this.takeUp(f)) {
@@ -459,8 +479,8 @@ export class Duel {
         this.windUp(f, f.ran <= TUNE.surgeLate);
       } else if (f.lift > TUNE.throwHold && !downed(f)) {
         f.bufSprint = 0;
-        this.enter(f, 'throw', 0);
-        this.emit('throwing', { who: f.side });
+        this.enter(f, f.armed ? 'throw' : 'heft', 0);
+        this.emit(f.armed ? 'throwing' : 'hefting', { who: f.side });
       } else if (f.bufSprint > 0 && !f.winded) {
         const back = f.sprintWay !== f.dir;
         f.bufSprint = 0;
@@ -497,7 +517,7 @@ export class Duel {
       this.emit('strike', { who: f.side });
     } else if (f.state === 'strike' && f.t > f.len) {
       this.enter(f, 'recover', TUNE.recover + (f.winded ? TUNE.windedRecover : 0) + this.overrun(f));
-    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'thrown', 'calloff', 'pickup', 'splat', 'cry'].includes(f.state) && f.t > f.len) {
+    } else if (['charge', 'retreat', 'recover', 'recoil', 'stagger', 'dodge', 'shoved', 'stumble', 'slip', 'hurt', 'dazed', 'thrown', 'calloff', 'pickup', 'splat', 'cry', 'stunned'].includes(f.state) && f.t > f.len) {
       if (f.state === 'charge') f.ran = 0;
       this.enter(f, 'guard', 0);
     }
@@ -531,6 +551,7 @@ export class Duel {
         f.grope = null;
       }
     }
+    if (f.state === 'stunned' && f.t < TUNE.dazeReel) move = -f.dir * 0.5;
     if (f.state === 'stumble' && f.t < 7) move = f.dir * 2;
     if (f.state === 'slip' && f.t < 9) move = f.dir * 2;
 
@@ -557,7 +578,7 @@ export class Duel {
       if (!f.grope && f.guard + want >= 0 && f.guard + want <= 2) f.grope = { by: want, t: TUNE.dazeRaise };
       return;
     }
-    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat' || f.state === 'cry'
+    const locked = f.state === 'strike' || f.state === 'stagger' || f.state === 'stumble' || f.state === 'dead' || f.state === 'bind' || f.state === 'splat' || f.state === 'cry' || f.state === 'stunned'
       || f.state === 'charge' || f.state === 'retreat' || (f.state === 'windup' && f.rush) // a run commits you to a height
       || ((f.state === 'windup' || f.state === 'leap') && f.t > f.len - TUNE.windupLock);
     const next = f.guard + want;
@@ -587,7 +608,7 @@ export class Duel {
     const room = Math.min(TUNE.maxGap, f.side === 0 ? ARENA.right - f.x : f.x - ARENA.left) + 12;
     let vx = exact(forward);
     while (vx > 0 && landsAfter(vx, vy) > room) vx -= 1 / 64;
-    f.bufAttack = 0;
+    f.bufAttack = f.lift = 0; // so that up has to be let go before it can mean the helmet
     f.armed = false;
     this.enter(f, 'thrown', TUNE.thrown);
     this.strain(f, TUNE.throwCost);
@@ -682,6 +703,66 @@ export class Duel {
       if (this.winner === def.side) def.wins--; // the thrower died while it was in the air
       this.endRound([def], height, s.a > 45 ? 'sky' : 'thrown');
     }
+  }
+
+  // ---- and the helmet ----
+
+  hurlHelmet(f) {
+    const [forward, upward] = throwVelocity(heftAngle(f.t), arm(f), TUNE.helmetSpeed);
+    const exact = (n) => Math.round(n * 64) / 64;
+    f.bufAttack = f.lift = 0;
+    f.bare = f.flung = true;
+    this.enter(f, 'thrown', TUNE.thrown);
+    this.strain(f, TUNE.helmetCost);
+    this.helmets.push({ side: f.side, state: 'air', x: f.x + f.dir * 6, y: 27, vx: f.dir * exact(forward), vy: exact(upward), t: 0, passed: false });
+    this.emit('lob', { who: f.side });
+    this.tried(f);
+  }
+
+  stepHelmets() {
+    for (const h of this.helmets) {
+      h.t++;
+      if (h.state !== 'air') continue;
+      h.vy -= TUNE.throwGravity;
+      h.x += h.vx;
+      h.y += h.vy;
+      if (h.x < ARENA.left || h.x > ARENA.right) { h.x = Math.max(ARENA.left, Math.min(ARENA.right, h.x)); h.vx *= -0.25; }
+      const def = this.fighters[1 - h.side], own = this.fighters[h.side];
+      const on = (f) => f.state !== 'dead' && h.y > 0 && h.y <= TUNE.bodyHeight + 2 && Math.abs(h.x - f.x) <= TUNE.helmetWidth;
+      if (!h.passed && this.phase === 'fight') {
+        if (on(def)) this.helmetMeets(h, def);
+        else if (h.vy < 0 && h.t > 30 && on(own)) this.clonk(h, own); // what goes up
+      }
+      if (h.y > 3) continue;
+      h.y = 3;
+      this.emit('clatter', { x: h.x, hard: Math.min(1, -h.vy / 4) });
+      if (h.vy > -1.2) Object.assign(h, { state: 'still', passed: true, vx: 0, vy: 0 });
+      else { h.passed = true; h.vy *= -0.4; h.vx *= 0.5; }
+    }
+  }
+
+  helmetMeets(h, def) {
+    const height = h.y > 20 ? 2 : h.y > 11 ? 1 : 0;
+    if (def.state === 'hurt' || (def.state === 'dodge' && def.t <= dodgeSafe(def))) {
+      h.passed = true;
+      this.emit('whoosh', { who: def.side });
+    } else if (def.armed && def.state === 'guard' && def.guard === height) {
+      Object.assign(h, { passed: true, vx: h.vx * -0.5, vy: 2 });
+      this.freeze = 3;
+      this.emit('swat', { who: def.side, x: def.x, height });
+    } else this.clonk(h, def, height);
+  }
+
+  /** It rings them, whatever they were in the middle of. Nobody already helpless is any more so for it. */
+  clonk(h, f, height = 2) {
+    Object.assign(h, { passed: true, vx: h.vx * -0.25, vy: 1.5 });
+    const len = height < 2 ? TUNE.clonk : f.bare ? TUNE.clonkBare : TUNE.clonkHead;
+    this.freeze = height === 2 ? 7 : 4;
+    this.emit('clonk', { who: f.side, x: f.x, height, own: f.side === h.side });
+    if (['dazed', 'stunned', 'stumble', 'stagger'].includes(f.state) && f.len - f.t >= len) return;
+    f.bufAttack = f.bufDodge = f.bufSprint = f.bufCry = f.leap = 0;
+    f.rush = f.surge = false;
+    this.enter(f, 'stunned', len);
   }
 
   windupFor(f) {
@@ -850,7 +931,7 @@ export class Duel {
       p.done = true;
       this.emit('splat', { who: under ? under.side : p.at, x: p.x, kind: p.kind, hit: !!under, id: p.id });
       // It only stops someone who was not busy fighting.
-      if (under && under.wiped === 0 && ['guard', 'throw', 'calloff', 'retreat', 'cry'].includes(under.state)) {
+      if (under && under.wiped === 0 && ['guard', 'throw', 'heft', 'calloff', 'retreat', 'cry'].includes(under.state)) {
         const len = riot ? TUNE.riotSplat : TUNE.splat;
         under.bufAttack = under.bufDodge = under.bufSprint = under.bufCry = 0;
         under.wiped = len + TUNE.wiped;
@@ -1175,6 +1256,7 @@ export class Duel {
     this.winner = null;
     this.bindCd = 0;
     this.spears = [];
+    this.helmets = [];
     this.pelts = [];
     this.peltCd = this.thrill = this.forgiven = 0;
     this.fighters.forEach((f) => Object.assign(f, freshState(f.side), { favor: Math.trunc(f.favor / 2) })); // they half remember

@@ -135,6 +135,7 @@ export class Sfx {
     this.tone('sine', 600, 1500, 0.8, 0.09, 0.05);
     this.tone('sine', 1500, 420, 0.95, 0.12, 0.7);
   }
+  lob() { this.noise(700, 0.18, 0.45); this.tone('triangle', 330, 240, 0.25, 0.08); } // something heavier than it should be, going too far
   stick() { this.noise(260, 0.12, 0.7); this.tone('triangle', 210, 160, 0.3, 0.12); }
   lift() { this.noise(1500, 0.06, 0.2); this.tone('triangle', 390, 520, 0.12, 0.12); }
   cry() { this.noise(700, 0.8, 0.3); this.tone('sawtooth', 140, 210, 0.3, 0.08, 0.1); this.tone('sawtooth', 210, 190, 0.6, 0.08, 0.35); this.tone('sawtooth', 190, 105, 0.5, 0.07, 0.8); }

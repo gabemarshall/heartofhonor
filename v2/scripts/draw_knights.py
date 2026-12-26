@@ -812,6 +812,24 @@ def stride(h):
 # ---- on one knee ----
 
 KNEE = dict(back=(8, 31), front=(20, 31), kf=1, kb=2, sink=7)
+def doff(h):
+    """No spear left, so off comes the helmet: both hands to it, up over the ears, across, and then cocked behind the head, one frame
+    for every thirty degrees from level to straight up. `hat` is the middle of the helmet and its quarter turns; src/knight.js puts it there."""
+    out = [
+        (6, P(lean=1, sink=1, back=(9, 31), front=(20, 31), kf=1, head=(0, 1), plume=1, rfree=(1, -3), ffree=(-1, -2), hat=(15, 9, 0))),
+        (6, P(lean=-1, sink=1, back=(9, 31), front=(20, 31), kf=1, head=(-1, 0), rfree=(1, -8), ffree=(-1, -8), hat=(15, 4, 0))),
+        (8, P(lean=-1, hip=-1, sink=2, back=(8, 31), front=(20, 31), kf=1, head=(1, 0), rfree=(-3, -7), ffree=(3, -1), skirt=1, hat=(8, 5, 1))),
+    ]
+    for up in (0, 30, 60, 90):
+        s, c = math.sin(math.radians(up)), math.cos(math.radians(up))
+        hand = (round(-6 + 2 * s), round(-3 - 4 * s))
+        lean, sink = round(-2 - 2 * s), 2
+        sx = -1 + round(lean)
+        out.append((1, P(lean=lean, hip=-1, sink=sink, back=(7, 31), front=(21, 30 if up < 60 else 31), kf=2, kb=-1, skirt=1, head=(0 if up < 60 else -1, 0),
+                         rfree=hand, ffree=(round(4 + 3 * c), round(1 - 6 * s)), hat=(12 + sx + hand[0] - 2, 14 + sink + hand[1] - 2, 1))))
+    return out
+
+
 DROP = 5                               # how much lower the spear is held
 
 
@@ -884,10 +902,11 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike,
              kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
              dazed=dazed, stride=stride, die_arm=die_arm, loose_arm=loose_arm,
-             **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)})
+             **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)},
+             doff=doff)
 
 
-BARE = ("die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
+BARE = ("doff", "die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
 def topple(cv, deg, low=None, heel=(12, 31)):
@@ -925,6 +944,9 @@ def loose(parts, cx, cy, turn):
 
 def draw(pose, height, stain=None, head=None):
     pose = dict(pose)
+    if "hat" in pose:
+        x, y, turn = pose.pop("hat")
+        return render(pose, height, stain, head)[0], dict(x=x - 16, y=y - 32, a=turn)
     if "turn" in pose:
         return loose((HELMET, PLUME), 1.5, 8.5, pose["turn"]), dict(x=0, y=0, a=0)
     if "limb" in pose:
@@ -1067,6 +1089,10 @@ def review(path, height=1):
             cv, sp = draw(pose, height, head=head)
             cell = Image.new("RGBA", (cw, ch))
             cell.paste(paint(cv, {**RED, **MARKS}), (0, ch - H - 2))
+            if "hat" in pose and i:
+                hx, hy, turn = pose["hat"]
+                hat = {(x + hx - 16, y + hy - 20): c for (x, y), c in loose((HELMET, PLUME), 1.5, 8.5, turn).items()}
+                cell.alpha_composite(paint(hat, RED), (0, ch - H - 2))
             if name in BARE:
                 img.paste(Image.alpha_composite(Image.new("RGBA", cell.size, "#44283f"), cell).resize((cw * Z, ch * Z), 0).convert("RGB"), (ox + i * cw * Z, oy))
                 continue

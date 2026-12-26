@@ -1,4 +1,4 @@
-import { ARENA, TUNE, aimAngle, arm, crippled, downed, landsAfter, restingRate, throwVelocity } from './combat.js';
+import { ARENA, TUNE, aimAngle, arm, crippled, downed, heftAngle, landsAfter, restingRate, throwVelocity } from './combat.js';
 import { atan2, cos, sin } from './trig.js';
 
 // Computer fighters. A bot only presses the buttons a player could, reacts no
@@ -90,6 +90,8 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   let wary = null;                     // what to do about someone aiming at us
   let lift = null;                     // holding the spear up, on the way to aiming a throw
   let lob = null;                      // aiming: how they mean to go about it, or whether it is all show
+  let hat = null;                      // no spear, and thinking of throwing the helmet: when to let go of it
+  let duck = null;                     // what to do about a helmet on its way
   let bluff = false;                   // has just faked one
   let sky = null;                      // what to do about a spear coming down
   let run = null;                      // plan for a charge: when to thrust, if at all
@@ -165,7 +167,34 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       }
     } else sky = null;
 
+    // Or a helmet. Most see it too late to do anything clever.
+    const flying = duel.helmets.find((h) => h.side !== side && !h.passed);
+    if (!flying) duck = null;
+    else {
+      if (!duck) { const r = luck(); duck = { at: between(taste.react), how: r < taste.match * 0.7 ? 'raise' : r < taste.match * 0.7 + taste.dodge ? 'dodge' : 'stare' }; }
+      if (flying.t > duck.at && me.state === 'guard') {
+        if (duck.how === 'raise' && me.armed) aim(flying.y > 24 ? 2 : 1);
+        if (duck.how === 'dodge' && Math.abs(flying.x - me.x) < 22) out.dodge = true;
+        if (duck.how !== 'stare') return out;
+      }
+    }
+
     if (!me.armed) {
+      // Nothing left to throw but one thing. Only if there is no simply walking to the spear.
+      if (me.state === 'heft') {
+        hat ??= { late: between([-3, 4]), until: TUNE.helmetReady + 20 + luck() * 25 };
+        out.upHeld = true;
+        if (me.t >= TUNE.helmetReady && (me.t >= hat.until || hatOnTarget(me, foe, hat.late))) out.attack = 1;
+        return out;
+      }
+      const near = duel.spears.some((sp) => ['flat', 'stuck'].includes(sp.state) && (sp.at - me.x) * me.dir < gap - 45);
+      const room = !me.bare && !downed(me) && me.state === 'guard' && foe.armed && gap > 58 && gap < 125 && !['windup', 'leap', 'strike', 'charge'].includes(foe.state);
+      if (!room) hat = null;
+      else if (hat || (taste.throws !== 0 && luck() < (near ? 0.003 : 0.015))) { // it has to be held up a while before it is off
+        hat ??= { late: between([-3, 4]), until: TUNE.helmetReady + 20 + luck() * 25 };
+        out.upHeld = true;
+        return out;
+      }
       if (foe.armed && gap < 90 && me.beg === 0 && vain() < 0.008) out.attack = 1; // no spear: this only begs
       return scramble(duel, me, foe, out, fwd, away, luck);
     }
@@ -203,7 +232,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
 
     // They are aiming, and cannot block. Close by, run them through; further off, few people run at a
     // raised spear: most get their own up and wait, or back out of range.
-    if (foe.state !== 'throw') wary = null;
+    if (foe.state !== 'throw' && foe.state !== 'heft') wary = null;
     else if (foe.t >= react && me.state === 'guard') {
       if (!wary) { const r = luck(); wary = r < 0.25 ? 'rush' : r < 0.25 + taste.match ? 'raise' : r < 0.85 ? 'back' : 'stare'; }
       if (gap < 70 && !spentMe) out.attack = 1;
@@ -255,7 +284,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.
-    const open = ['stagger', 'stumble', 'dazed', 'splat', 'cry', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
+    const open = ['stagger', 'stumble', 'dazed', 'stunned', 'splat', 'cry', 'recover', 'recoil', 'shoved'].includes(foe.state) && foe.len - foe.t > 12;
     if (foe.state !== 'dazed') mercy = null;
     else mercy ??= luck() < 0.5 ? 1 : 2;
     if (!open) { punish = false; chase = null; }
@@ -269,7 +298,7 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
         if (me.state === 'guard' && me.guard === at) out.attack = 1;
         return out;
       }
-      if (!['stagger', 'stumble', 'splat', 'cry'].includes(foe.state) && me.guard === foe.guard) aim(side);
+      if (!['stagger', 'stumble', 'stunned', 'splat', 'cry'].includes(foe.state) && me.guard === foe.guard) aim(side);
       else if (finish && me.guard === 0) aim(side);
       if (me.state === 'guard' && !(finish && me.guard === 0)) out.attack = 1;
       return out;
@@ -345,6 +374,15 @@ function onTarget(me, foe, late) {
     if (high <= 0 && vy < 0) return false;
     if (high <= TUNE.bodyHeight && Math.abs(x + cos(slope) * 28 - gap) <= TUNE.bodyWidth) return true;
   }
+}
+
+/** The same for a helmet, which has nothing sticking out in front of it. */
+function hatOnTarget(me, foe, late) {
+  let [vx, vy] = throwVelocity(heftAngle(me.t + late), arm(me), TUNE.helmetSpeed);
+  const gap = Math.abs(foe.x - me.x);
+  let x = 6; let y = 27;
+  while (y > 6) { vy -= TUNE.throwGravity; x += vx; y += vy; if (y <= TUNE.bodyHeight && Math.abs(x - gap) <= TUNE.helmetWidth) return true; }
+  return false;
 }
 
 /** No spear: fetch one if the way is clear, otherwise keep away and dodge. */

@@ -8,6 +8,7 @@ export const CRIES = {
   crippled: ['My legs!', "I can't stand...", "Can't... run...", 'Both legs?!'],
   down: ["I can't get up...", "I'm not done!", 'Come here, then!', 'So cold...', 'Still here!', "That's it, then..."],
   glance: ['My head...', 'My helmet!', 'Stars...', 'Which way...?', 'Two of them?!', 'So loud...', 'Who... where...'],
+  clonk: ['Was that a helmet?!', 'My ears!', 'Who threw that?', 'Ow! Hey!', 'What was that?', 'Ringing...', 'Is that yours?!'],
   mid: ["That's deep...", 'Just a scratch!', 'My ribs!', "I'm bleeding...", 'Ow! My side!'],
 };
 const GRUNTS = 0.45;
@@ -27,6 +28,9 @@ export const REMARKS = {
   fake: [0.12, ['Made you look!', 'Ha!', 'Throw it, then!', 'Coward!']],
   beg: [0.4, ['Get up!', 'Oh, the shame!', 'Show some mercy!', 'No mercy!', 'Ha!', 'Should have kept it!', 'Pathetic!']],
   throw: [0.5, ['Duck!', 'Heads up!', 'They threw it?!', 'Look out!']],
+  lob: [0.6, ['The helmet?!', 'What next, boots?', 'Duck!', 'Not the good helmet!', 'Whatever works!', 'Out of ideas!']],
+  clonk: [0.7, ['Right on the nose!', 'Ha! It worked!', 'Get the spear!', 'Now, run for it!', 'That rang!', 'Oof!']],
+  swat: [0.35, ['Nice try!', 'Batted away!', 'Now what?', 'There goes the hat!']],
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
   arm: [1, ['Is that an ARM?!', 'Oh, good heavens!', "I'm going to be sick.", "Don't look, child!", 'Fetch the priest!', 'I need to sit down.']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],
@@ -55,7 +59,7 @@ export class Awe {
 export const BORED = ['Get on with it!', 'Fight already!', 'Hit something!', 'Are they asleep?', 'Is this a dance?', "My supper's cold!", 'I paid for this?', 'Boo!', '*yawn*'];
 const PATIENCE = [480, 660];         // ticks of nothing before the first complaint...
 const MORE = [330, 540];             // ...and between the ones after it
-const EFFORT = new Set(['fight', 'windup', 'leap', 'bind', 'push', 'throwing', 'throw', 'hit', 'wound']);
+const EFFORT = new Set(['fight', 'windup', 'leap', 'bind', 'push', 'throwing', 'throw', 'hefting', 'lob', 'hit', 'wound']);
 
 /** Knows when the crowd has had enough. Walking, dodging and changing height do not count as trying. */
 export class Patience {
@@ -178,7 +182,7 @@ export function pick(list, roll) {
 /** What a wounded knight cries. It comes from the wound, not from chance, so online both players read the same. */
 export function cry({ type, x, who, kind, crippled, down }) {
   const roll = (n) => { const v = Math.sin((x * 64 + who * 31 + n * 977) * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  const words = CRIES[type === 'glance' ? 'glance' : down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
+  const words = CRIES[type === 'glance' || type === 'clonk' ? type : down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
   return pick(roll(1) < GRUNTS ? CRIES.grunt : words, roll(2));
 }
 

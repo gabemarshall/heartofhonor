@@ -917,6 +917,7 @@ test('without a spear you cannot thrust, block or bind, but can run, dodge and p
   assert.ok(d.spears[0].at > a.x + 20 && d.spears[0].at < b.x - 20, 'lies between them');
   assert.ok(!has(run(d, 30, { 0: [A, {}] }), 'windup'));
   assert.ok(!has(run(d, 60, {}, [HOLD, {}]), 'throwing'));
+  run(d, 12); // the helmet goes back on
   assert.ok(has(run(d, 30, { 0: [{ dodge: true }, {}] }), 'dodge'));
   const x = a.x;
   run(d, 16, {}, [IN[0], {}]);
@@ -1459,4 +1460,80 @@ test('nobody lunges winded, nor when the run itself is what winds them', () => {
   assert.ok(spent.includes('sprint') && spent.includes('winded') && spent.includes('flub') && !spent.includes('surge'));
   const out = from(170, true);
   assert.ok(!out.includes('sprint') && !out.includes('surge'));
+});
+
+// ---- throwing the helmet ----
+
+/** Red, whose spear is behind Blue, takes off his helmet and throws it after `aim` ticks. `more`: what Blue does. */
+function helmet(aim, { gap = 90, guard = 0, blue = () => ({}), ticks = 260, bare = false, x = null } = {}) {
+  const d = duel(gap);
+  if (x) Object.assign(d.fighters[0], { x });
+  Object.assign(d.fighters[0], { armed: false });
+  Object.assign(d.fighters[1], { guard, bare });
+  const ev = []; let gone = null, stun = 0;
+  for (let i = 0; i < ticks; i++) {
+    const f = d.fighters[0];
+    const now = d.step(gone !== null ? {} : f.state === 'heft' && f.t >= aim - 1 ? { ...HOLD, ...A } : HOLD, gone === null ? {} : blue(i - gone, d));
+    if (has(now, 'lob')) gone = i;
+    if (now.some((e) => e.type === 'clonk')) stun = d.fighters[now.find((e) => e.type === 'clonk').who].len;
+    ev.push(...now);
+  }
+  return { d, ev, stun };
+}
+const aims = Array.from({ length: 70 }, (_, i) => TUNE.helmetReady + i);
+
+test('without a spear the same buttons throw the helmet, once, and it stuns but never wounds', () => {
+  const hit = aims.map((aim) => helmet(aim)).filter(({ ev }) => has(ev, 'clonk'));
+  assert.ok(hit.length > 5, `${hit.length} aims hit`);
+  for (const { d, ev } of hit) {
+    assert.ok(d.fighters[0].bare && d.fighters[0].flung && !d.fighters[1].bare);
+    assert.ok(!has(ev, 'wound') && !has(ev, 'hit') && d.fighters[1].body + d.fighters[1].legs === 0);
+    assert.equal(types(ev).filter((t) => t === 'lob').length, 1);
+    assert.equal(d.helmets[0].state, 'still');
+  }
+  const { d } = hit[0];
+  assert.ok(!has(run(d, 80, {}, [HOLD, {}]), 'hefting'), 'there is only one');
+});
+
+test('on the head it stuns for longer, and longest on a bare one', () => {
+  const by = (options) => aims.map((aim) => helmet(aim, options)).filter(({ stun }) => stun).map(({ ev, stun }) => [ev.find((e) => e.type === 'clonk').height, stun]);
+  const all = by({ gap: 60 }).concat(by({ gap: 75 }), by({ gap: 100 }));
+  assert.ok(all.some(([h]) => h === 2) && all.some(([h]) => h < 2));
+  for (const [h, stun] of all) assert.equal(stun, h === 2 ? TUNE.clonkHead : TUNE.clonk);
+  assert.ok(by({ bare: true }).some(([h, stun]) => h === 2 && stun === TUNE.clonkBare));
+});
+
+test('a spear at the right height knocks it away, and a dodge lets it by', () => {
+  const heads = aims.filter((aim) => helmet(aim).ev.some((e) => e.type === 'clonk' && e.height === 2));
+  assert.ok(heads.length);
+  for (const aim of heads) { const { ev } = helmet(aim, { guard: 2 }); assert.ok(has(ev, 'swat') && !has(ev, 'clonk')); }
+  const at = (aim) => { const { ev } = helmet(aim, { blue: (t, d) => ({ dodge: d.helmets[0] && !d.helmets[0].passed && Math.abs(d.helmets[0].x - d.fighters[1].x) < 24 }) }); return !has(ev, 'clonk'); };
+  assert.ok(heads.some(at));
+});
+
+test('it interrupts whatever they were doing, and there is time to fetch the spear', () => {
+  const aim = aims.find((a) => helmet(a).ev.some((e) => e.type === 'clonk' && e.height === 2));
+  const { d, ev } = helmet(aim, { blue: (t, duel) => (duel.helmets[0]?.passed === false && Math.abs(duel.helmets[0].x - duel.fighters[1].x) < 30 ? A : {}) });
+  assert.ok(has(ev, 'windup') && has(ev, 'clonk') && !has(ev, 'strike'));
+  assert.equal(d.phase, 'fight');
+  assert.ok(TUNE.clonkHead > TUNE.pickup + 30);
+});
+
+test('letting go puts it back on, up still held from the spear does not take it off, and nobody on one knee can', () => {
+  const d = duel(120);
+  d.fighters[0].armed = false;
+  assert.ok(has(run(d, 40, {}, [HOLD, {}]), 'hefting'));
+  assert.ok(has(run(d, 30), 'fake'));
+  assert.deepEqual([d.fighters[0].bare, d.fighters[0].state], [false, 'guard']);
+  const e = duel(150), ev = [];
+  for (let i = 0; i < 160; i++) { const f = e.fighters[0]; ev.push(...e.step(f.state === 'throw' && f.t === 20 ? { ...HOLD, ...A } : HOLD, {})); }
+  assert.ok(has(ev, 'throw') && !has(ev, 'hefting'));
+  const k = duel(120);
+  Object.assign(k.fighters[0], { armed: false, legs: 3 });
+  assert.ok(!has(run(k, 60, {}, [HOLD, {}]), 'hefting'));
+});
+
+test('thrown straight up, it comes down on whoever threw it', () => {
+  const { ev } = helmet(TUNE.helmetReady + TUNE.throwSwing / 2, { ticks: 400, gap: 150 });
+  assert.ok(ev.some((e) => e.type === 'clonk' && e.own && e.who === 0));
 });

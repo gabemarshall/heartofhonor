@@ -76,6 +76,11 @@ instant before it lands: the last 0.15 seconds of a low one, 0.13 of a mid one, 
 has to be learned. Nobody is hurt and both start again, but it costs more breath than a thrust and cannot be done by someone winded. One press
 only: too early, or mashing, and the counter lands. Medium computer knights manage it now and then, hard ones more often, easy ones never.
 
+**The last thing left to throw.** With the spear gone, holding up again takes the helmet off, and a thrust throws it; letting go puts it back on. It starts level and the
+aim climbs as it does with a spear. It wounds nobody, but stuns: 0.6 seconds on the body, 1.3 on the head, a little longer on a bare one, which is about enough to
+fetch the spear. A spear held at the right height bats it away, and it can be dodged. The thrower is bareheaded for the rest of the round, so nothing glances off them. Not
+mentioned anywhere in the game. (`heft`, `hurlHelmet` and `stunned` in `src/combat.js`; the `doff` drawings.)
+
 **On one knee.** Low never kills. Someone on one knee can crawl, block, parry and thrust, but not dodge, run, throw or bind. Any mid or
 high hit finishes them, another low one makes them bleed faster, and after 20 seconds they bleed to death. That only runs while the other
 knight stays within reach: backing off stops it (without a spear it only slows), and after a moment turns the whole street on them. The

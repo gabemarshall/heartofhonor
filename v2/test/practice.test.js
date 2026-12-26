@@ -88,3 +88,18 @@ test('the walk in takes the same time for everybody and ends exactly where the f
     a.duel.fighters.forEach((f, i) => assert.equal(f.x, marks[i]));
   }
 });
+
+test('a helmet thrown at the dummy is handed back, so that it can be tried again', () => {
+  const y = new Practice(0), me = y.fighters[0], seen = [];
+  me.armed = false;
+  me.x = y.dummy.x - 70;
+  let thrown = 0;
+  for (let i = 0; i < 900; i++) {
+    const now = y.drill(me.state === 'heft' && me.t >= TUNE.helmetReady ? { upHeld: true, attack: 1 } : { upHeld: i % 40 > 3 || me.state === 'heft' });
+    thrown += now.filter((e) => e.type === 'lob').length;
+    seen.push(...now.map((e) => e.type));
+  }
+  assert.ok(thrown >= 2, `${thrown} throws`);
+  assert.ok(seen.includes('straw') && seen.includes('return'));
+  assert.ok(!seen.includes('clonk') && y.dummy.state !== 'stunned');
+});

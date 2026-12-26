@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Duel, STAYS, TUNE, aimAngle, arm, crippled, downed, throwVelocity } from './combat.js';
+import { Duel, STAYS, TUNE, aimAngle, arm, crippled, downed, heftAngle, throwVelocity } from './combat.js';
 import { Controls } from './input.js';
 import { Knight } from './knight.js';
 import { Sfx } from './sfx.js';
@@ -1288,14 +1288,16 @@ export class DuelScene extends Phaser.Scene {
         this.meter.fillStyle(this.colors[side]).fillTriangle(s.x - 4, 6, s.x + 4, 6, s.x, 1);
       }
     });
+    for (const h of this.duel.helmets ?? []) this.knights[h.side].drawFlung(h); // a fight saved before there were any has none
     this.duel.fighters.forEach((f) => {
-      if (f.state !== 'throw') return;
-      const [forward, upward] = throwVelocity(aimAngle(f.t), arm(f));
+      const spear = f.state === 'throw';
+      if (!spear && f.state !== 'heft') return;
+      const [forward, upward] = spear ? throwVelocity(aimAngle(f.t), arm(f)) : throwVelocity(heftAngle(f.t), arm(f), TUNE.helmetSpeed);
       for (let t = 9; t <= 21; t += 3) {
         const x = f.x + f.dir * (6 + forward * t);
         const y = GROUND - 28 - upward * t + TUNE.throwGravity * t * t / 2;
         if (y > GROUND) break;
-        this.meter.fillStyle(0xffe9a0, f.t < TUNE.throwReady ? 0.2 : 0.9).fillRect(Math.round(x), Math.round(y), 2, 2);
+        this.meter.fillStyle(0xffe9a0, f.t < (spear ? TUNE.throwReady : TUNE.helmetReady) ? 0.2 : 0.9).fillRect(Math.round(x), Math.round(y), 2, 2);
       }
     });
   }
@@ -1366,7 +1368,7 @@ export class DuelScene extends Phaser.Scene {
 
   react(e) {
     this.crowd.react(e.type);
-    const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8 }[e.type];
+    const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8, lob: 0.7, clonk: 0.8 }[e.type];
     if (loud) this.village.cheer(loud);
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
@@ -1417,6 +1419,29 @@ export class DuelScene extends Phaser.Scene {
       case 'throw':
         this.sfx.hurl();
         this.dust.explode(10, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'lob':
+        this.sfx.lob();
+        this.dust.explode(8, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
+      case 'clonk':
+        this.sfx.helm();
+        this.play('hit', e.height === 2 ? 0.9 : 0.6);
+        this.strike(e.height === 2 ? 16 : 7, e.x, spotY);
+        cam.shake(e.height === 2 ? 130 : 80, e.height === 2 ? 0.008 : 0.005);
+        if (e.height === 2) {
+          this.say(cry(e), { side: e.who, wait: 14 });
+          if (this.hears(e.who)) this.stun();
+        }
+        break;
+      case 'swat':
+        this.knights[e.who].show('block');
+        this.sfx.helm();
+        this.strike(12, e.x, spotY - 4);
+        break;
+      case 'clatter':
+        this.sfx.clink(0.3 + 0.7 * e.hard);
+        this.dust.explode(2, e.x, GROUND - 1);
         break;
       case 'stick':
         this.sfx.stick();

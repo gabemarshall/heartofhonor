@@ -3,7 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed } from './combat.js';
+import { ARENA, STAYS, TUNE, aimAngle, dodgeSafe, downed, heftAngle } from './combat.js';
 import { clothe } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
@@ -24,6 +24,7 @@ const FALLS = {
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
+const UNHELMED = 6;                   // ticks into taking it off at which their own helmet leaves their head
 const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
 
@@ -143,7 +144,9 @@ export class Knight {
       case 'throw': {
         return ['throw', Math.round((90 - aimAngle(t)) / 10)];
       }
-      case 'calloff': return ['idle', 0];
+      case 'heft': return t < TUNE.helmetReady - 6 ? this.at('doff', t) : ['doff', 3 + Math.round(Math.max(0, heftAngle(t)) / 30)];
+      case 'stunned': return this.at(f.len >= TUNE.clonkHead ? 'dazed' : 'hurt_mid', t, { len: f.len });
+      case 'calloff': return f.armed ? ['idle', 0] : ['doff', t < 4 ? 1 : 0];
       case 'cry': {
         if (!f.armed) return this.at('bare_win', t);
         const down = f.len - t; // up, shake it at the sky, and back down
@@ -192,7 +195,7 @@ export class Knight {
       if (walking) return ['crawl', ((Math.floor(f.walked / 1.6) % 6) + 6) % 6];
       if (this.flourish && clock - this.flourish.at < sum(moves[this.flourish.move].ticks)) return this.at(`low_${this.flourish.move}`, clock - this.flourish.at);
     }
-    if (state === 'splat') return this.at('low_stagger', t, { len: f.len });
+    if (state === 'splat' || state === 'stunned') return this.at('low_stagger', t, { len: f.len });
     if (state === 'strike') return this.at('low_strike', t);
     if (moves[`low_${state}`]) return this.at(`low_${state}`, t, { len: f.len });
     return this.at(f.ebb < TUNE.bleedOut / 2 ? 'kneel_weak' : 'kneel', clock, { loop: true });
@@ -230,10 +233,10 @@ export class Knight {
     this.landed = null;
     this.clinks = false;
     this.lost = !!f.bare;
-    this.open = this.lost || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
+    this.open = this.lost || (f.state === 'heft' && f.t >= UNHELMED) || (f.state === 'calloff' && !f.armed && f.t < 4) || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
     this.body.setFlipX(this.open ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
     if (!f.bare) this.off = null;
-    else this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
+    else if (!f.flung) this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;
     if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks, downed(f));
     else if (f.state === 'dead' && f.fate.way !== 'classic') this.drawFall(f, x, ticks);
@@ -271,6 +274,7 @@ export class Knight {
       const frame = start + f.guard * lengths.length + i;
       spear = this.data.spears[frame];
       this.body.setTexture(this.sheet, frame);
+      if (move === 'doff' && this.open) this.putHelmet(x + spear[0] * this.dir, this.groundY + spear[1], spear[2]);
       for (const s of this.stains) {
         const stage = s.age < 40 ? 0 : s.age < 180 ? 1 : 2;
         s.sprite.setTexture('stains', (s.from + stage) * this.data.spears.length + frame).setPosition(x, this.groundY).setAlpha(this.body.alpha);
@@ -304,12 +308,18 @@ export class Knight {
     this.landed = { body: before < HEADSHOT_LANDS && t >= HEADSHOT_LANDS, at: -20, helmet: this.clinks, spurting: t < HEADSHOT_LANDS - 8, low };
   }
 
+  putHelmet(x, y, turn) {
+    const { start, ticks } = this.data.moves.helmet;
+    this.helmet.setVisible(true).setTexture(this.outfit.moves, start + ticks.length + turn).setFlipX(this.outfit.flip).setPosition(Math.round(x), Math.round(y));
+  }
+
+  /** The helmet they have thrown, from the duel's `helmets`. Call after draw. */
+  drawFlung(h) { this.putHelmet(h.x, this.groundY - h.y, h.state === 'still' ? 1 : (1 + Math.floor(h.t / 4)) % 4); }
+
   /** The helmet, `t` ticks after it was struck off at `x`. It stays where it comes to rest. */
   drawHelmet(x, before, t, lower = 0) {
     const h = along(HELMET, t);
-    const { start, ticks: turns } = this.data.moves.helmet;
-    this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
-      .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - Math.max(3, h.y - lower)));
+    this.putHelmet(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, x - this.dir * h.x)), this.groundY - Math.max(3, h.y - lower), h.turn);
     this.clinks = HELMET.bounces.some((at) => before < at && t >= at);
   }
 
