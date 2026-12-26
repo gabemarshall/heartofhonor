@@ -23,8 +23,13 @@ The single file plays when double-clicked, with no server or internet, so it is 
 P or Esc pauses, 0 mutes. Gamepads: A thrusts, B dodges, Start pauses.
 
 **Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
-On the title screen 1 and 2 start a game for one or two, 3 plays online and H is the help, which has the controls.
+On the title screen 1 and 2 set up a game for one or two, 3 plays online and H is the help, which has the controls.
 The bot's difficulty (easy, medium or hard) and the sound are under Options, and are remembered.
+
+**Weather:** none, snow, rain, thunderstorm, fog or random, chosen before a fight. Left and right turn it, and it shows behind the menu. Random is always
+some weather, and picks again for each match. Online, whoever makes the room chooses for everyone (`forecast` is what they asked for,
+`weather` what it turned out to be). It is only to look at and listen to: the rules know nothing of it. Saved fights remember theirs. It is in `src/weather.js`,
+and the snow that knights plough through and that settles on them when they stand still is in `src/drift.js`.
 
 **One player:** you are Red and may use either side of the keyboard. Your opponent's temperament is picked at random each
 match and revealed at the end.

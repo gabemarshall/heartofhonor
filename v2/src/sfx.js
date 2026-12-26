@@ -46,8 +46,68 @@ export class Sfx {
     src.start();
   }
 
+  /** Rain or wind, for as long as it is asked for. Called every frame. */
+  ambience(kind) {
+    const c = this.ctx, want = c ? kind : 'none';
+    if (want === (this.air?.kind ?? 'none')) return;
+    if (this.air) {
+      const { gain, src } = this.air, at = gain.context.currentTime;
+      gain.gain.cancelScheduledValues(at);
+      gain.gain.setTargetAtTime(0, at, 0.15);
+      src.stop(at + 1);
+      this.air = null;
+    }
+    const look = { rain: ['lowpass', 2600, 0.3, 0.05], thunderstorm: ['lowpass', 3000, 0.3, 0.075], snow: ['bandpass', 420, 1.6, 0.07] }[want];
+    if (!look) return;
+    const [type, freq, q, vol] = look;
+    const n = c.sampleRate * 4, buf = c.createBuffer(1, n, c.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain();
+    Object.assign(src, { buffer: buf, loop: true });
+    filter.type = type;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    if (want === 'snow') { // the wind rises and falls
+      const slow = c.createOscillator(), much = c.createGain();
+      slow.frequency.value = 0.13;
+      much.gain.value = 180;
+      slow.connect(much).connect(filter.frequency);
+      slow.start();
+      src.onended = () => slow.stop();
+    }
+    gain.gain.setValueAtTime(0, c.currentTime);
+    gain.gain.setTargetAtTime(vol, c.currentTime, 0.6);
+    src.connect(filter).connect(gain).connect(this.bus);
+    src.start();
+    this.air = { kind: want, src, gain };
+  }
+
+  /** `near`: 0 for a mutter far off, 1 for a crack overhead. */
+  thunder(near) {
+    const c = this.ctx;
+    if (!c) return;
+    const long = 3.4, n = Math.ceil(c.sampleRate * long), buf = c.createBuffer(1, n, c.sampleRate), data = buf.getChannelData(0);
+    const rolls = [[0, 1, 0.5], [0.5, 0.7, 0.45], [1.1, 0.8, 0.6], [1.9, 0.45, 0.7]]; // when, how loud, how long
+    for (let i = 0; i < n; i++) {
+      const t = i / c.sampleRate;
+      let loud = 0;
+      for (const [at, much, fade] of rolls) if (t >= at) loud += much * Math.min(1, (t - at) * 30) * Math.exp(-(t - at) / fade);
+      data[i] = (Math.random() * 2 - 1) * loud * Math.min(1, (long - t) * 3);
+    }
+    const src = c.createBufferSource(), low = c.createBiquadFilter(), gain = c.createGain();
+    src.buffer = buf;
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(260 + 900 * near, c.currentTime);
+    low.frequency.exponentialRampToValueAtTime(110, c.currentTime + 1);
+    gain.gain.value = 0.45 + 0.5 * near;
+    src.connect(low).connect(gain).connect(this.bus);
+    src.start();
+    if (near > 0.6) this.noise(2400, 0.16, 0.3 * near);
+  }
+
   thrust() { this.noise(1800, 0.12, 0.35); }
   clank(dur = 0.05) { this.noise(3400, dur, 0.16); this.noise(420, 0.09, 0.4); } // a plated footfall
+  crunch() { this.noise(2300, 0.07, 0.1); this.noise(700, 0.1, 0.12); } // a step in snow
   dodge() { this.noise(600, 0.16, 0.4); }
   parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
   foil() { this.tone('triangle', 740, 733, 0.6, 0.14); this.tone('triangle', 1109, 1100, 0.7, 0.1, 0.05); this.noise(3800, 0.22, 0.3); } // two spears ringing: only ever heard when a counter is turned aside

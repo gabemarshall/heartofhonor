@@ -60,6 +60,9 @@ export class Light {
     this.dusk = layer('dusk', 'MULTIPLY');
     this.warm = layer('warm', 'ADD');
 
+    this.bolt = scene.add.rectangle(0, 0, view, h, 0xaab4ff, 0).setOrigin(0).setScrollFactor(0).setBlendMode('ADD');
+    this.glaring = 0;
+
     this.lamps = lamps.map((lamp) => {
       const reach = lamp.far ? 16 : lamp.ww ? 36 : 92;
       const size = reach * 2 + 1;
@@ -106,6 +109,15 @@ export class Light {
   /** Steel on steel at (x, y). `power`: 0 to 1. */
   flash(x, y, power) {
     if (this.flashes.add(x, y, power)) this.clock = EVERY; // show it at once, even while the blow hangs in the air
+  }
+
+  /** Lightning, 0 to 1: the dusk itself lifts for a moment, and all of it at once. Call after draw. */
+  glare(power) {
+    if (power === this.glaring) return;
+    this.glaring = power;
+    this.above.setAlpha(1 - 0.95 * power);
+    this.dusk.img.setAlpha(1 - 0.95 * power);
+    this.bolt.setFillStyle(0xaab4ff, 0.2 * power);
   }
 
   /** `moon`: how much moonlight there is, 0 to 1. Lamps do not care. */

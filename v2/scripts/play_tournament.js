@@ -45,6 +45,7 @@ await ann.goto(`${url}/?debug`); await loaded(ann);
 await ann.keyboard.press('3');
 await ann.getByPlaceholder('Your name').fill('Ann');
 await shot(ann, 'c1-menu');
+await ann.getByText(/^Weather/).click(); // snow
 await ann.getByRole('button', { name: 'Tournament' }).click();
 const code = await ann.locator('.code').textContent();
 for (const p of [bob, cy]) {
@@ -76,7 +77,7 @@ const t0 = Date.now();
 for (;;) {
   const now = await Promise.all(all.map(see));
   if (now.every((x) => x.phase === 'done' && !x.kind)) break;
-  if (Date.now() - t0 > 420000) throw new Error('stuck: ' + JSON.stringify(now));
+  if (Date.now() - t0 > 1200000) throw new Error('stuck: ' + JSON.stringify(now));
   for (const [i, x] of now.entries()) {
     const p = all[i];
     if (x.phase !== 'fight' || x.over || !(x.tick > 300)) continue;

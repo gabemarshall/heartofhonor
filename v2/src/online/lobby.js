@@ -4,6 +4,9 @@ import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, portrait } from '../livery.js';
 
+/** What the room was asked for, if it was anything. */
+const sky = ({ forecast } = {}) => (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
+
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
   font:16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff}
@@ -152,6 +155,9 @@ export class Lobby {
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); this.join(input.value); } };
     const create = this.button('Create room', () => this.create('duel'), !code);
     const cup = this.button('Tournament', () => this.create('cup'));
+    const { scene } = this, weather = this.button('', () => { scene.turnWeather(1); label(); });
+    const label = () => { weather.textContent = `Weather in a new room: ${scene.forecast}`; };
+    label();
     if (!code) create.dataset.focus = '';
     const row = (...kids) => el('div', { className: 'row' }, ...kids);
     const shelf = el('div');
@@ -160,7 +166,7 @@ export class Lobby {
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
       el('div', { className: 'sides' },
-        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), row(weather), row(create, cup), row(this.button('Back', () => this.close()))),
         el('div', {}, shelf)));
     this.root.firstChild.classList.add('wide');
   }
@@ -181,7 +187,7 @@ export class Lobby {
     this.busy('Opening a room...');
     const ticket = this.ticket = {};
     try {
-      const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}`, { method: 'POST' });
+      const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}&weather=${this.scene.forecast}`, { method: 'POST' });
       if (!r.ok) throw new Error(r.status);
       const { code } = await r.json();
       if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
@@ -235,7 +241,7 @@ export class Lobby {
       el('div', {}, el('p', { className: 'code', textContent: state.code }), el('p', { textContent: link }),
         el('ul', {}, ...people.map((x) => el('li', { style: `border-color:#${LIVERIES[x.livery].tint.toString(16)}` },
           `${x.name}${x === me ? ' (you)' : ''} `, el('small', { textContent: !x.on ? 'away' : x.locked ? 'locked in' : 'choosing' })))),
-        el('p', { textContent: news }),
+        el('p', { textContent: news + sky(state) }),
         row(...(mine && people.length > 1 ? [start] : []), this.copyButton(link), leave)),
       el('div', {}, this.knights(me.livery, (i) => { this.livery = i; cup.send({ t: 'pick', c: i }); },
         { holders: Object.fromEntries(others.map((x) => [x.livery, x.name])), locked: me.locked }), row(lock))));
@@ -285,7 +291,7 @@ export class Lobby {
     if (this.isOpen && this.cupShown === key) return;
     this.pending = ring;
     const { people, seats, you, note } = state, fighting = seats.includes(you);
-    if (people.length === 1) this.waiting(state.code, note);
+    if (people.length === 1) this.waiting(state.code, note, state);
     else {
       this.escape = null;
       const link = `${serverUrl()}/?room=${state.code}`;
@@ -302,7 +308,7 @@ export class Lobby {
     this.cupShown = key;
   }
 
-  waiting(code, note = '') {
+  waiting(code, note = '', state = {}) {
     const link = `${serverUrl()}/?room=${code}`;
     const copy = this.copyButton(link);
     copy.className = 'main';
@@ -310,14 +316,14 @@ export class Lobby {
     this.escape = yard ? () => this.close() : quit;
     const practise = this.button(yard ? 'Keep practising' : 'Practice', () => (yard ? this.close() : this.pending?.practise()));
     this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'code', textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: 'First to three rounds. Practise on the straw dummy until they come.' }),
+      el('p', { textContent: link }), el('p', { textContent: `First to three rounds.${sky(state)} Practise on the straw dummy until they come.` }),
       el('div', { className: 'row' }, copy, practise, this.button(yard ? 'Leave' : 'Cancel', quit)));
   }
 
   leaving() {
     const { online } = this.scene;
     if (this.isOpen || !online) return;
-    if (online.kind === 'yard') return this.waiting(online.state.code);
+    if (online.kind === 'yard') return this.waiting(online.state.code, '', online.state);
     this.escape = () => this.close();
     const cup = online instanceof Cup, watching = online.kind === 'watch';
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',

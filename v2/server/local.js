@@ -20,7 +20,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/room' && req.method === 'POST') {
     let code;
     do code = newCode(); while (rooms.has(code));
-    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Ring)(code, url.searchParams.get('wounds') !== '0', () => rooms.delete(code));
+    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Ring)(code, url.searchParams.get('wounds') !== '0', () => rooms.delete(code), url.searchParams.get('weather') ?? 'none');
     rooms.set(code, room);
     setTimeout(() => room.empty && rooms.get(code) === room && rooms.delete(code), 60000).unref();
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code }));

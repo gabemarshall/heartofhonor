@@ -9,7 +9,8 @@ import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
 import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
-import { Village } from './village.js';
+import { THATCH, Village } from './village.js';
+import { CHOICES, Weather, pick as pickWeather } from './weather.js';
 import { Marshal } from './marshal.js';
 import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
@@ -121,7 +122,9 @@ export class DuelScene extends Phaser.Scene {
       ...this.village.windows.map((v) => Object.assign(v, { plane: town })),
       ...panes.map((p) => ({ ...p, level: 0.9, far: true, plane: far })),
     ];
+    this.weather = new Weather(this, GROUND, { town, fighters: this.dim, blood: this.ground.img }, THATCH.map((c) => parseInt(c.slice(1), 16)), this.knights);
     this.light = new Light(this, W, 180, GROUND, this.lamps, town);
+    this.weather.under.light = this.light.above; // the dusk falls on the weather too
 
     this.blood = this.add.particles(0, 0, 'px', {
       speed: { min: 20, max: 110 }, angle: { min: 200, max: 340 }, gravityY: 260, lifespan: 900,
@@ -164,6 +167,7 @@ export class DuelScene extends Phaser.Scene {
     this.players = 1;
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
     this.level = 1;        // index into LEVELS
+    this.forecast = 'none'; // the weather they like, from CHOICES
     this.bot = null;
     this.fullScreen = true; // whether a phone may take over the whole screen
     this.chatty = true;    // whether to show what others say online
@@ -256,6 +260,7 @@ export class DuelScene extends Phaser.Scene {
     this.marshal.dismiss();
     this.dummy.dismiss();
     this.showLine([]);
+    this.weather.set();
     this.mode = 'title';
     this.act = null;
     this.tape = null;
@@ -289,6 +294,7 @@ export class DuelScene extends Phaser.Scene {
     this.mode = 'play';
     this.duel = new Duel({ wounds: true });
     this.tape = [[], []];
+    this.weather.set(pickWeather(this.forecast));
     this.ground.clear();
     this.knights.forEach((k) => k.reset());
     this.manner = players === 1 && Phaser.Utils.Array.GetRandom(Object.keys(STYLES));
@@ -338,10 +344,11 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted, chat: this.chatty, full: this.fullScreen }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ foe: this.level, mute: this.muted, weather: this.forecast, chat: this.chatty, full: this.fullScreen }));
       else {
-        const { foe, mute, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { foe, mute, weather, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (foe in LEVELS) this.level = foe;
+        if (CHOICES.includes(weather)) this.forecast = weather;
         this.chatty = chat !== false;
         this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
@@ -360,7 +367,7 @@ export class DuelScene extends Phaser.Scene {
     this.tape = null;
     this.last = tape && makeFight(Duel, tape, {
       wounds: this.duel.wounds, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
-      watching: this.crowd.people.map((p) => p.livery ?? null), ...(this.bot && { foe: LEVELS[this.level] }),
+      watching: this.crowd.people.map((p) => p.livery ?? null), weather: this.weather.kind, ...(this.bot && { foe: LEVELS[this.level] }),
     });
   }
 
@@ -392,7 +399,7 @@ export class DuelScene extends Phaser.Scene {
     if (this.page !== 'saved') return; // they have gone elsewhere meanwhile
     if (!Rules) { this.shelfText[1].setText('The rules it was fought with are lost'); return; }
     this.startDemo(record, [{
-      title: '', note: '', fighting: fight.worn, names: fight.names, watching: fight.watching.map((x) => x ?? undefined), once: true,
+      title: '', note: '', fighting: fight.worn, names: fight.names, watching: fight.watching.map((x) => x ?? undefined), weather: fight.weather, once: true,
       play: () => new Replay(fight, Rules),
     }]);
     this.shown = null; // cut to it
@@ -420,6 +427,7 @@ export class DuelScene extends Phaser.Scene {
     this.act = spec.play?.() ?? new Act(spec);
     this.duel = this.act.duel;
     this.dress(spec.fighting, spec.names, spec.watching);
+    this.weather.set(spec.weather);
     this.mode = 'play';
     this.slow = 0;
     this.knights.forEach((k) => { k.reset(); if (spec.card) k.celebrate(true); });
@@ -459,13 +467,23 @@ export class DuelScene extends Phaser.Scene {
     title: () => ({
       y: this.shelf.all().length ? 54 : 62,
       items: [
-        { text: '1 Player', go: () => this.startMatch(1) },
-        { text: '2 Players', go: () => this.startMatch(2) },
+        { text: '1 Player', go: () => this.setUp(1) },
+        { text: '2 Players', go: () => this.setUp(2) },
         { text: 'Practice', go: () => this.startPractice() },
         { text: 'Play Online', go: () => this.lobby.menu() },
         ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
         { text: 'How to Play', go: () => this.openHelp() },
         { text: 'Options', go: () => this.openMenu('options') },
+      ],
+    }),
+    setup: () => ({
+      y: 72,
+      at: 1, // so choosing twice starts a fight, and left and right still turn the weather
+      back: () => this.leaveSetUp(),
+      items: [
+        { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) },
+        { text: 'Fight!', go: () => this.startMatch() },
+        { text: 'Back', go: () => this.leaveSetUp() },
       ],
     }),
     saved: () => ({
@@ -522,13 +540,31 @@ export class DuelScene extends Phaser.Scene {
   openMenu(name = null, at = 0) {
     this.page = name;
     this.menu.open(name && { at, ...this.screens[name]() });
-    this.logo.setVisible(name === 'title' || name === 'options' || !!this.act?.spec.card);
+    this.logo.setVisible(['title', 'setup', 'options'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
     this.heading.setVisible(shelf || name === 'paused').setText(shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
     this.showShelf();
     [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
     this.showHelp();
+  }
+
+  /** Before a fight on this machine: what it will be like. The weather can be seen behind the menu. */
+  setUp(players) {
+    this.players = players;
+    this.openMenu('setup');
+    this.weather.set(this.forecast);
+  }
+
+  leaveSetUp() {
+    this.weather.set();
+    this.openTitle(this.players === 1 ? '1 Player' : '2 Players');
+  }
+
+  turnWeather(d) {
+    this.forecast = CHOICES[Phaser.Math.Wrap(CHOICES.indexOf(this.forecast) + d, 0, CHOICES.length)];
+    this.remember(true);
+    if (this.page === 'setup') this.weather.set(this.forecast); // nothing to show for random
   }
 
   /** Back to the title menu, on the item they left it by. */
@@ -627,8 +663,8 @@ export class DuelScene extends Phaser.Scene {
       if (['pause', 'padstart', 'blur'].some((k) => sys.has(k))) this.pause(true);
     } else if (!this.lobby.isOpen) {
       const nav = this.nav(sys);
-      if (this.page === 'title' && sys.has('one')) this.startMatch(1);
-      else if (this.page === 'title' && sys.has('two')) this.startMatch(2);
+      if (this.page === 'title' && sys.has('one')) this.setUp(1);
+      else if (this.page === 'title' && sys.has('two')) this.setUp(2);
       else if (this.page === 'title' && sys.has('online')) this.lobby.menu();
       else if (this.page === 'title' && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
       else if (sys.has('help') && ['title', 'paused'].includes(this.page)) this.openHelp();
@@ -683,8 +719,12 @@ export class DuelScene extends Phaser.Scene {
     this.village.draw(all, at);
     this.sky.draw();
     this.shade();
-    this.light.draw(all, this.sky.moon, scroll);
-    this.knights.forEach((k, i) => k.edge(0.6 * (1 - this.sky.moon) * (1 - this.light.at(this.duel.fighters[i].x, GROUND - 16))));
+    const moon = this.weather.dim(this.sky.moon);
+    this.weather.draw(all, scroll, this.duel.fighters);
+    this.sfx.ambience(this.mode === 'title' ? 'none' : this.weather.kind);
+    this.light.draw(all, moon, scroll);
+    this.light.glare(this.weather.flash);
+    this.knights.forEach((k, i) => k.edge(0.6 * (1 - moon) * (1 - this.light.at(this.duel.fighters[i].x, GROUND - 16))));
     this.crowd.draw(all, at, !!this.duel.bind, scroll - town.x, cut);
     this.drawBind(lead, ticks);
     this.drawThrown();

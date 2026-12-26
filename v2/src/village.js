@@ -7,7 +7,7 @@ import { span } from './view.js';
 export const STREET = 9;             // how far above the fight's ground line the onlookers stand
 const WALL = '#3a2640';
 const DARK = '#24162b';
-const THATCH = ['#2f1d35', '#3b2539', '#4b3040'];
+export const THATCH = ['#2f1d35', '#3b2539', '#4b3040'];
 const LIGHT = '#eaa850';
 
 // x, feet offset, look, and how excitable (0 to 1).

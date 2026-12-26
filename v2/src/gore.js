@@ -8,7 +8,7 @@ export class Ground {
     this.left = left;
     this.w = w;
     this.tex = scene.textures.createCanvas('bloodied', w, 5);
-    scene.add.image(left, groundY - 1, 'bloodied').setOrigin(0);
+    this.img = scene.add.image(left, groundY - 1, 'bloodied').setOrigin(0);
   }
 
   drop(x, spread = 0, dyes = REDS) {

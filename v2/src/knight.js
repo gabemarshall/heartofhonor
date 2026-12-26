@@ -81,6 +81,9 @@ export class Knight {
     this.outfit = clothe(this.scene, livery, this.side);
     this.lost = this.open = false;
     this.body.setTexture(this.outfit.moves, 0).setFlipX(this.outfit.flip);
+    // Whatever else was drawn from the old outfit lets go of it too: it is about to be thrown out, and a picture that still
+    // points at it stops the whole game if the screen is drawn before they are.
+    for (const o of [this.helmet, this.arm, ...this.rims.map((r) => r.sprite)]) o?.setTexture(this.outfit.moves, 0).setVisible(false);
   }
 
   reset() {

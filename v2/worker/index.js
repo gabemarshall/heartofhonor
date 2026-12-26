@@ -5,9 +5,9 @@ import { Cup } from '../server/cup.js';
 import { Ring } from '../server/ring.js';
 
 export class DuelRoom extends DurableObject {
-  open(code, wounds, kind) {
+  open(code, wounds, kind, weather) {
     if (this.room) return false;
-    this.room = new (kind === 'cup' ? Cup : Ring)(code, wounds, () => { this.room = null; clearTimeout(this.unused); });
+    this.room = new (kind === 'cup' ? Cup : Ring)(code, wounds, () => { this.room = null; clearTimeout(this.unused); }, weather);
     this.unused = setTimeout(() => { if (this.room?.empty) this.room = null; }, 60000);
     return true;
   }
@@ -38,7 +38,7 @@ export default {
       const wounds = url.searchParams.get('wounds') !== '0';
       for (let i = 0; i < 8; i++) {
         const code = newCode();
-        if (await env.ROOMS.getByName(code).open(code, wounds, url.searchParams.get('kind'))) return Response.json({ code }, { headers: CORS });
+        if (await env.ROOMS.getByName(code).open(code, wounds, url.searchParams.get('kind'), url.searchParams.get('weather') ?? 'none')) return Response.json({ code }, { headers: CORS });
       }
       return new Response('busy', { status: 503, headers: CORS });
     }

@@ -10,6 +10,7 @@
 // dropped player can be brought up to date at any moment.
 import { MAX_INPUT, isInt, knightName, parse } from './room.js';
 import { LIVERIES, claim } from '../src/livery.js';
+import { pick } from '../src/weather.js';
 import { CHECK as TALK, hears } from '../src/online/chat.js';
 
 const PLACES = 4;
@@ -47,8 +48,9 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 export class Cup {
   kind = 'cup';
 
-  constructor(code, wounds, onEmpty = () => {}) {
-    Object.assign(this, { code, wounds, onEmpty });
+  constructor(code, wounds, onEmpty = () => {}, forecast = 'none') {
+    // `forecast` is what they asked for, `weather` what it turned out to be
+    Object.assign(this, { code, wounds, onEmpty, forecast, weather: pick(forecast) });
     this.members = [];   // people: { id, name, livery, locked, token, sock, awayAt }
     this.nextId = 1;
     this.m = 0;          // counts fights, never reused
@@ -82,9 +84,9 @@ export class Cup {
   }
 
   tell(member) {
-    const { code, wounds, phase, games, now, m, ready, note } = this;
+    const { code, wounds, forecast, weather, phase, games, now, m, ready, note } = this;
     this.send(member, {
-      t: 'cup', you: member.id, host: this.members[0]?.id, code, wounds, phase, games, now, m, ready, note,
+      t: 'cup', you: member.id, host: this.members[0]?.id, code, wounds, forecast, weather, phase, games, now, m, ready, note,
       // Presses already on record, so a returning fighter waits for them first.
       so: phase === 'fight' ? this.log.map((l) => l.length) : null,
       people: this.members.map((x) => ({ id: x.id, name: x.name, livery: x.livery, locked: x.locked, on: !!x.sock })),
@@ -209,6 +211,7 @@ export class Cup {
 
   fight() {
     this.phase = 'fight';
+    this.weather = pick(this.forecast);
     this.note = '';
     this.log = [[], []];
     this.results = [null, null];

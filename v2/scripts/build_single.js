@@ -27,7 +27,7 @@ const scripts = `<script>globalThis.HEART_OF_HONOR_FILES = ${JSON.stringify(file
   + `<script type="module">/* Includes Phaser (MIT licence, phaser.io) */\n${safe(chunks[0].code)}</script>\n`;
 
 const page = output.find((o) => o.fileName === 'index.html').source;
-const bare = page.replace(/<script[^>]*src=[^>]*><\/script>\s*/g, '');
+const bare = page.replace(/<script[^>]*src=[^>]*><\/script>\s*/g, '').replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\s*/g, ''); // icons are for the web address
 if (bare === page || /(src|href)="(?!data:)/.test(bare)) throw new Error('the page still points at outside files');
 const html = bare.replace('</body>', () => `${scripts}</body>`);
 
