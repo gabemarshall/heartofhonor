@@ -84,6 +84,7 @@ REST = dict(
     bare=0,                        # helmet knocked off; the number is how far the blood has run
     wet=0,                         # how far the blood of a killing blow has run
     stuck=None,                    # their killer's spear is in them: how far its shaft points above level
+    lost=0,                        # the arm nearest their killer has gone
     fall=0,                        # degrees toppled over backwards, about the heel; less than 0 is onto their face
     slide=0, air=0,                # once toppled: moved forward, and off the ground
 )
@@ -211,7 +212,11 @@ def render(pose, height, stain=None, head=None):
         cv.put(x + sx, sy + 1, "c")
     rs, fs = (12 + sx, sy + 1), (19 + sx, sy + 1)
     free = lambda s, v: (s[0] + v[0], s[1] + v[1])
-    arm(cv, fs, free(fs, p["ffree"]) if p["ffree"] else grip(p["fh"]), 4, 6)
+    if p["lost"]:                      # a ragged end of sleeve
+        for x, y, c in ((0, -1, "f"), (0, 0, "s"), (1, 0, "t"), (0, 1, "s"), (-1, 1, "t"), (0, 2, "t")):
+            cv.put(fs[0] + x, fs[1] + y, c)
+    else:
+        arm(cv, fs, free(fs, p["ffree"]) if p["ffree"] else grip(p["fh"]), 4, 6)
     arm(cv, rs, free(rs, p["rfree"]) if p["rfree"] else grip(p["rh"]), 4, 6)
 
     if p["stuck"] is not None:
@@ -518,6 +523,30 @@ def die_sit(h):
         (10, P(wet=24, lean=2, hip=-2, head=(1, 1), rfree=(1, 8), ffree=(3, 8), **seat)),
         (99, P(wet=30, lean=3, hip=-2, head=(2, 3), plume=1, rfree=(0, 8), ffree=(2, 8), **seat)),
     ]
+
+
+def die_arm(h):
+    """The arm nearest their killer comes off at the shoulder. They look for it, take hold of where it was, and go over backwards."""
+    b = dict(lost=1)
+    return [
+        (4, P(wet=1, lean=-3, hip=-1, sink=1, back=(9, 31), front=(20, 28), kf=2, head=(-1, 0), plume=-4, skirt=3, rfree=(-6, 0), **b)),
+        (8, P(wet=2, lean=-5, hip=-2, sink=2, back=(6, 31), front=(18, 30), kf=2, kb=-1, head=(-2, 1), plume=-2, skirt=2, rfree=(-6, 3), **b)),
+        (20, P(wet=4, lean=0, hip=-2, sink=2, back=(7, 31), front=(18, 31), kf=2, head=(1, 1), plume=1, rfree=(-2, 7), **b)),
+        (18, P(wet=8, lean=2, hip=-1, sink=2, back=(8, 31), front=(18, 31), kf=2, head=(1, 2), rfree=(6, 1), **b)),
+        (10, P(wet=12, lean=3, hip=0, sink=4, back=(9, 31), front=(19, 31), kf=3, kb=2, head=(1, 1), plume=2, rfree=(6, 1), **b)),
+        (12, P(wet=16, lean=-1, hip=-1, sink=3, back=(10, 31), front=(18, 31), kf=3, kb=1, head=(-1, -1), plume=-1, rfree=(5, 2), **b)),
+        (5, P(wet=18, lean=-2, sink=1, head=(-1, 0), rfree=(-3, 6), fall=16, **b, **LYING)),
+        (4, P(wet=18, head=(-1, 0), rfree=(-4, 3), fall=42, **b, **LYING)),
+        (3, P(wet=18, head=(-1, 0), rfree=(-4, -1), fall=68, **b, **LYING)),
+        (4, P(wet=20, rfree=(-2, -2), fall=90, **b, **LYING)),
+        (40, P(wet=24, rfree=(2, 7), fall=90, **b, **LYING)),
+        (99, P(wet=30, rfree=(0, 8), fall=90, **b, **LYING)),
+    ]
+
+
+def loose_arm(h):
+    """The arm on its own, a quarter turn per frame, centred on (16, 20)."""
+    return [(4, P(limb=k)) for k in range(4)]
 
 
 # To the head, and the spear stays there. (The angles only suit a blow to the head.)
@@ -854,11 +883,11 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              bare_dodge=bare_dodge, beg=beg, bare_win=bare_win, pickup=pickup, hurt_mid=hurt_mid, hurt_low=hurt_low, victory=victory, charge=charge, retreat=retreat, watch=watch, headshot=headshot, helmet=helmet,
              die_run=die_run, die_fold=die_fold, die_flung=die_flung, die_kneel=die_kneel, die_sit=die_sit, die_spike=die_spike, die_pole=die_pole, surge=surge, surge_strike=surge_strike,
              kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
-             dazed=dazed, stride=stride,
+             dazed=dazed, stride=stride, die_arm=die_arm, loose_arm=loose_arm,
              **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)})
 
 
-BARE = ("thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
+BARE = ("die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
 def topple(cv, deg, low=None, heel=(12, 31)):
@@ -877,13 +906,17 @@ def topple(cv, deg, low=None, heel=(12, 31)):
     return {(x, y - low + 31): v for (x, y), v in out.items() if y <= low}, 31 - low
 
 
-def just_helmet(turn):
+LIMB = {0: "stff......", 1: "tfffii....", 2: "..fiiiif..", 3: "......iiff"}
+
+
+def loose(parts, cx, cy, turn):
+    """Something that has come off, about its middle."""
     out = {}
-    for rows in (HELMET, PLUME):
+    for rows in parts:
         for row, text in rows.items():
             for i, ch in enumerate(text):
                 if ch != ".":
-                    x, y = i - 1.5, row - 8.5
+                    x, y = i - cx, row - cy
                     for _ in range(turn):
                         x, y = y, -x           # tumbling backwards
                     out[(int(math.floor(16 + x)), int(math.floor(20 + y)))] = ch
@@ -893,7 +926,9 @@ def just_helmet(turn):
 def draw(pose, height, stain=None, head=None):
     pose = dict(pose)
     if "turn" in pose:
-        return just_helmet(pose["turn"]), dict(x=0, y=0, a=0)
+        return loose((HELMET, PLUME), 1.5, 8.5, pose["turn"]), dict(x=0, y=0, a=0)
+    if "limb" in pose:
+        return loose((LIMB,), 4.5, 1.5, pose["limb"]), dict(x=0, y=0, a=0)
     if pose.get("fall"):
         cv, sp = render(pose, height, stain, head)
         low = 31 - topple(render(pose, height)[0], pose["fall"])[1] if head else None   # lying just as they do in a helmet

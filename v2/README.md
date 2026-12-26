@@ -61,7 +61,8 @@ wound alone stops short of robbing you of your breath for good; two do not.
 There are several ways to go. A blow to the body gives one of six, never the same twice running: the original from 2013, run
 through with the spear left standing in you, onto your face, off your feet, on one knee holding your own spear, or sat down. A
 blow to the head takes the helmet off, but one time in three the spear stays there instead, and more often if it was thrown.
-`wayToGo` in `src/combat.js` picks, so that both players online see the same; the drawings are the `die_` moves in
+Rarely, a killing thrust to the body takes the arm off with it: 7 times in 100, or 25 for a lunge. They are dead on their feet, and nobody ever fights on
+without one. `wayToGo` in `src/combat.js` picks, so that both players online see the same; the drawings are the `die_` moves in
 `scripts/draw_knights.py`.
 
 **The sprint:** double-tap a direction for a short run. Your spear height is fixed and you cannot block while you

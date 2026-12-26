@@ -1402,10 +1402,31 @@ test('knights killed through the body go in many ways, never the same twice runn
     for (let i = 0; i < 300; i++) { d.t = i * 7; const way = kill(d, 0, 2); heads[way] = (heads[way] ?? 0) + 1; }
     assert.ok(heads.head > 160 && heads.spike > 70 && !heads.pole, `about one in three keeps the spear: ${JSON.stringify(heads)}`);
   }
-  assert.deepEqual(Object.keys(seen).sort(), ['classic', 'flung', 'fold', 'kneel', 'run', 'sit']);
-  for (const n of Object.values(seen)) assert.ok(n > 50, JSON.stringify(seen));
+  assert.deepEqual(Object.keys(seen).sort(), ['arm', 'classic', 'flung', 'fold', 'kneel', 'run', 'sit']);
+  const { arm, ...usual } = seen;
+  assert.ok(arm >= 5 && arm < 45, `an arm comes off only now and then: ${arm} of 600`);
+  for (const n of Object.values(usual)) assert.ok(n > 50, JSON.stringify(seen));
   const d = new Duel();
   for (let i = 0; i < 40; i++) { d.fighters[0].armed = false; assert.notEqual(kill(d, 0, 1), 'kneel', 'nothing to lean on'); }
+});
+
+test('an arm only ever comes off as somebody dies, from a thrust to the body, and likelier from a lunge', () => {
+  const tally = (height, surge, set = {}, how) => {
+    let n = 0;
+    for (let i = 0; i < 1000; i++) {
+      const d = duel(56, W);
+      Object.assign(d.fighters[1], set);
+      Object.assign(d.fighters[0], { surge, guard: height });
+      d.t = i * 7;
+      d.endRound([d.fighters[1]], height, how);
+      if (d.fighters[1].fate.way === 'arm') { n++; assert.equal(d.fighters[1].state, 'dead'); assert.equal(d.events.find((e) => e.type === 'hit').way, 'arm'); }
+    }
+    return n;
+  };
+  const [plain, lunge] = [tally(1, false), tally(1, true)];
+  assert.ok(plain > 40 && plain < 110, `${plain}`);
+  assert.ok(lunge > 190 && lunge < 310, `${lunge}`);
+  assert.equal(tally(0, true) + tally(2, true) + tally(1, true, { legs: 3 }) + tally(1, true, {}, 'thrown'), 0);
 });
 
 test('a knight with no spear who tries to thrust begs instead, and is never held to it', () => {

@@ -60,7 +60,7 @@ export class Sfx {
   beg() { this.tone('triangle', 520, 660, 0.12, 0.12); this.tone('triangle', 640, 400, 0.3, 0.12, 0.13); } // a whimper
   hold() { this.tone('sawtooth', 294, 292, 0.28, 0.07); this.tone('sawtooth', 220, 218, 0.6, 0.08, 0.26); this.tone('triangle', 440, 436, 0.6, 0.06, 0.26); } // a horn
   coin() { this.tone('square', 988, 988, 0.07, 0.05); this.tone('square', 1319, 1310, 0.3, 0.05, 0.07); }
-  thud() { this.noise(160, 0.18, 0.9); this.noise(2200, 0.07, 0.2); }
+  thud(vol = 1) { this.noise(160, 0.18, 0.9 * vol); this.noise(2200, 0.07, 0.2 * vol); }
   straw(force = 1) { this.noise(1100, 0.1, 0.4); this.noise(3800, 0.2, 0.1 * force); this.noise(170, 0.12, 0.45 * force); } // a rustle and a thump
   arrive() { for (const [f, d, at] of [[294, 0.16, 0], [294, 0.1, 0.2], [440, 0.7, 0.32]]) { this.tone('sawtooth', f, f * 0.995, d, 0.07, at); this.tone('triangle', f * 1.5, f * 1.49, d, 0.05, at); } } // a horn, with better news
   plant() { this.noise(3400, 0.08, 0.3); this.noise(180, 0.14, 0.8); } // the last step of a charge

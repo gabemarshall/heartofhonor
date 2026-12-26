@@ -217,6 +217,7 @@ export const TUNE = {
   winsNeededWounds: 3,
   readyTicks: 75,
   inHead: 33, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
+  armOff: 7, surgeArmOff: 25, // chances in a hundred that a killing thrust to the body takes an arm with it, and that a lunge does. Only for show too.
   overTicks: 190,
 };
 
@@ -265,7 +266,7 @@ export function restingRate(f) {
   return Math.max(base, Math.min(TUNE.seepMost[Math.min(2, f.body + f.legs)], base + f.bled));
 }
 
-/** Ways to go when a blow to the body kills: 'classic' is the 2013 one, and `run` leaves the spear in them. Drawn by knight.js. */
+/** Ways to go when a blow to the body kills: 'classic' is the 2013 one, and `run` leaves the spear in them. Once in a while it is 'arm' instead: see `armOff`. Drawn by knight.js. */
 const WAYS = ['classic', 'run', 'fold', 'flung', 'kneel', 'sit'];
 /** To the head it is 'head' (off comes the helmet), or the spear stays: 'spike' from in front, 'pole' from above. */
 export const STAYS = ['run', 'spike', 'pole'];
@@ -1141,9 +1142,10 @@ export class Duel {
     const last = this.lastWay;
     for (const f of dead) {
       const at = height ?? this.fighters[1 - f.side].guard;
+      const way = this.wayToGo(f, at, how, last);
       if (how === 'bled') this.emit('bled', { who: f.side, x: f.x });
-      else this.emit('hit', { who: f.side, x: f.x, height: at, how, surge: how === 'thrust' && this.fighters[1 - f.side].surge });
-      f.fate = { way: this.wayToGo(f, at, how, last), height: at, how };
+      else this.emit('hit', { who: f.side, x: f.x, height: at, how, way, surge: how === 'thrust' && this.fighters[1 - f.side].surge });
+      f.fate = { way, height: at, how };
       if (at < 2) this.lastWay = f.fate.way;
       this.enter(f, 'dead', 0);
     }
@@ -1162,6 +1164,7 @@ export class Duel {
     }
     if (how === 'bled') return 'fold'; // off their knees and onto their face
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
+    if (height === 1 && !downed(f) && last !== 'arm' && this.stir(8) < (this.fighters[1 - f.side].surge ? TUNE.surgeArmOff : TUNE.armOff)) return 'arm';
     const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
     const ways = could.filter((w) => w !== last);
     return ways[this.stir(6) % ways.length];

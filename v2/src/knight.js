@@ -17,6 +17,7 @@ const FALLS = {
   flung: { knees: [], body: [4, 6], at: -16, slide: 16 },
   kneel: { knees: [4], body: [], at: 2, slide: 0 },
   sit: { knees: [], body: [2], at: -2, slide: 0 },
+  arm: { knees: [], body: [9], at: -16, slide: 4 },
   spike: { knees: [5], body: [], at: 0, slide: 3, settle: 3 },
   pole: { knees: [], body: [9], at: -16, slide: 0, settle: 1 },
 };
@@ -26,23 +27,24 @@ const TILT = [11, 0, -11];            // spear angle for low / mid / high
 const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
 
-/** The helmet's flight: up and backwards, two bounces, then it lies there. */
-function flight() {
+/** The flight of something knocked off them: up and backwards, two bounces, then it lies there. */
+function flight(y, vx, vy, spring, rest) {
   const path = [];
   const bounces = [];
-  let [x, y, vx, vy, turn] = [1, 23, 1.5, 2.3, 0];
+  let [x, turn] = [1, 0];
   for (let t = 0; t < 140; t++) {
     path.push({ x, y, turn: Math.floor(turn) % 4 });
     if (vx === 0) continue;
     x += vx; y += vy; vy -= 0.14; turn += vx * 0.16;
-    if (y > 3) continue;
-    y = 3;
-    if (bounces.push(t + 1) < 3) { vy *= -0.45; vx *= 0.55; } else { vx = 0; turn = 1; }
+    if (y > rest) continue;
+    y = rest;
+    if (bounces.push(t + 1) < 3) { vy *= -spring; vx *= 0.55; } else { vx = 0; turn = rest === 3 ? 1 : 2; }
   }
   return { path, bounces };
 }
-const { path: FLIGHT, bounces: BOUNCES } = flight();
-const helmetAt = (t) => FLIGHT[Math.min(FLIGHT.length - 1, Math.floor(t))];
+const HELMET = flight(23, 1.5, 2.3, 0.45, 3);
+const ARM = flight(18, 1.05, 1.9, 0.25, 6);
+const along = ({ path }, t) => path[Math.min(path.length - 1, Math.floor(t))];
 
 export class Knight {
   constructor(scene, side, groundY) {
@@ -69,6 +71,7 @@ export class Knight {
     this.glint = scene.add.image(0, 0, 'glint').setVisible(false).setDepth(5);
     this.gleam = scene.add.image(0, 0, 'gleam_0').setVisible(false).setDepth(5);
     this.helmet = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, HELMET_Y).setVisible(false);
+    this.arm = scene.add.sprite(0, groundY, 'red_moves', 0).setOrigin(0.5, HELMET_Y).setVisible(false);
     this.reset();
   }
 
@@ -201,7 +204,7 @@ export class Knight {
   draw(f, ticks, lead = 0, foe = null) {
     [this.shadow, this.body].forEach((o) => o.setVisible(!this.away));
     if (this.away) {
-      [this.skewer, this.spear, this.glint, this.gleam, this.helmet, ...this.stains.map((s) => s.sprite)].forEach((o) => o.setVisible(false));
+      [this.skewer, this.spear, this.glint, this.gleam, this.helmet, this.arm, ...this.stains.map((s) => s.sprite)].forEach((o) => o.setVisible(false));
       return;
     }
     if (this.lent(foe) && f.armed) f = { ...f, armed: false, state: f.state === 'dead' ? 'dead' : f.state === 'strike' ? 'strike' : 'guard' };
@@ -219,6 +222,7 @@ export class Knight {
     this.stains.forEach((s) => { if (s.kind === 'mid' ? f.body : f.legs) s.age += ticks; });
     this.spear.setVisible(f.armed);
     this.helmet.setVisible(false);
+    this.arm.setVisible(false);
     this.skewer.setVisible(false);
     this.landed = null;
     this.clinks = false;
@@ -299,11 +303,11 @@ export class Knight {
 
   /** The helmet, `t` ticks after it was struck off at `x`. It stays where it comes to rest. */
   drawHelmet(x, before, t, lower = 0) {
-    const h = helmetAt(t);
+    const h = along(HELMET, t);
     const { start, ticks: turns } = this.data.moves.helmet;
     this.helmet.setVisible(true).setTexture(this.outfit.moves, start + turns.length + h.turn).setFlipX(this.outfit.flip)
       .setPosition(Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * h.x))), Math.round(this.groundY - Math.max(3, h.y - lower)));
-    this.clinks = BOUNCES.some((at) => before < at && t >= at);
+    this.clinks = HELMET.bounces.some((at) => before < at && t >= at);
   }
 
   /** The other ways to go. */
@@ -346,6 +350,13 @@ export class Knight {
     }
     const passed = (n) => before < lands(n) && t >= lands(n);
     this.landed = { body: body.some(passed), knees: knees.some(passed), at, seeping: t < 150 };
+    if (way === 'arm') {
+      const a = along(ARM, t), turns = this.data.moves.loose_arm;
+      const ax = Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * a.x)));
+      this.arm.setVisible(true).setTexture(this.outfit.moves, turns.start + turns.ticks.length + a.turn).setFlipX(this.outfit.flip).setPosition(ax, Math.round(this.groundY - a.y));
+      this.landed.stump = t < lands(6) && 1 - t / lands(6);   // how hard it is still pumping
+      this.landed.arm = ARM.bounces.some((n) => before < n && t >= n) ? ax : null;
+    }
   }
 
   /** It slips from their hands. */

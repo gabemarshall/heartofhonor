@@ -715,12 +715,17 @@ export class DuelScene extends Phaser.Scene {
       const f = this.duel.fighters[i];
       if (f.bare && k.clinks) this.sfx.clink(Math.max(0.3, 1 - k.off.t / 90));
       if (f.state !== 'dead' || !k.landed) return;
-      const { body, knees, at, helmet, spurting, seeping } = k.landed;
+      const { body, knees, at, helmet, spurting, seeping, stump, arm } = k.landed;
       const x = k.shadow.x;
       if (seeping && Math.random() < 0.12 * ticks) this.ground.drop(x, 6);
       if (knees) {
         this.sfx.clank(0.09);
         this.dust.explode(5, x, GROUND - 1);
+      }
+      if (stump && Math.random() < stump * (k.drop % 26 < 9 ? 0.7 : 0.1) * ticks) this.drips.explode(2, x + f.dir * 3, GROUND - 17); // in time with the heart
+      if (arm) {
+        this.sfx.thud(0.4);
+        this.ground.splash(arm, 6, 6);
       }
       if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - (k.landed.low ? 16 : 23));
       if (helmet && !f.bare) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
@@ -1070,6 +1075,11 @@ export class DuelScene extends Phaser.Scene {
           this.strike(12, e.x, spotY);
           this.ground.splash(e.x - this.duel.fighters[e.who].dir * 14, 14, 20);
         } else this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 26, 24);
+        if (e.way === 'arm') {
+          this.sfx.wound();
+          this.sfx.gasp();
+          this.blood.explode(8, e.x, GROUND - 19);
+        }
         this.sound.play('die', { volume: 0.8 });
         if (e.surge) this.marvel(1 - e.who);
         cam.shake(220, 0.014);

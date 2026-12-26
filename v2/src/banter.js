@@ -28,6 +28,7 @@ export const REMARKS = {
   beg: [0.4, ['Get up!', 'Oh, the shame!', 'Show some mercy!', 'No mercy!', 'Ha!', 'Should have kept it!', 'Pathetic!']],
   throw: [0.5, ['Duck!', 'Heads up!', 'They threw it?!', 'Look out!']],
   kill: [0.35, ['Huzzah!', "I can't look!", 'There goes my coin!', "Who's next?", 'Well fought!']],
+  arm: [1, ['Is that an ARM?!', 'Oh, good heavens!', "I'm going to be sick.", "Don't look, child!", 'Fetch the priest!', 'I need to sit down.']],
   headshot: [0.45, ['Mind the helmet!', "Don't look, child!", 'Good heavens!', 'Huzzah!', "I'm going home."]],
 };
 
@@ -184,6 +185,6 @@ export function cry({ type, x, who, kind, crippled, down }) {
 /** What an onlooker says about it, or null, which is most of the time. */
 export function remark(event, luck = Math.random) {
   if (event.down) return null; // see DREAD
-  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : 'kill') : event.type] ?? [0];
+  const [chance, lines] = REMARKS[event.type === 'hit' ? (event.height === 2 ? 'headshot' : event.way === 'arm' ? 'arm' : 'kill') : event.type] ?? [0];
   return luck() < chance ? pick(lines, luck()) : null;
 }
