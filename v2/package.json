@@ -9,6 +9,7 @@
     "build:single": "node scripts/build_single.js",
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
+    "profile": "node scripts/profile.js",
     "server": "node server/local.js",
     "test:engines": "node scripts/fingerprint.js && npx --yes bun scripts/fingerprint.js",
     "deploy": "npm test && vite build && wrangler deploy"
