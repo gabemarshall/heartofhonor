@@ -671,11 +671,11 @@ export class DuelScene extends Phaser.Scene {
   }
 
   endDemo(finished) {
-    // A computer simply saves it. A phone has better things to do with a video, but only when it is touched.
-    this.recorder?.stop(!finished ? null : !this.touching ? download : (file) => {
+    // A computer simply saves it. A phone has better things to do with a video, but only when it is touched, and part of one will do.
+    this.recorder?.stop(this.touching ? (file) => {
       this.video = file;
       if (this.page === 'saved') this.openMenu('video');
-    });
+    } : finished ? download : null);
     this.recorder = null;
     const { fight } = this.act?.spec ?? {};
     this.toTitle(this.alone && finished ? 'title' : 'main');
@@ -788,8 +788,8 @@ export class DuelScene extends Phaser.Scene {
       top: 60,
       back: () => this.openShelf(this.chosen.when),
       items: [
-        ...(canShare(this.video) ? [{ text: 'Send it', go: () => navigator.share({ files: [this.video] }).catch(() => { /* changed their mind */ }) }] : []),
-        { text: 'Save it', go: () => download(this.video) },
+        ...(this.video.size && canShare(this.video) ? [{ text: 'Send it', go: () => navigator.share({ files: [this.video] }).catch(() => { /* changed their mind */ }) }] : []),
+        ...(this.video.size ? [{ text: 'Save it', go: () => download(this.video) }] : []),
         { text: 'Back', go: () => this.openShelf(this.chosen.when) },
       ],
     }),
@@ -856,7 +856,7 @@ export class DuelScene extends Phaser.Scene {
     this.logo.setVisible(['title', 'main', 'more', 'options', 'story', 'practice'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved' || name === 'video';
     this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
-    this.heading.setVisible(shelf || name === 'paused').setText(name === 'video' ? 'Your video' : shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
+    this.heading.setVisible(shelf || name === 'paused').setText(name === 'video' ? (this.video.size ? 'Your video' : 'It did not work') : shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
     this.showShelf();
     [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
     this.showHelp();
@@ -1158,6 +1158,7 @@ export class DuelScene extends Phaser.Scene {
       }
     }
 
+    this.recorder?.tell((this.act?.t ?? 0) / (this.act?.end ?? Infinity));
     this.drawFight(ticks);
   }
 

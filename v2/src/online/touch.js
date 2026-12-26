@@ -108,12 +108,14 @@ export function addTouch(scene) {
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { once: true, passive: true });
   scene.events.on('update', () => {
-    root.classList.toggle('watch', scene.online?.seat === null);
+    root.classList.toggle('watch', scene.online?.seat === null || !!scene.act); // nothing to steer in a replay
     root.classList.toggle('away', !!scene.page || scene.showing);
     if (scene.page || scene.talker.isOpen) letGo();
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;
+    const word = scene.recorder ? 'STOP' : 'II';
+    if (menu.textContent !== word) menu.textContent = word;
     menu.style.display = playing || scene.online ? '' : 'none';
     coin.style.display = scene.online?.coin && scene.online.kind === 'watch' && !scene.lobby.isOpen ? '' : 'none';
     keep.style.display = scene.online && scene.keepable && !scene.lobby.isOpen ? '' : 'none';

@@ -2,6 +2,9 @@
 
 const TYPES = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 
+const SIGN = 'position:fixed;left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;box-sizing:border-box;width:max-content;max-width:96vw;padding:7px 14px;background:#08060fe0;'
+  + 'border:1px solid #ff5050;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#ffe9a0;text-align:center;pointer-events:none';
+
 /** Saves a file, as if it had been a link. */
 export function download(file) {
   const link = document.createElement('a');
@@ -43,6 +46,17 @@ export class Recorder {
     this.media.ondataavailable = (e) => e.data.size && this.parts.push(e.data);
     this.media.start(1000);
     document.title = '● Recording: Heart of Honor';
+    // It looks just like watching, so say what it is. This lies over the game, and is not in the video.
+    this.sign = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'recording' }));
+    this.sign.style.cssText = SIGN;
+    this.tell(0);
+  }
+
+  /** `k`: how much of it is done, 0 to 1. */
+  tell(k) {
+    const text = `\u25cf Making your video: ${Math.floor(Math.min(1, k) * 100)}%`;
+    if (this.sign.firstChild?.textContent === text) return;
+    this.sign.replaceChildren(Object.assign(document.createElement('b'), { textContent: text }), document.createElement('br'), 'Let the fight play to the end');
   }
 
   /** Ends the recording. `done` is given the file, unless it is not wanted. */
@@ -52,6 +66,7 @@ export class Recorder {
       this.blob = new Blob(this.parts, { type });
       done?.(new File([this.blob], `heart-of-honor.${type.endsWith('mp4') ? 'mp4' : 'webm'}`, { type }));
     };
+    this.sign.remove();
     this.media.stop();
     this.game.events.off('postrender', this.copy);
     this.sources?.forEach((n) => n.disconnect(this.tap));
