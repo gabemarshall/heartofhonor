@@ -12,13 +12,15 @@ const MANNERS = { green: 'balanced', blue: 'defensive', orange: 'aggressive', go
 /** The realms in the way of `me`, a place in LIVERIES. Nobody has to conquer their own. */
 export const road = (me) => ORDER.filter((key) => key !== LIVERIES[me].key);
 
+/** The weather a realm has in the story: the frozen one is under snow, and the moor under fog. */
+export const natural = (key) => ({ silver: 'snow', black: 'fog' })[key] ?? 'none';
+
 /** The fight at a step of it: whose realm, who they are, how they fight and how well. The first two throw nothing. */
 export function trial(me, step) {
   const key = road(me)[step];
   if (!key) return null;
   const foe = key === 'king' ? KING : LIVERIES.findIndex((l) => l.key === key);
-  // Frozen ground is under snow, and the moor under fog.
-  return { step, key, foe, style: MANNERS[key], skill: LADDER[step], timid: step < 2, weather: { silver: 'snow', black: 'fog' }[key] ?? 'none' };
+  return { step, key, foe, style: MANNERS[key], skill: LADDER[step], timid: step < 2, weather: natural(key) };
 }
 
 const KEY = 'heart-of-honor-story';

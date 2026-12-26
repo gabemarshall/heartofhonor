@@ -4,12 +4,13 @@
 // Attack is a count, so fast tapping survives a low frame rate.
 
 import { PHONE } from './phone.js';
+import { PAD, RIGHT, Seats } from './seats.js';
 
 const KEYS = [
   { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyC: 'attack', KeyV: 'dodge', KeyE: 'dodge', KeyF: 'cry' },
   { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyM: 'attack', KeyN: 'dodge', Period: 'cry' },
 ];
-const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'one', Digit2: 'two', Digit3: 'online', KeyH: 'help', KeyT: 'talk', KeyK: 'keep', Digit8: 'reel', Digit9: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
+const SYSTEM = { Enter: 'start', Space: 'start', Escape: 'pause', KeyP: 'pause', Digit0: 'mute', Digit1: 'one', Digit2: 'two', Digit3: 'online', KeyJ: 'join', KeyH: 'help', KeyT: 'talk', KeyK: 'keep', Digit8: 'reel', Digit9: 'record', ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right' };
 
 const DOUBLE = 220;   // ms between the two taps of a sprint
 
@@ -27,6 +28,7 @@ export function doubleTap() {
 
 export class Controls {
   constructor() {
+    this.seats = new Seats(); // whose hands are on what
     this.held = [new Set(), new Set()];
     this.pressed = [new Set(), new Set()];
     this.attacks = [0, 0];
@@ -44,7 +46,7 @@ export class Controls {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.isTrusted) this.device = 'keys'; // the touch buttons press keys too
       const known = this.route(e.code, (i, action) => {
-        if (!e.repeat) this.press(i, action);
+        if (!e.repeat && this.seats.used(i, performance.now())) this.press(this.seats.of[i], action);
       });
       if (known) e.preventDefault();
       if (!e.repeat && SYSTEM[e.code]) this.system.add(SYSTEM[e.code]);
@@ -88,7 +90,7 @@ export class Controls {
   pollPads() {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean).slice(0, 2);
     pads.forEach((pad, i) => {
-      const down = (n) => !!pad.buttons[n]?.pressed;
+      const down = (n) => !!pad.buttons[n]?.pressed, src = PAD + i, { seats } = this;
       const [ax = 0, ay = 0] = pad.axes;
       const now = {
         left: down(14) || ax < -0.4, right: down(15) || ax > 0.4,
@@ -96,9 +98,15 @@ export class Controls {
         attack: down(0) || down(2), dodge: down(1) || down(3), cry: down(4), padstart: down(9), help: down(8),
       };
       for (const k of ['up', 'down', 'left', 'right', 'attack', 'dodge', 'cry']) {
-        if (now[k] && !this.padState[i][k]) this.press(i, k);
+        if (now[k] && !this.padState[i][k] && seats.used(src, performance.now())) this.press(seats.of[src], k);
       }
       if (Object.keys(now).some((k) => now[k] && !this.padState[i][k])) this.device = 'pad';
+      if (now.padstart && !this.padState[i].padstart && !seats.used(src, performance.now())) { // somebody else's
+        this.joining = src;
+        this.system.add('join');
+        this.padState[i] = now;
+        return;
+      }
       for (const k of ['padstart', 'help', 'left', 'right']) if (now[k] && !this.padState[i][k]) this.system.add(k);
       if (Object.keys(now).some((k) => k !== 'help' && now[k] && !this.padState[i][k])) this.system.add('any');
       this.padState[i] = now;
@@ -106,12 +114,24 @@ export class Controls {
     for (let i = pads.length; i < 2; i++) this.padState[i] = {};
   }
 
-  /** Whether there is a way for two people to play here. A phone has one pair of thumbs, so it takes two gamepads. */
-  get pair() { return !PHONE || this.device === 'keys' || [...(navigator.getGamepads?.() ?? [])].filter(Boolean).length > 1; }
+  /** How a second player could join in: 'pad', 'keys', or null. A phone has one pair of thumbs, so there it takes a gamepad. */
+  get spare() {
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean).slice(0, 2).length, { hand } = this.seats;
+    if (pads > (hand !== null && hand >= PAD ? 1 : 0)) return 'pad';
+    return !PHONE || this.device === 'keys' ? 'keys' : null;
+  }
+
+  /** Lets in whoever asked to. */
+  join() {
+    this.seats.join(this.joining ?? RIGHT);
+    this.joining = null;
+    this.release();
+  }
 
   /** The input for one tick; clears the presses it returns. */
   take(i) {
-    const holding = (action) => [...this.held[i]].some((code) => KEYS[i][code] === action) || !!this.padState[i][action];
+    const { seats } = this, theirs = [0, 1].filter((k) => seats.of[k] === i && seats.heeds(k)), pads = [0, 1].filter((k) => seats.of[PAD + k] === i && seats.heeds(PAD + k));
+    const holding = (action) => theirs.some((k) => [...this.held[k]].some((code) => KEYS[k][code] === action)) || pads.some((k) => !!this.padState[k][action]);
     const p = this.pressed[i];
     const input = {
       left: holding('left'), right: holding('right'),
@@ -123,6 +143,9 @@ export class Controls {
     this.sprint[i] = 0;
     return input;
   }
+
+  /** Forget who had what. */
+  settle() { this.seats.reset(); this.joining = null; }
 
   takeSystem() {
     const s = new Set(this.system);

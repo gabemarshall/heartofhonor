@@ -12,7 +12,7 @@ export const HELP = [
       ['Dodge', 'V', 'N'],
       ['Throw', 'hold W, then C', 'hold Up, then M'],
       ['Hype the crowd', 'F', '.'],
-      'P  pause     0  sound     Alone, use either side.',
+      'P  pause    0  sound    J  a friend joins in',
     ],
   },
   {
@@ -26,7 +26,7 @@ export const HELP = [
       ['Throw', 'hold up, then thrust'],
       ['Hype the crowd', 'left shoulder'],
       ['Pause', 'Start'],
-      'The first pad is Red, the second is Blue.',
+      'A second player joins in with Start on their own pad.',
     ],
   },
   {

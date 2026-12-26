@@ -24,7 +24,7 @@ test('touching anything starts the wait over', () => {
 });
 
 test('a menu that was walked away from goes back to the title, but nothing worth keeping is taken away', () => {
-  for (const page of ['main', 'more', 'setup', 'options']) assert.deepEqual(wait(new Attract(), page), ['title', 90]);
+  for (const page of ['main', 'more', 'options', 'story', 'map']) assert.deepEqual(wait(new Attract(), page), ['title', 90]);
   for (const page of ['match', 'paused', 'saved', 'help', null]) assert.equal(wait(new Attract(), page), null);
 });
 

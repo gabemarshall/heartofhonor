@@ -28,14 +28,19 @@ and so on in turn. Any button ends that and opens the main menu. A menu nobody h
 `src/attract.js`. The title shows on arriving; leaving a match goes straight to the main menu.
 
 **Menus:** up and down to move, thrust or Enter to choose, dodge or Esc to go back; or use a gamepad, a mouse or a finger.
-On the title and the main menu 1 and 2 set up a game for one or two, 3 plays online and H is the help, which has the controls.
-The bot's difficulty (easy, medium or hard) is chosen with the weather, before a fight. Help, saved fights and options are under More.
+*Play Now* is the story, and the only way to play alone. On the title and the main menu 1 goes to it, 2 is a fight between two people here, 3 plays online
+and H is the help, which has the controls. Help, saved fights and options are under More.
 For a finger the rows are about twice as tall and reach right across the screen. Touching one lights it, sliding lights another, and letting go chooses; a
-quick swipe only moves the light, or turns what turns. Beside the menu a tap does nothing. (`Finger` and `bands` in `src/menu.js`.) A phone offers
-*2 Players* only with two gamepads. Choices are remembered.
+quick swipe only moves the light, or turns what turns. Beside the menu a tap does nothing. (`Finger` and `bands` in `src/menu.js`.)
 
-**Weather:** none, snow, rain, thunderstorm, fog or random, chosen before a fight. Left and right turn it, and it shows behind the menu. Random is always
-some weather, and picks again for each match. Online, whoever makes the room chooses for everyone (`forecast` is what they asked for,
+**A new challenger:** there is no menu for two players. As on an arcade cabinet, a second one breaks into the first one's story: J at the keyboard, or
+Start on another gamepad, with a quiet line at the foot of the picture saying so. (On a phone it takes a gamepad, and the line only shows if there is one.)
+The challenger is announced, and they fight a full match where they stand. A rematch goes to another realm, at random. Afterwards the story carries on
+where it was, whoever won. Whoever was there first keeps whatever they were holding, either half of the keyboard or a pad, and the challenger has the
+rest: `src/seats.js`. Somebody alone who puts one thing down may pick up another, after four seconds.
+
+**Weather:** none, snow, rain, thunderstorm, fog or random, chosen for a room online. In the story each realm has its own. Random is always
+some weather, and picks again for each match. Whoever makes the room chooses for everyone (`forecast` is what they asked for,
 `weather` what it turned out to be). It is only to look at and listen to: the rules know nothing of it. Saved fights remember theirs. It is in `src/weather.js`,
 and the snow that knights plough through and that settles on them when they stand still is in `src/drift.js`.
 
@@ -43,14 +48,13 @@ and the snow that knights plough through and that settles on them when they stan
 is `ORDER` in `src/realms/list.js`; who is how good is `LADDER` in `src/story.js`, from 0, a beginner, through 3, the same as Hard, to the King at 3.6.
 Nobody has to conquer their own realm. There is no story yet, and the King has no moves of his own.
 
-**Arenas:** the village, eleven realms and the throne room, or random, chosen beside the weather. Online, whoever makes the room chooses (`venue` is
+**Arenas:** the village, eleven realms and the throne room, or random, chosen for a room online beside the weather. Whoever makes the room chooses (`venue` is
 what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
 the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. The map hides the next realm going up, so that
 the fight starts at once; anything painted in the middle of play should be on `paper` (`src/paper.js`), which is much quicker than Phaser's canvases. No weather gets into the throne room. The King's crown,
 cloak and shine are `src/regalia.js`; nobody can choose to be him.
 
-**One player:** you are Red and may use either side of the keyboard. Your opponent's temperament is picked at random each
-match and revealed at the end.
+**Alone:** you may use either side of the keyboard. Each knight of the story has a temperament, told at the end of the fight.
 
 **The rules:** first to three rounds. (`Duel` can still play the old one-hit game, but no menu offers it.)
 A high thrust kills but is slow and easy to see coming, and a mid
