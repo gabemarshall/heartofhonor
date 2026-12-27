@@ -1,4 +1,4 @@
-// The King's tax cart, to be smashed to firewood before the time is up. It comes after the first fight of the story, and in Practice.
+// The King's tax cart, to be smashed to firewood before the time is up. It comes after the first fight of the story, and nowhere else: it is a treat for winning that.
 // These are its rules, with no Phaser; src/wagon.js draws it. One knight has the yard to themselves, with the same moves as in a duel (see
 // practice.js), and the cart stands where the dummy would. It runs on one machine only.
 //

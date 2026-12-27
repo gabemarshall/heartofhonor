@@ -66,9 +66,8 @@ const PACKED = globalThis.HEART_OF_HONOR_FILES;
 const file = (name) => PACKED?.[name] ?? name;
 const COLORS = [...LIVERIES, wearer(KING)].map((l) => l.tint);
 
-// Who there is to practise on. All but the first and the last are levels in bots.js.
-const TAX_CART = 'Tax Cart';
-const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard', TAX_CART]; // what they chose is remembered by its place here
+// Who there is to practise on. All but the first are levels in bots.js.
+const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard'];
 const HERALD = 2600; // ms a challenger is announced for
 // What to say each has to play with, by its number in seats.js.
 const HOLDS = { 0: ['W A S D', 'C thrust  V dodge'], 1: ['Arrow keys', 'M thrust  N dodge'], 2: ['Gamepad', 'A thrust  B dodge'], 3: ['Gamepad', 'A thrust  B dodge'], touch: ['Touch', ''] };
@@ -177,7 +176,7 @@ export class DuelScene extends Phaser.Scene {
     this.sparrer = 0;      // index into SPARRERS
     this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.wagon = null;     // the cart being smashed, if one is: src/wagon.js
-    this.outing = null;    // ...in the story, and not in practice: { from }, the realm it comes after
+    this.outing = null;    // ...and { from }, the realm it comes after
     this.applause = false; // whether the crowd is still pleased with them for it
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
@@ -487,7 +486,6 @@ export class DuelScene extends Phaser.Scene {
     this.setArena(pickArena(this.venue));
     const weather = pickWeather(this.forecast);
     if (!this.sparrer) { this.weather.set(weather); this.startPractice(); return; }
-    if (SPARRERS[this.sparrer] === TAX_CART) { this.startCart(weather); return; }
     const { GetRandom } = Phaser.Utils.Array, style = GetRandom(Object.keys(LEANS));
     this.spar = { style, lean: GetRandom(LEANS[style]), skill: SPARRERS[this.sparrer].toLowerCase() };
     this.controls.seats.solo(performance.now());
@@ -578,24 +576,24 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
-  /** `from`: the realm just won, if this is the story. */
-  async startCart(weather, from = null) {
+  /** `from`: the realm just won. */
+  async startCart(from) {
     if (this.fetching) return;
     const { page } = this;
     this.fetching = true;
     const came = await this.fetchCart();
     this.fetching = false;
     if (this.page !== page) return; // they have gone elsewhere meanwhile
-    if (!came) { if (from) this.openMap(from); return; }
+    if (!came) { this.openMap(from); return; }
     this.leaveCart();
     this.trial = this.beaten = this.spar = this.bot = null;
-    this.outing = from && { from };
-    if (from) this.setArena(from);
+    this.outing = { from };
+    this.setArena(from);
     this.controls.seats.solo(performance.now());
-    this.takeField(weather);
+    this.takeField(natural(from));
     this.tape = this.last = null;
     const { me } = this.journey;
-    this.dress(from ? [me, me ? 0 : 1] : [0, 1]);
+    this.dress([me, me ? 0 : 1]);
     this.duel = new CartRound();
     this.wagon = new Wagon(this, this.duel, GROUND);
     this.shown = null;
@@ -615,8 +613,7 @@ export class DuelScene extends Phaser.Scene {
   travel(from = null) {
     const { journey } = this;
     if (!journey.outing) { this.openMap(from); return; }
-    const realm = from ?? road(journey.me)[journey.step - 1];
-    this.startCart(natural(realm), realm);
+    this.startCart(from ?? road(journey.me)[journey.step - 1]);
   }
 
   /** Past the cart, smashed or not. */
@@ -629,7 +626,7 @@ export class DuelScene extends Phaser.Scene {
   /** It is firewood, or the guards are here. */
   tally({ smashed, t, ruin }) {
     const best = this.journey.feat('cart', smashed ? t : null), time = (n) => `${(n / 60).toFixed(1)} seconds`;
-    this.applause = smashed && !!this.outing;
+    this.applause = smashed;
     this.mode = 'match';
     this.show();
     this.big.setText(smashed ? 'Firewood!' : 'It got away').setTint(smashed ? 0xffd84a : 0xffb050);
@@ -931,7 +928,7 @@ export class DuelScene extends Phaser.Scene {
       y: LIFT ? 120 : 142, // clear of an iPhone's swipe bar
       back: () => this.toTitle(),
       items: [
-        { across: true, ...(this.outing ? { text: 'Onward', go: () => this.pass() } : this.wagon ? { text: 'Again', go: () => this.startCart(this.weather.kind) } : this.rival ? { text: 'Rematch', go: () => this.rematch() }
+        { across: true, ...(this.outing ? { text: 'Onward', go: () => this.pass() } : this.rival ? { text: 'Rematch', go: () => this.rematch() }
           : this.beaten ? { text: 'Onward', go: () => (this.beaten.end ? this.crown(this.beaten.end) : this.travel(this.beaten.key)) }
             : this.spar ? { text: 'Again', go: () => this.startSparring() } 
               : this.fell ? { text: 'So be it', go: () => this.fall() } : { text: 'Fight Again', go: () => this.startMatch() }) },
