@@ -178,5 +178,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "ddde1b20f6896ca0189226aad888edf3a8faec65",
+  "date": "2026-12-26",
+  "title": "Trumpets for whoever beats the King, fetched only when that fight begins",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.647636,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.369,
+   "plain": 0.558,
+   "street": 0.675,
+   "snow": 0.753,
+   "rain": 0.66,
+   "thunderstorm": 0.692,
+   "fog": 0.605,
+   "city": 0.648,
+   "throne": 0.638
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
