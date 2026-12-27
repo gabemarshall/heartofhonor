@@ -82,7 +82,8 @@ fetch the spear. A spear held at the right height bats it away, and it can be do
 any spear to the head kills, a thrown one too. That goes from the moment it leaves their head; hit with it in their hands, they drop it. Not
 mentioned anywhere in the game. (`heft`, `hurlHelmet` and `stunned` in `src/combat.js`; the `doff` drawings.)
 
-**On one knee.** Low never kills. Someone on one knee can crawl, block, parry and thrust, but not dodge, run, throw or bind. Any mid or
+**On one knee.** Low never kills. (Half of them sit on the ground and scoot along instead: `seat` in the state, the `sit_` drawings, and no difference to
+anything else.) Someone on one knee can crawl, block, parry and thrust, but not dodge, run, throw or bind. Any mid or
 high hit finishes them, another low one makes them bleed faster, and after 20 seconds they bleed to death. That only runs while the other
 knight stays within reach: backing off stops it (without a spear it only slows), and after a moment turns the whole street on them. The
 game never says so. The signs are the pool of blood, a pulse that grows faint, and a head that starts to hang. A low thrust into someone
@@ -231,7 +232,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.
   It cuts the empty space off each drawing, keeps identical ones once, and packs them together. `src/sheets.js` finds them again, so the rest of the
-  game still asks for a frame by its number. The sheets are about a fifth as tall as the most some phones can take, which leaves room for 100 or more new deaths.
+  game still asks for a frame by its number. The sheets are about a quarter as tall as the most some phones can take, which leaves room for 100 or more new deaths.
 - `scripts/profile.js`: how heavy the game is. `npm run profile` measures it as it is, and `npm run profile -- 2c34de8 .` two versions side by side:
   work per frame, hitches, memory for art and sound, download and loading. It needs Chrome.
   `scripts/report.js` makes a note of it after each push, which GitHub leaves on the commit if something really changed (`.github/workflows/report.yml`).

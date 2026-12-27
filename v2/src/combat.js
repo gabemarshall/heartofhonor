@@ -320,6 +320,7 @@ function freshState(side) {
     legs: 0,            // leg wounds
     bled: 0,            // how far open wounds have pushed up the resting heart rate
     ebb: TUNE.bleedOut, // on one knee: ticks of life left
+    seat: false,        // and whether they went down sitting instead. Only for show
     shirk: 0,           // ticks spent keeping away from someone on one knee
     fate: null,         // once dead: { way (see WAYS), height, how }
     wound: null,        // the latest: 'mid' or 'low'
@@ -1212,6 +1213,7 @@ export class Duel {
     else if (was) f.ebb = Math.max(Math.min(f.ebb, TUNE.lastBreath), f.ebb - TUNE.bleedMore);
     else f.legs = f.state === 'stumble' || f.state === 'dazed' ? TUNE.legsToKneel : f.legs + 1;
     if (downed(f)) f.leap = 0;
+    if (downed(f) && !was) f.seat = this.stir(10) < 50;
     this.enter(f, 'hurt', len);
     f.bufAttack = 0;
     f.bufDodge = 0;
@@ -1259,10 +1261,10 @@ export class Duel {
       if (hauled && this.stir(9) < 50) return 'pry';
       return how === 'thrust' || how === 'thrown' ? 'spike' : 'pole';
     }
-    if (how === 'bled') return 'fold'; // off their knees and onto their face
+    if (how === 'bled') return f.seat ? 'sit' : 'fold'; // they nod off where they are, or go off their knees and onto their face
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
     if (height === 1 && !downed(f) && last !== 'arm' && this.stir(8) < (this.fighters[1 - f.side].surge ? TUNE.surgeArmOff : TUNE.armOff)) return 'arm';
-    const could = (downed(f) ? ['fold', 'kneel', 'run'] : hauled && height === 1 ? [...WAYS, 'boot'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
+    const could = (downed(f) ? (f.seat ? ['sit', 'run'] : ['fold', 'kneel', 'run']) : hauled && height === 1 ? [...WAYS, 'boot'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
     const ways = could.filter((w) => w !== last);
     return ways[this.stir(6) % ways.length];
   }

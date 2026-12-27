@@ -77,6 +77,8 @@ REST = dict(
     skirt=0,                       # hem swing
     back=(10, 31), front=(20, 31), # feet
     kb=0, kf=0,                    # how far each knee bends forward
+    ub=0, uf=0,                    # and how far up, for someone sitting down
+    lap=0,                         # sitting: the cloth lies along the thigh
     px=0, py=0, a=0,               # spear: slide along the shaft, lift, angle added to the guard
     flat=1.0,                      # how much of the guard angle survives
     rh=0, fh=9,                    # where each hand grips, along the shaft from its balance point
@@ -119,8 +121,8 @@ def elbow(s, h, l1, l2, down=1):
     return s[0] + ux * along + nx * off, s[1] + uy * along + ny * off
 
 
-def leg(cv, hip, foot, bend, colour=None):
-    knee = ((hip[0] + foot[0]) / 2 + bend, (hip[1] + foot[1]) / 2)
+def leg(cv, hip, foot, bend, up=0):
+    knee = ((hip[0] + foot[0]) / 2 + bend, (hip[1] + foot[1]) / 2 - up)
     seen = []
     for p in line(hip, knee) + line(knee, foot)[1:]:
         q = (round(p[0]), round(p[1]))
@@ -171,14 +173,20 @@ def render(pose, height, stain=None, head=None):
 
     # legs, then the skirt over them
     hy = 22 + sink
-    leg(cv, (15 + hip, hy), (p["back"][0], p["back"][1]), p["kb"])
-    leg(cv, (16.6 + hip, hy), (p["front"][0], p["front"][1]), p["kf"])
+    leg(cv, (15 + hip, hy), (p["back"][0], p["back"][1]), p["kb"], p["ub"])
+    leg(cv, (16.6 + hip, hy), (p["front"][0], p["front"][1]), p["kf"], p["uf"])
     rows = list(SKIRT)
     for _ in range(min(sink, 6)):
         rows.pop(len(rows) // 2)       # crouching folds the cloth in the middle
     for n, row in enumerate(rows):
         k = (n + 1) / len(rows)
         cloth(row, SKIRT[row], round(hip * (1 - k * 0.5) + p["skirt"] * k), 21 + sink + n)
+
+    if p["lap"]:                       # high enough to show over the grass
+        near, knee = (16 + hip, hy), ((16.6 + hip + p["front"][0]) / 2 + p["kf"], (hy + p["front"][1]) / 2 - p["uf"])
+        for i, (x, y) in enumerate(line(near, knee)[:-1]):
+            for k, ch in enumerate("ghg"):
+                cv.put(x, y - 1 + k, stained.get((14 + k, 22 + i), ch))
 
     chest = p["chest"]
     for row, text in reversed(TORSO.items()):
@@ -515,7 +523,7 @@ def die_kneel(h):
 
 def die_sit(h):
     """The legs simply go. They sit there, look at it, look up at whoever did it, and nod off."""
-    seat = dict(sink=8, back=(24, 31), front=(27, 31), kb=0, kf=0)
+    seat = dict(sink=8, back=(28, 31), front=(26, 31), kb=0, kf=1, ub=1, uf=5, lap=1)
     return [
         (5, P(wet=2, lean=2, hip=-2, sink=2, back=(9, 31), front=(18, 30), kf=3, kb=1, head=(1, 1), plume=2, skirt=2, rfree=(5, 5), ffree=(5, 2))),
         (6, P(wet=4, lean=1, hip=-3, sink=5, back=(13, 31), front=(20, 31), kf=4, kb=3, plume=-3, rfree=(-4, -2), ffree=(6, -4))),
@@ -999,6 +1007,48 @@ def bare_kneel(h):
     return [(14, {**b}), (14, {**b, "chest": 1, "head": (1, 1)})]
 
 
+# ---- or sat on the ground, which is the same thing: only the look of it differs ----
+
+SEAT = dict(sink=7, back=(28, 31), front=(25, 31), kb=0, kf=1, ub=1, uf=6, lap=1)   # the bad leg out in front, the other knee up
+
+
+def sat(fn, already=False):
+    """The same move sitting down. `already`: it was drawn for one knee, so the spear is low enough."""
+    def moved(h):
+        out = []
+        for t, p in fn(h):
+            if not p.get("fall"):
+                p = {**p, **SEAT, "hip": max(-3, min(-1, p.get("hip", 0) - 2))}
+                if "shift" not in p:
+                    p["py"] = p.get("py", 0) if already else min(p.get("py", 0), 3) + DROP
+            out.append((t, p))
+        return out
+    return moved
+
+
+def scoot(h):
+    """A hand planted behind, a heel dug in, and the seat dragged up to it. The heel and the hand stay where they are on the ground while
+    the rest goes past them, 1.6 at a time; then both reach out for the next one."""
+    b = dict(SEAT, hip=-2, fh=6, py=DROP + 1, a=2)
+    return [(5, {**b, **k}) for k in [
+        dict(lean=-2, front=(28, 31), back=(29, 31), uf=4, rfree=(-3, 9), head=(0, 0)),
+        dict(lean=-1, front=(26, 31), back=(29, 31), uf=6, rfree=(-5, 9), head=(1, 0), py=DROP, skirt=-1),
+        dict(lean=1, front=(25, 31), back=(28, 31), uf=7, rfree=(-7, 8), head=(1, 0), py=DROP, sink=5, skirt=-1, plume=1),   # up off the ground
+        dict(lean=2, front=(23, 31), back=(27, 31), uf=8, rfree=(-8, 7), head=(1, 1), py=DROP, sink=5, skirt=-1, plume=2),
+        dict(lean=1, front=(25, 29), back=(27, 31), uf=7, rfree=(-3, 6), head=(1, 1), plume=-1),                                      # and down again
+        dict(lean=-1, front=(27, 29), back=(28, 31), uf=5, rfree=(-1, 7), head=(0, 0)),
+    ]]
+
+
+def sit_fall(h):
+    """The leg goes, and down they sit."""
+    b = {**SEAT, "hip": -2}
+    return hurt_low(h)[:2] + [
+        (5, P(**b, a=-14, lean=-3, py=DROP, head=(-1, 0), plume=-5, fh=7, rfree=(-5, 6))),
+        (9, P(**b, a=4, lean=2, py=DROP + 2, head=(1, 1), plume=2, **HOLD)),
+    ]
+
+
 MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_walk, limp=limp, windup=windup, strike=strike,
              recover=recover, recoil=recoil, block=block, parry=parry, stagger=stagger, dodge=dodge, bind=bind, shoved=shoved,
              stumble=stumble, slip=slip, leap=leap, throw=throw, thrown=thrown, bare_idle=bare_idle, bare_run=bare_run,
@@ -1007,10 +1057,12 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
              dazed=dazed, stride=stride, die_arm=die_arm, loose_arm=loose_arm,
              **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)},
-             doff=doff, die_pry=die_pry, pry=pry, die_boot=die_boot, boot=boot)
+             doff=doff, die_pry=die_pry, pry=pry, die_boot=die_boot, boot=boot, scoot=scoot, sit_fall=sit_fall,
+             **{f"sit_{fn.__name__}": sat(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)},
+             sit_kneel=sat(kneel, True), sit_weak=sat(kneel_weak, True), sit_win=sat(kneel_win, True), sit_bare=sat(bare_kneel), sit_beg=sat(beg))
 
 
-BARE = ("die_pry", "die_boot", "doff", "die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
+BARE = ("sit_bare", "sit_beg", "sit_headshot", "sit_die_run", "sit_die_spike", "sit_die_pole", "die_pry", "die_boot", "doff", "die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
 def topple(cv, deg, low=None, heel=(12, 31)):

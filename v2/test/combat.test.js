@@ -187,11 +187,35 @@ test('on one knee you bleed to death in about twenty seconds, but only while the
     assert.equal(ev.find((e) => e.type === 'bled')?.who, f.side);
     assert.ok(!has(ev, 'hit') && ev.find((e) => e.type === 'over').how === 'bled');
     assert.equal(d.winner, 1 - f.side);
-    assert.equal(f.fate.way, 'fold', 'and falls flat, spear or no spear');
+    assert.equal(f.fate.way, f.seat ? 'sit' : 'fold', 'and falls flat, or nods off where they sit, spear or no spear');
   }
   const { d, f } = kneeling(130);
   run(d, 2000);
   assert.deepEqual([f.ebb, d.phase], [TUNE.bleedOut, 'fight']);
+});
+
+test('some go down on one knee and some sit, about as many of each, and it changes nothing but the look of it', () => {
+  let sat = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = duel(56, W);
+    const f = d.fighters[1];
+    f.legs = 2;
+    d.t = i * 7;
+    d.applyWound(f, 'low');
+    sat += f.seat;
+    const { seat } = f;
+    d.t += 5;
+    d.applyWound(f, 'low');
+    assert.equal(f.seat, seat, 'nobody gets up to sit down again');
+  }
+  assert.ok(sat > 150 && sat < 250, `${sat}`);
+  const played = [false, true].map((seat) => {
+    const { d, f } = kneeling(70);
+    f.seat = seat;
+    const ev = run(d, 400, {}, { left: true });
+    return [d.fighters.map(({ x, state, t, ebb, bpm }) => [x, state, t, ebb, bpm]), ev.map((e) => e.type)];
+  });
+  assert.deepEqual(played[0], played[1]);
 });
 
 test('nothing saves two knights who are both down, and it takes longer from someone with no spear', () => {

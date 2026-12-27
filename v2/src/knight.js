@@ -16,7 +16,7 @@ const FALLS = {
   fold: { knees: [3], body: [8], at: 12, slide: 0 },
   flung: { knees: [], body: [4, 6], at: -16, slide: 16 },
   kneel: { knees: [4], body: [], at: 2, slide: 0 },
-  sit: { knees: [], body: [2], at: -2, slide: 0 },
+  sit: { knees: [], body: [2], at: -2, slide: 0, seated: 3 },
   arm: { knees: [], body: [9], at: -16, slide: 4 },
   spike: { knees: [5], body: [], at: 0, slide: 3, settle: 3 },
   pole: { knees: [], body: [9], at: -16, slide: 0, settle: 1 },
@@ -192,23 +192,25 @@ export class Knight {
     }
   }
 
-  /** The same, from one knee. */
+  /** The same, from one knee, or sitting on the ground. */
   pickLow(f, walking) {
     const { state, t } = f;
     const { clock } = this;
     const { moves } = this.data;
-    if (this.wonAt !== null) return f.armed ? this.at('kneel_win', clock - this.wonAt) : ['bare_kneel', 0];
-    if (state === 'hurt') return this.at('kneel_fall', f.ebb === TUNE.bleedOut ? t : t + 12, { len: f.ebb === TUNE.bleedOut ? f.len : undefined });
-    if (state === 'guard' && f.begging) return this.at('beg', Math.max(6, Math.min(100, TUNE.beg - f.beg)));
-    if (!f.armed) return this.at('bare_kneel', clock, { loop: true });
+    const [as, rest, weak, win, bare, beg, fall, crawl] = f.seat ? ['sit', 'sit_kneel', 'sit_weak', 'sit_win', 'sit_bare', 'sit_beg', 'sit_fall', 'scoot']
+      : ['low', 'kneel', 'kneel_weak', 'kneel_win', 'bare_kneel', 'beg', 'kneel_fall', 'crawl'];
+    if (this.wonAt !== null) return f.armed ? this.at(win, clock - this.wonAt) : [bare, 0];
+    if (state === 'hurt') return this.at(fall, f.ebb === TUNE.bleedOut ? t : t + 12, { len: f.ebb === TUNE.bleedOut ? f.len : undefined });
+    if (state === 'guard' && f.begging) return this.at(beg, Math.max(6, Math.min(100, TUNE.beg - f.beg)));
+    if (!f.armed) return this.at(bare, clock, { loop: true });
     if (state === 'guard') {
-      if (walking) return ['crawl', ((Math.floor(f.walked / 1.6) % 6) + 6) % 6];
-      if (this.flourish && clock - this.flourish.at < sum(moves[this.flourish.move].ticks)) return this.at(`low_${this.flourish.move}`, clock - this.flourish.at);
+      if (walking) return [crawl, ((Math.floor(f.walked / 1.6) % 6) + 6) % 6];
+      if (this.flourish && clock - this.flourish.at < sum(moves[this.flourish.move].ticks)) return this.at(`${as}_${this.flourish.move}`, clock - this.flourish.at);
     }
-    if (state === 'splat' || state === 'stunned') return this.at('low_stagger', t, { len: f.len });
-    if (state === 'strike') return this.at('low_strike', t);
-    if (moves[`low_${state}`]) return this.at(`low_${state}`, t, { len: f.len });
-    return this.at(f.ebb < TUNE.bleedOut / 2 ? 'kneel_weak' : 'kneel', clock, { loop: true });
+    if (state === 'splat' || state === 'stunned') return this.at(`${as}_stagger`, t, { len: f.len });
+    if (state === 'strike') return this.at(`${as}_strike`, t);
+    if (moves[`${as}_${state}`]) return this.at(`${as}_${state}`, t, { len: f.len });
+    return this.at(f.ebb < TUNE.bleedOut / 2 ? weak : rest, clock, { loop: true });
   }
 
   /** This knight's spear is in the other one, and staying there. */
@@ -272,7 +274,7 @@ export class Knight {
     if (!f.bare) this.off = null;
     else if (!f.flung) this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;
-    if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks, downed(f));
+    if (f.state === 'dead' && f.fate.way === 'head') this.drawHeadshot(x, ticks, downed(f) && (f.seat ? 'sit' : 'low'));
     else if (f.state === 'dead' && f.fate.way !== 'classic') this.drawFall(f, x, ticks);
     else if (f.state === 'dead') this.drawDead(x, ticks);
     else this.drawAlive(f, x, ticks, lead);
@@ -331,7 +333,7 @@ export class Knight {
     const before = this.drop;
     this.drop += ticks;
     const t = this.drop;
-    const [move, i] = this.at(low ? 'low_headshot' : 'headshot', t);
+    const [move, i] = this.at(low ? `${low}_headshot` : 'headshot', t);
     this.body.setTexture(this.sheet, moves[move].start + moves[move].ticks.length + i);
     this.stains.forEach((s) => s.sprite.setVisible(false));
     this.shadow.setPosition(x - (i > 6 ? this.dir * 14 : 0), this.groundY);
@@ -339,7 +341,7 @@ export class Knight {
     this.dropSpear(x, 5);
 
     if (!this.lost) this.drawHelmet(x, before, t, low ? 7 : 0);
-    this.landed = { body: before < HEADSHOT_LANDS && t >= HEADSHOT_LANDS, at: -20, helmet: this.clinks, spurting: t < HEADSHOT_LANDS - 8, low };
+    this.landed = { body: before < HEADSHOT_LANDS && t >= HEADSHOT_LANDS, at: -20, helmet: this.clinks, spurting: t < HEADSHOT_LANDS - 8, low: !!low };
   }
 
   putHelmet(x, y, turn) {
@@ -360,12 +362,13 @@ export class Knight {
   /** The other ways to go. */
   drawFall(f, x, ticks) {
     const { way, height } = f.fate;
-    const { knees, body, at, slide, settle } = FALLS[way];
-    const low = downed(f) && this.data.moves[`low_die_${way}`];
-    const move = low ? `low_die_${way}` : `die_${way}`;
+    const { knees, body, at, slide, settle, seated } = FALLS[way];
+    const from = `${f.seat ? 'sit' : 'low'}_die_${way}`;
+    const low = downed(f) && this.data.moves[from];
+    const move = low ? from : `die_${way}`;
     const { start, ticks: lengths } = this.data.moves[move];
-    // On one knee already: they go down from there.
-    if (downed(f) && !low && this.drop === 0) this.drop = this.skipped = sum(lengths.slice(0, knees[0]));
+    // On one knee already, or sitting: they go down from there.
+    if (downed(f) && !low && this.drop === 0) this.drop = this.skipped = sum(lengths.slice(0, seated ?? knees[0]));
     const before = this.drop;
     const haul = HAULS[way];
     if (haul) this.drop = f.t; else this.drop += ticks; // these two have to keep time with each other
