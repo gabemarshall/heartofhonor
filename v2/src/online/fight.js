@@ -226,7 +226,6 @@ export class Online {
     const { scene } = this;
     scene.knights.forEach((k, i) => { if (scene.duel.fighters[i].state !== 'dead') k.drop = 0; }); // a guessed death was taken back
     scene.drawFight(ticks, idle);
-    scene.tapText.forEach((t, i) => (i === this.seat ? t.setText(t.text.replace(/M/g, 'C')) : t.setVisible(false)));
     if (this.over) scene.prompt.setText(this.promptText());
     this.ui.status(this.statusText());
   }

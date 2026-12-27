@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, warcry } from './banter.js';
+import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, urge, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { THATCH, Village } from './village.js';
 import { CHOICES, Weather, pick as pickWeather } from './weather.js';
@@ -1433,17 +1433,33 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
+  /** What `side` pushes with, by whatever they have in their hands: a letter, 'touch', or null if that is nobody here. */
+  pushKey(side) {
+    const { controls: { device, seats }, online } = this;
+    if (this.act) return ['C', 'M'][side];
+    if (online ? online.seat !== side : this.bot && side === 1) return null;
+    if (side === 0 || online) { if (this.touching) return 'touch'; }
+    if (online || this.bot) return device === 'pad' ? 'A' : seats.hand === 1 ? 'M' : 'C';
+    return { 0: 'C', 1: 'M' }[seats.has(side)] ?? 'A';
+  }
+
+  /** Whoever has won the push has a moment to make something of it. Somebody in the street may see that before they do. */
+  urge(side) {
+    if (!this.duel.fighters[side].leap || this.speech.some((s) => s.by)) return;
+    const off = this.view.planes.town.x, near = (p) => Math.abs(p.x + off - this.duel.fighters[side].x);
+    const seen = this.inSight().filter((p) => near(p) > 34 && !(p.person && (side ? p.person.regard > 0.2 : p.person.regard < -0.2))); // nobody helps the one they came to see lose
+    const words = seen.length ? urge() : null;
+    if (words) this.say(words, { by: seen.reduce((a, b) => (near(a) < near(b) ? a : b)), wait: 3, lasts: 60 });
+  }
+
   /** The tug-of-war meter, and which key to hammer. */
   drawBind(lead, ticks) {
     const { bind, fighters } = this.duel;
     this.meter.clear();
-    // After a bind the winner's key stays up, doubled, while a leap is on offer.
-    this.tapText.forEach((t, i) => {
-      const f = fighters[i];
-      const offer = f.leap > 0 && f.state === 'guard' && this.duel.phase === 'fight';
-      t.setText(['C', 'M'][i].repeat(offer ? 2 : 1)).setVisible((!!bind || offer) && !(i === 1 && this.bot && !this.act));
-      if (offer) t.setPosition(Math.round(f.x) - f.dir * 20, GROUND - 38 + Math.floor(this.time.now / 90) % 2);
-    });
+    // On a phone the button itself beats (touch.js), and there is no letter to show.
+    const keys = [0, 1].map((i) => (bind ? this.pushKey(i) : null));
+    this.hammering = keys.includes('touch');
+    this.tapText.forEach((t, i) => { const shown = !!keys[i] && keys[i] !== 'touch'; t.setVisible(shown); if (shown) t.setText(keys[i]); });
     if (!bind) return;
     const mid = Math.round((fighters[0].x + fighters[1].x) / 2);
     const x = Phaser.Math.Clamp(mid, this.view.scroll + 34, this.view.scroll + W - 34);
@@ -1723,6 +1739,7 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
         cam.shake(130, 0.008);
         this.callout(e.who, e.caught ? 'Caught!' : 'Shove!');
+        this.urge(e.who);
         break;
       case 'part':
         this.play('hit', 0.5);

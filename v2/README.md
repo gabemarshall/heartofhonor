@@ -157,6 +157,7 @@ spear beaten down low, tires badly and cannot dodge for a second.
 
 - **Leap:** after winning, double-tap thrust to spring at them. You can change height in the air, but it
   costs twice the heart rate of a thrust. The loser must raise their spear to meet it: in time is a parry.
+  Nothing on the screen says so: sometimes somebody in the street shouts that this is the moment (`urge` in `src/scene.js`).
 - **Slip:** when you are nearly beaten, your end of the meter flashes. Press dodge then to duck under. They
   stumble past, their heart races, and a thrust kills. Press too early, or while they have paused, and you are caught.
 

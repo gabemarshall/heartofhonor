@@ -17,6 +17,11 @@ const GRUNTS = 0.45;
 export const REARMED = ['Got it!', 'Mine!', 'Come here, you!', 'There you are!', 'Much better.', 'Again!', 'Missed me?', 'Right, then!', 'Where were we?', 'Still sharp!', 'Not done yet!', 'Ha!'];
 const SPOKEN = 0.4;
 
+/** To whoever has just shoved the other off balance, from somebody who can see that it will not last. All anyone is ever told about the leap. */
+export const NOW = ['Now!', 'Now! Now!', 'Go on!', "Don't stop there!", 'After them!', 'Quick!'];
+const URGED = 0.6;
+export const urge = (luck = Math.random) => (luck() < URGED ? pick(NOW, luck()) : null);
+
 /** When somebody throws a practice spear back. */
 export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 'That was my hat!', 'Here, have it back!'];
 // By what just happened: [chance that anyone speaks up, what they might say].

@@ -17,6 +17,8 @@ const CSS = `
 #touch .held{opacity:1}
 #touch .r{right:max(12px,env(safe-area-inset-right));border-radius:50%}
 #touch .thrust{width:84px;height:84px;bottom:max(16px,env(safe-area-inset-bottom))}
+#touch .beat{animation:beat .22s steps(2) infinite}
+@keyframes beat{0%{background:#a01616cc;border-color:#ffe9a0;transform:scale(1.08)}100%{background:#2b1b4299;border-color:#e8c9a080;transform:none}}
 #touch .dodge{width:68px;height:68px;bottom:max(16px,env(safe-area-inset-bottom));margin-right:92px}
 #touch .cry{width:44px;height:44px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px);margin-right:20px;font-size:18px;opacity:.7}
 #touch .top{top:max(8px,env(safe-area-inset-top),var(--hud,0px));height:44px;min-width:44px;padding:0 10px}
@@ -114,6 +116,7 @@ export function addTouch(scene) {
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;
+    thrust.classList.toggle('beat', playing && !!scene.hammering);
     const word = scene.recorder ? 'STOP' : 'II';
     if (menu.textContent !== word) menu.textContent = word;
     menu.style.display = playing || scene.online ? '' : 'none';
