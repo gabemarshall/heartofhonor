@@ -3,7 +3,7 @@
 // are ever told about it. No Phaser in here: scene.js and marshal.js do the showing.
 import { dice } from './following.js';
 
-export const FIRST = 14, SECOND = 104, DONE = 178; // ticks at which he turns to one, then the other, and is off
+export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'];
 

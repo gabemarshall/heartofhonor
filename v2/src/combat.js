@@ -226,7 +226,7 @@ export const TUNE = {
   winsNeeded: 5,
   winsNeededWounds: 3,
   readyTicks: 75,
-  heraldTicks: 215,    // before the first round of a fight that is announced: see `heralded`
+  heraldTicks: 345,    // before the first round of a fight that is announced: see `heralded`
   inHead: 45, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
   armOff: 7, surgeArmOff: 25, // chances in a hundred that a killing thrust to the body takes an arm with it, and that a lunge does. Only for show too.
   overTicks: 190,

@@ -4,7 +4,7 @@ import { ASKED, NEWCOMERS, TURNED, WEARS, speaks, wears } from './following.js';
 import { REALMS } from './realms/realms.js';
 import { pick } from './banter.js';
 
-const FIRST = 250;            // ticks into a fight before anyone says anything: the marshal goes first
+const FIRST = 385;            // ticks into a fight before anyone says anything: the marshal goes first
 const BETWEEN = [430, 950];   // and between one and the next
 const NEAR = 30;              // how close neighbours stand
 const SHY = -120;             // favour in the fight itself (combat.js) at which they are plainly hanging back

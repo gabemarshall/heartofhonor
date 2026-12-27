@@ -115,7 +115,7 @@ export class Marshal {
     let pose = 'stand', facing = 1;
     if (this.act === 'call') {
       if (!this.placed) { this.placed = true; this.x = mid; }
-      if (this.side !== null) { pose = t < 74 && Math.floor(t / 9) % 2 ? 'call1' : 'call0'; facing = this.side === 0 ? 1 : -1; }
+      if (this.side !== null) { pose = t < 110 && Math.floor(t / 9) % 2 ? 'call1' : 'call0'; facing = this.side === 0 ? 1 : -1; }
     } else if (this.act === 'come') {
       const off = mid - this.x;
       facing = Math.sign(off) || 1;

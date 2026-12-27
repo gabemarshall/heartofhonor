@@ -690,7 +690,7 @@ export class DuelScene extends Phaser.Scene {
     } else if (duel.heralded) lines = callNames(this.called);
     // Whoever they are up against may have something to say to that, or to show.
     const { style } = this.mind ?? {}, luck = Math.random();
-    this.flourish = luck < 0.35 ? { at: 118, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 124, does: { attack: 1 } } : null;
+    this.flourish = luck < 0.35 ? { at: 196, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 204, does: { attack: 1 } } : null;
     this.crier.ready(duel, lines);
   }
 
@@ -702,7 +702,7 @@ export class DuelScene extends Phaser.Scene {
       if (!this.marshal.here) this.marshal.call(); // something else came in the middle of it
       this.marshal.name(side);
       const { marshal } = this;
-      this.say(line, { on: { get x() { return marshal.x; }, tint: this.colors[side], lift: 15 }, lasts: 92 }); // above whatever the two of them shout
+      this.say(line, { on: { get x() { return marshal.x; }, tint: this.colors[side], lift: 15 }, lasts: 138 }); // above whatever the two of them shout
       this.village.cheer(side === 0 && this.gossip.on ? Math.max(0.1, 0.5 + this.company.word) : 0.6, side);
     }
   }
