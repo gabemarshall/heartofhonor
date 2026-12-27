@@ -30,6 +30,7 @@ import { Attract, INVITES } from './attract.js';
 import { LEANS, atLevel, makeBot } from './bots.js';
 import { Recorder, canShare, download } from './recorder.js';
 import { MenuView } from './menu.js';
+import { CREDITS, ORIGIN } from './credits.js';
 import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
@@ -371,11 +372,11 @@ export class DuelScene extends Phaser.Scene {
     this.seatText = [0, 1].map((i) => [0, 1].map((j) => this.text(W / 2 + (i ? 78 : -78), 98 + j * 12)));
     this.keepText = this.text(W / 2, 164 - LIFT, '', { color: 0xe8c9a0 }); // under the prompt for a rematch
     this.shelfText = [0, 1].map((i) => this.text(W / 2, 78 + i * 12, '', { color: 0xe8c9a0 }));
-    this.credits = [
-      this.text(W / 2, 92, 'Design & artwork  William Lawrence', { color: 0xe8c9a0 }),
-      this.text(W / 2, 101, 'Game Design by Gabe Marshall & Joe Figg', { color: 0xe8c9a0 }),
-      this.text(W / 2, 110, 'Music  Stephen Baker', { color: 0xe8c9a0 }),
-    ];
+    this.credits = CREDITS.flatMap(({ role, by }, i) => [
+      this.text(W / 2, 44 + i * 29, role, { color: 0xe8c9a0 }),
+      this.text(W / 2, 53 + i * 29, by, { size: 16 }),
+    ]);
+    this.credits.push(this.text(W / 2, 132, ORIGIN, { color: 0xe8c9a0 }));
   }
 
   // ---- screens ----
@@ -697,7 +698,6 @@ export class DuelScene extends Phaser.Scene {
     this.events.emit('framed');
     const title = this.mode === 'title' || !!this.act?.spec.card;
     this.dim.setVisible(title || this.mode === 'match');
-    this.credits.forEach((t) => t.setVisible(this.mode === 'match' || !!this.act?.spec.card));
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
     const { practice, me } = this.duel; // nobody keeps score against straw
@@ -733,8 +733,13 @@ export class DuelScene extends Phaser.Scene {
         { text: 'How to Play', go: () => this.openHelp() },
         ...(this.shelf.all().length ? [{ text: 'Saved Fights', go: () => this.openShelf() }] : []),
         { text: 'Options', go: () => this.openMenu('options') },
+        { text: 'Credits', go: () => this.openMenu('credits') },
         { text: 'Back', go: () => this.openAt('main', 'More') },
       ],
+    }),
+    credits: () => ({
+      back: () => this.openAt('more', 'Credits'),
+      items: [{ y: this.touching ? 143 : 160 - LIFT, h: 17, text: 'Back', go: () => this.openAt('more', 'Credits') }],
     }),
     practice: () => ({
       y: 72,
@@ -866,8 +871,9 @@ export class DuelScene extends Phaser.Scene {
     if (name === 'story') this.runText.setText(this.record);
     this.logo.setVisible(['title', 'main', 'more', 'options', 'story', 'practice'].includes(name) || !!this.act?.spec.card);
     const shelf = name === 'saved' || name === 'video';
-    this.sheet.setVisible(shelf || name === 'help' || name === 'paused').setAlpha(name === 'help' ? 0.9 : shelf ? 0.8 : 0.6);
-    this.heading.setVisible(shelf || name === 'paused').setText(name === 'video' ? (this.video.size ? 'Your video' : 'It did not work') : shelf ? 'Saved Fights' : 'Paused').setY(shelf ? 22 : 40);
+    this.credits.forEach((t) => t.setVisible(name === 'credits'));
+    this.sheet.setVisible(shelf || ['help', 'credits', 'paused'].includes(name)).setAlpha(name === 'help' || name === 'credits' ? 0.9 : shelf ? 0.8 : 0.6);
+    this.heading.setVisible(shelf || name === 'credits' || name === 'paused').setText(name === 'credits' ? 'Credits' : name === 'video' ? (this.video.size ? 'Your video' : 'It did not work') : shelf ? 'Saved Fights' : 'Paused').setY(name === 'credits' ? 12 : shelf ? 22 : 40);
     this.showShelf();
     [this.big, this.sub].forEach((t) => t.setVisible(this.mode !== 'paused'));
     this.showHelp();

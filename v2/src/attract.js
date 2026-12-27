@@ -4,7 +4,7 @@ const SECOND = 1000;
 const FIRST = 20 * SECOND;    // on the title before the first show
 const AGAIN = 45 * SECOND;    // and between one and the next
 const LEFT = 90 * SECOND;     // on a menu, before whoever it was must have walked away
-const MENUS = ['main', 'more', 'options', 'story', 'map', 'practice', 'fallen'];
+const MENUS = ['main', 'more', 'options', 'credits', 'story', 'map', 'practice', 'fallen'];
 
 export class Attract {
   constructor() {
