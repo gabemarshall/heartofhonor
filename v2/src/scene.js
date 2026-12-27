@@ -599,7 +599,7 @@ export class DuelScene extends Phaser.Scene {
     const { me } = this.journey;
     this.dress([me, me ? 0 : 1]);
     this.duel = new CartRound();
-    this.wagon = new Wagon(this, this.duel, GROUND);
+    this.wagon = new Wagon(this, this.duel, GROUND, REALMS[from].name);
     this.shown = null;
     this.playMusic('battle');
     this.sfx.start();
@@ -1812,7 +1812,7 @@ export class DuelScene extends Phaser.Scene {
   say(str, { side, by, on, wait = 0, lasts = by ? 100 : 75 }) {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
-    const text = this.text(0, 0, str, { color: on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0 }).setVisible(false);
+    const text = this.text(0, 0, str, { color: by?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
     if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
     this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });
   }

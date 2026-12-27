@@ -10,13 +10,13 @@ const TINT = 0xe4d8e4;
 const PACE = { child: 1.75, child2: 1.8, elder: 0.8 };
 const MOST = 13;
 
-// By how much there was: nothing, a little, enough, a lot, all of it.
+// By how much there was: nothing, a little, enough, a lot, all of it. It was theirs to begin with, and they are more thankful than pleased with themselves.
 const SAID = [
-  ['Is that it?', 'Nothing!', 'Not a penny...', 'Oh well.', 'We go hungry, then.'],
-  ['A penny!', 'Is that all?', 'Better than none.', 'Look under there!', 'I found one!'],
-  ['That is my rent!', 'Bread tonight!', 'Over here!', 'Bless you!', 'I found three!'],
-  ['We eat tonight!', 'Look at it all!', 'Bless you!', 'My pockets are full!', 'My rent! All of it!'],
-  ['We are rich!', 'It is raining gold!', 'Bless you!', 'I could kiss you!', 'Three cheers!', 'New boots!', 'Meat on Sunday!'],
+  ['Nothing...', 'Not a penny.', 'Oh well.', 'You tried.', 'Thank you anyway.'],
+  ['A penny!', 'Every bit helps.', 'Better than none.', 'Look under there!', 'I found one!'],
+  ['Bread tonight!', 'This was ours!', 'Bless you!', 'That will help.', 'Bread for a week!', 'Over here!'],
+  ['We can eat again!', "That's my rent!", 'This was ours!', 'Seed corn for spring!', 'Bless you, knight!', 'You did this for us?'],
+  ["That's our winter!", 'My rent, all of it!', 'We can keep the farm!', 'You did this for us?', 'We will not forget!', 'Bless you, knight!'],
 ];
 export const PEASANTS = SAID;
 const RUNNING = ['The guards!', 'Run!', 'Leg it!', 'Horses!'];
@@ -123,7 +123,20 @@ export class Peasants {
   say(p, lines) {
     const { scene } = this, off = scene.view.planes.town.x;
     if (scene.speech.filter((s) => s.by).length > 1 || scene.speech.some((s) => s.by && Math.abs(s.by.x - p.x + off) < 80)) return;
-    scene.say(pick(lines, Math.random()), { by: { x: p.x - off, y: this.y }, lasts: 85 });
+    scene.say(pick(lines, Math.random()), { by: { x: p.x - off, y: this.y - (this.hurry ? 28 : 0) }, lasts: 85 });
+  }
+
+  /** The guards are in sight. Some go down the road, and some back over the fence, but nobody goes past them. */
+  scatter() {
+    this.fled = true;
+    this.people.forEach((p, i) => {
+      const { scroll } = this.scene.view;
+      if (p.x < scroll - 8 || p.x > scroll + 328) { p.does = 'watch'; return; }  // nor had they, and there they stay
+      if (p.up === STREET) { p.does = 'watch'; return; } // they had not come over yet, and now they will not
+      Object.assign(p, { does: 'fright', t: 0, wait: Math.floor(Math.random() * 26), over: i % 3 !== 0 || p.x > this.wagon.middle, up: 0 });
+    });
+    const loud = this.people.find((p) => p.does === 'fright');
+    if (loud) this.say(loud, RUNNING);
   }
 
   step(p) {
@@ -184,14 +197,23 @@ export class Peasants {
         break;
       case 'done':
         if (p.t % 25 === 0 && (p.want = this.spy(p))) { p.want.after = p; p.stand = null; p.up = 0; to('seek'); break; } // there is one more
-        if (this.hurry && this.t > 330) { to('flee'); if (Math.random() < 0.4) this.say(p, RUNNING); break; }
         if (p.t % 210 === 209 && Math.random() < 0.4) this.say(p, SAID[this.plenty]);
         p.up = this.glad(p) ? Math.max(0, Math.sin((p.t + p.gone) / 5)) * (2 + this.plenty) : 0;
         break;
-      case 'flee':
-        p.up = 0;
-        go(p.x < scene.view.scroll + 160 ? scene.view.scroll - 60 : scene.view.scroll + 380, 1.25);
+      case 'fright': // a look down the road, and then they are off
+        p.dir = 1;
+        if (p.t > 14) to(p.over ? 'vault' : 'flee');
         break;
+      case 'vault': {
+        const k = Math.min(1, p.t / 22);
+        p.dir = -1;
+        p.x -= 0.6;
+        p.up = STREET * k + Math.sin(k * Math.PI) * 12;
+        if (k === 1) { p.up = STREET; to('flee'); }
+        break;
+      }
+      case 'flee': go(scene.view.scroll - 60, 1.35); break;
+      case 'watch': p.dir = 1; break;
       default:
     }
   }
@@ -202,6 +224,8 @@ export class Peasants {
   frame(p) {
     const beat = (n) => Math.floor(p.gone / n) % 4;
     if (p.does === 'stoop') return p.t < 6 ? STOOP : p.t < 17 ? REACH : p.t < 24 || !p.purse || p.shown ? STOOP : HOLD;
+    if (p.does === 'fright' || p.does === 'watch') return SULK;
+    if (p.does === 'vault') return JUMP;
     if (p.does === 'climb') return p.wait > 0 ? SULK : JUMP;
     if (p.does === 'done') {
       if (p.load) return CARRY + 1;

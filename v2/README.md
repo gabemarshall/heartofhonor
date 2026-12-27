@@ -61,7 +61,7 @@ There is no story yet, and the King has no moves of his own.
 road on the map, and there are 35 seconds (`LIMIT`) to smash it while its guards are away. Nothing is lost by failing, and *Leave it be* on the pause menu goes round it.
 Its rules are `src/cart.js`: twelve pieces, each at a height and some way along. A blow lands on the nearest at its own height, or failing that the nearest of
 all, so there is no one way to do it; blows are weaker out of breath. Gold is hidden in every piece and spills when it goes. When it is over the people at the fence
-come over it for the gold (`src/peasants.js`), and how many come, how they take it and what the screen says are all there is to tell anyone how well they did (`plenty`,
+come over it for the gold (`src/peasants.js`), and if time ran out two guards come back, scatter them, and think better of a fight (`src/guards.js`; a thrust cuts it short). How many come, how they take it and what the screen says are all there is to tell anyone how well they did (`plenty`,
 0 to 4). With most of it recovered they are cheered at the start of the next fight. `src/wagon.js` draws the cart and all that comes off it. Its pictures, from `scripts/draw_cart.py`,
 are fetched when it is next on the road, and put away afterwards. The place is `src/realms/road.js`, which is not one of the realms and cannot be chosen.
 

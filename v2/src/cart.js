@@ -9,7 +9,9 @@ import { Practice } from './practice.js';
 
 export const LIMIT = 35 * 60;      // ticks to do it in
 const READY = 100;                 // ticks to look at it first
-const TALLY = 300;                 // and to look at what is left
+const TALLY = 300;                 // and to look at what is left...
+const STANDOFF = 640;              // ...which takes longer when its guards are back: see guards.js
+const ENOUGH = 260;                // from here a thrust moves things along
 export const NEAR = 188;           // where the near end stands
 export const BAY = 34;             // it is three of these long
 const TIP = 54;                    // how far in front of them a thrust gets
@@ -80,7 +82,8 @@ export class CartRound extends Practice {
       if (--this.wait === 0) this.emit('go');
     } else if (!this.done) {
       if (--this.clock <= 0) this.finish(false); // the clock does not stop for a blow landing
-    } else if (++this.after === TALLY) {
+    } else if (!this.told && (++this.after >= (this.done.smashed ? TALLY : STANDOFF) || (this.after > ENOUGH && a.attack))) {
+      this.told = true;
       this.t = 0;
       this.emit('tally', this.done);
     }

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CartRound, LIMIT } from '../src/cart.js';
 import { Journey, cartAfter } from '../src/story.js';
 import { PEASANTS } from '../src/peasants.js';
+import { WORDS } from '../src/guards.js';
 import { ROAD } from '../src/realms/road.js';
 import { REALMS } from '../src/realms/realms.js';
 
@@ -78,6 +79,13 @@ test('nothing is pressed for them, or counted against them, before it starts', (
 
 const box = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }; };
 
+test('the guards are given time to be seen, unless whoever is playing has seen enough', () => {
+  const after = (press) => { const r = new CartRound(); r.wait = 0; r.clock = 1; let n = 0; while (n++ < 2000) if (r.step(press && r.after > 40 ? { attack: 1 } : {}).some((e) => e.type === 'tally')) return n; return null; };
+  const [whole, short] = [after(false), after(true)];
+  assert.ok(whole > 600 && whole < 700, `${whole}`);
+  assert.ok(short > 240 && short < 300, `${short}`);
+});
+
 test('gold spills as the cart goes, never twice from the same place, and there is only more of it', () => {
   const { seen, r } = play(clever), spilt = seen.filter((e) => e.type === 'gold');
   assert.equal(spilt.length, r.pieces.length);
@@ -130,6 +138,8 @@ test('what people say over the gold can be read, and the road has all that a rea
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
   assert.equal(PEASANTS.length, 5);
+  const guards = Object.values(WORDS).map((w) => (typeof w === 'function' ? w('Highcrown') : w));
+  for (const line of guards) assert.ok(line.length <= 26 && [...line].every((c) => known.has(c)), line);
   for (const line of PEASANTS.flat()) assert.ok(line.length <= 21 && [...line].every((c) => known.has(c)), line);
   for (const k of ['clouds', 'air', 'wall', 'rail', 'sky', 'far', 'town']) assert.equal(typeof ROAD[k], typeof REALMS.green[k], k);
 });

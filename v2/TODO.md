@@ -97,3 +97,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 - Instead of counting down from 35, let the guards be heard and seen coming: a horn far off, then torches among the houses that grow nearer, people in the
   street looking round and shouting, hoofbeats getting louder, and at the end the guards themselves. The bar for what is left of the cart could stay.
+
+**A guard who blocks the road** (an idea, not decided)
+
+- Met on the map like the tax cart: one of the King's guards, and one quick round against him. He should not fight like the knights: a shield, perhaps.

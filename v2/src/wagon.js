@@ -3,6 +3,7 @@
 import { BAY, CartRound, NEAR } from './cart.js';
 import { pick } from './banter.js';
 import { Peasants } from './peasants.js';
+import { Guards } from './guards.js';
 
 const PAD = 6;                  // see draw_cart.py
 const DROP = 8;                 // how far a corner falls when its wheel goes
@@ -11,6 +12,7 @@ const MOST = 170;               // bits lying about, before the oldest are tidie
 const ALE = ['#c8862c', '#a0641c', '#e8b050'], FLOUR = ['#f2ead8', '#dccfb4'];
 const CHIPS = [0xdcb67c, 0xc4935a, 0xa06e42, 0x7d5236];
 const SPOT = [9, 17, 27];       // how high a blow lands
+const MARCH = 150;              // ticks after the horn before the guards are in sight
 const JOLT = { wheel: 1.2, gate: 0.7, side: 0.8, cover: 0.4, load: 0.8 };
 
 const TAXED = ['That is my barley in there!', 'There go my taxes!', 'Mind the ale!', 'Hit it for me!', 'One for the miller!', 'Down with the tax!', 'He took my best goose!', 'Put your back into it!', 'The other wheel!', 'Save me a plank!'];
@@ -19,7 +21,8 @@ const between = (a, b) => a + Math.random() * (b - a);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 export class Wagon {
-  constructor(scene, round, groundY) {
+  /** `realm`: the name of the last the knight has won. */
+  constructor(scene, round, groundY, realm) {
     Object.assign(this, { scene, round, y: groundY, t: 0, bits: [], sway: 0, push: 0, gust: 0, fell: [0, 0], fall: [0, 0], down: [0, 0], said: 0, leaks: 0 });
     const { add, children } = scene;
     // Behind the knight: the cart, then what lies about. In front of them: what lies nearer, and what flies.
@@ -56,10 +59,11 @@ export class Wagon {
     this.bar = add.graphics().setScrollFactor(0);
     [this.time, this.bar].forEach((o) => children.moveBelow(o, scene.sheet)); // which covers them when it is paused
     this.peasants = new Peasants(scene, this, this.folk, groundY);
+    this.guards = new Guards(scene, this.folk, groundY, realm);
     this.made = [this.shadow, this.back, this.rig, this.spokes, this.folk, this.near, this.time, this.bar];
   }
 
-  destroy() { this.peasants.destroy(); this.made.forEach((o) => o.destroy(true)); this.bits = []; }
+  destroy() { this.peasants.destroy(); this.guards.destroy(); this.made.forEach((o) => o.destroy(true)); this.bits = []; }
 
   // ---- what it sounds like ----
 
@@ -359,7 +363,13 @@ export class Wagon {
     if (left.length) this.shadow.setPosition(NEAR + (left[0] + left.at(-1) + 1) * BAY / 2, this.y).setSize((left.at(-1) - left[0] + 1) * BAY + 2, 3).setOrigin(0.5);
     for (const { img, x, up } of this.bits) img.setPosition(x, this.y - up);
     if (round.done && !this.rushed && round.after > (round.done.smashed ? 50 : 24)) { this.rushed = true; this.peasants.rush(round.done.plenty, !round.done.smashed); }
+    if (round.done && !round.done.smashed && !this.guards.here && round.after > MARCH) {
+      this.guards.march();
+      this.peasants.scatter();
+      if (scene.mode === 'play') scene.big.setText(''); // so that what they say can be read
+    }
     this.peasants.draw(ticks);
+    this.guards.draw(ticks);
     if (round.done?.smashed && round.after > 45) scene.knights[0].celebrate();
     this.drawClock();
   }
