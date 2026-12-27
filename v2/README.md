@@ -57,6 +57,12 @@ not the match, since phones close games by themselves. A fight picked up from it
 
 There is no story yet, and the King has no moves of his own.
 
+**The tax cart:** after the first fight of the story, and as an opponent in Practice, there is the King's tax cart to smash in 35 seconds (`LIMIT`). Nothing is lost
+by failing, and *Leave it be* on the pause menu goes round it. The best time is remembered, and whoever smashes it is cheered at the start of the next fight.
+Its rules are `src/cart.js`: twelve pieces, each at a height and some way along. A blow lands on the nearest at its own height, or failing that the nearest of
+all, so there is no one way to do it; blows are weaker out of breath. `src/wagon.js` draws it and all that comes off it. Its pictures, from `scripts/draw_cart.py`, are fetched
+when the first fight is won and put away when the round is over. `OUTINGS` in `src/story.js` says where on the road such rounds come.
+
 **Arenas:** the village, eleven realms and the throne room, or random, chosen for practice or a room online beside the weather. Whoever makes the room chooses (`venue` is
 what they asked for, `arena` what it turned out to be). They change nothing but the picture. Each realm is a few painters in `src/realms/realms.js`, using
 the kit in `brush.js`, and `setArena` in `src/scene.js` takes one down and puts up the next. The map hides the next realm going up, so that

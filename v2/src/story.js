@@ -44,6 +44,9 @@ export function trial(me, step, seed = 0) {
   return { step, key, foe, ...temper(me, step, seed), skill: LADDER[step], timid: step < 2, weather: natural(key) };
 }
 
+// What there is to do on the road besides fighting, by how many realms are behind them. Nothing is lost by doing it badly.
+export const OUTINGS = { 1: 'cart' };
+
 const KEY = 'heart-of-honor-story';
 const SEEDS = 1e5;
 const WINS = 3; // rounds to a match
@@ -56,13 +59,16 @@ export class Journey {
     try { this.box = box ?? localStorage; } catch { this.box = null; }
     // `spared`: has had the one mercy. `best`: most realms won in a run that is over. `perfect`: has taken the crown without mercy, some time.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
-    Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false });
+    // `outed`: how many realms were behind them at the last of OUTINGS they have been through. `feats`: their best time at each, in ticks, from any run.
+    Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {} });
     try {
-      const { me, step, seed, spared, fight, best, crowned, perfect } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
       if (whole(step, LADDER.length)) this.step = step;
       if (whole(seed, SEEDS)) this.seed = seed;
       this.spared = spared === true;
+      this.outed = whole(outed, LADDER.length) ? outed : fight ? this.step : 0; // in the middle of a fight kept from before there were any
+      for (const k of Object.values(OUTINGS)) if (whole(feats?.[k], 1e6)) this.feats[k] = feats[k];
       this.crowned = crowned === true;
       this.perfect = perfect === true;
       this.best = this.crowned ? LADDER.length : whole(best, LADDER.length + 1) ? best : 0;
@@ -84,8 +90,8 @@ export class Journey {
   }
 
   save() {
-    const { me, step, seed, spared, fight, best, crowned, perfect } = this;
-    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect })); } catch { /* private browsing */ }
+    const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect, outed, feats })); } catch { /* private browsing */ }
   }
 
   /** Where the fight has got to. `live`: a round is starting, and not just over. */
@@ -96,10 +102,22 @@ export class Journey {
   /** The run is over, however it went, and the next one would start from the beginning. */
   end() {
     this.best = Math.max(this.best, this.step);
-    Object.assign(this, { step: 0, spared: false, fight: null, seed: Math.floor(Math.random() * SEEDS) });
+    Object.assign(this, { step: 0, spared: false, fight: null, outed: 0, seed: Math.floor(Math.random() * SEEDS) });
   }
 
   get trial() { return trial(this.me, this.step, this.seed); }
+  /** Which of OUTINGS is waiting for them before the next fight, if any. */
+  get outing() { return this.outed < this.step ? OUTINGS[this.step] ?? null : null; }
+
+  /** They have been through it, or gone round it. */
+  passed() { this.outed = this.step; this.save(); }
+
+  /** How long they took over one of OUTINGS, or null if they did not manage it. Says what their best is. */
+  feat(kind, ticks) {
+    if (ticks !== null && !(this.feats[kind] <= ticks)) { this.feats[kind] = ticks; this.save(); }
+    return this.feats[kind];
+  }
+
   get under() { return this.step > 0 || this.spared || !!this.fight; }
 
   /** They won. Null, or if that was the King, { perfect }, and the road starts again from the beginning. */

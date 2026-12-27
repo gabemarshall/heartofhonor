@@ -87,3 +87,8 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Then:* a link that opens a fight, and a few of the best each week, on the website and wherever else we post, picked by a person.
   - *Beware:* a saved fight carries its own copy of the rules, which is code. Never run a copy that came from somebody else: the server
     must keep each version of the rules itself, and a fight sent in only says which one it needs.
+
+**More rounds like the tax cart** (Will's idea; `OUTINGS` in `src/story.js` says where on the road they come)
+
+- *Rotten fruit, after the second fight:* a mob of children facing you and throwing it, not people at the rail. Dodge, walk or sprint clear of it. The next knight is the first who may throw a spear.
+- *Rings, after the third:* hung at different heights, some swinging, to throw spears through. The further off you stand, the more each is worth.
