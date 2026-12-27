@@ -574,5 +574,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "1faf99d7ff68e05611ae5b0e383100b02d924bb7",
+  "date": "2026-12-27",
+  "title": "Whoever is watching can cheer for either knight with one button, or jeer at the other",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.676243,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.631,
+   "plain": 0.947,
+   "street": 1.02,
+   "snow": 1.173,
+   "rain": 1.065,
+   "thunderstorm": 1.094,
+   "fog": 0.929,
+   "city": 1.101,
+   "throne": 0.969
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]

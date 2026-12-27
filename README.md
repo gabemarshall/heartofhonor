@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | Whoever is watching can cheer for either knight with one button, or jeer at the other | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-27 | Every realm hangs its own banner in its streets | 12.1 | 18.5 | 24.7 | 1.67 | 46 |
 | 2026-12-27 | Rounds won and lost are counted over a run, and now and then the marshal gives the tally | 12.1 | 18.5 | 24.7 | 1.67 | 46 |
 | 2026-12-27 | The key to hammer is the one in their hands, and the leap is hinted at by somebody shouting | 12.1 | 18.5 | 24.7 | 1.67 | 46 |
