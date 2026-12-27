@@ -250,5 +250,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "b66137550d8a5fbe65db34f6f664d1f6dcfa087f",
+  "date": "2026-12-27",
+  "title": "The King's tax cart, to be smashed to firewood after the first fight of the story",
+  "art": 12.072987999999993,
+  "most": 18.462747999999998,
+  "sound": 24.694784,
+  "download": 1.654413,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.359,
+   "plain": 0.574,
+   "street": 0.654,
+   "snow": 0.751,
+   "rain": 0.694,
+   "thunderstorm": 0.7,
+   "fog": 0.584,
+   "city": 0.66,
+   "throne": 0.645
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]

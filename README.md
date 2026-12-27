@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | The King's tax cart, to be smashed to firewood after the first fight of the story | 12.1 | 18.5 | 24.7 | 1.65 | 46 |
 | 2026-12-27 | The credits have a page of their own, under More | 12.1 | 18.5 | 24.7 | 1.65 | 46 |
 | 2026-12-26 | Trumpets for whoever beats the King, fetched only when that fight begins | 12.1 | 18.5 | 24.7 | 1.65 | 46 |
 | 2026-12-26 | Brought down by the legs, half of them now sit and scoot along instead of kneeling | 12.1 | 18.5 | 24.7 | 1.65 | 46 |
