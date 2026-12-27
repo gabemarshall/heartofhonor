@@ -1,4 +1,4 @@
-// The King's tax cart, to be smashed to firewood before the time is up. It comes after the first fight of the story, and nowhere else: it is a treat for winning that.
+// The King's tax cart, met on the road between two realms, to be smashed to firewood before its guards are back with fresh horses.
 // These are its rules, with no Phaser; src/wagon.js draws it. One knight has the yard to themselves, with the same moves as in a duel (see
 // practice.js), and the cart stands where the dummy would. It runs on one machine only.
 //
@@ -9,7 +9,7 @@ import { Practice } from './practice.js';
 
 export const LIMIT = 35 * 60;      // ticks to do it in
 const READY = 100;                 // ticks to look at it first
-const TALLY = 170;                 // and to look at what is left
+const TALLY = 300;                 // and to look at what is left
 export const NEAR = 188;           // where the near end stands
 export const BAY = 34;             // it is three of these long
 const TIP = 54;                    // how far in front of them a thrust gets
@@ -20,6 +20,10 @@ const THROWN = 2;
 const HELMET = 0.7;
 const WEARY = 0.7;                // what is left of any of them out of breath
 const SHAKY = 2;                   // with no more than this left in it, all the rest comes down together
+
+/** Gold hidden about it, by the piece. It spills when that piece is gone. */
+const GOLD = { gate: 1, side: 3, cover: 1, wheel: 2, load0: 8, load1: 8, load2: 14 };
+const worth = (name) => GOLD[name] ?? GOLD[name.replace(/\d/, '')];
 
 const LOW = [0], MID = [1], HIGH = [2], EITHER = [1, 2];
 /** name: heights, from, to, blows it can take, bay */
@@ -37,6 +41,7 @@ export class CartRound extends Practice {
     this.cart = true;
     this.pieces = Object.entries(PIECES).map(([name, [heights, from, to, hp, bay]]) => ({ name, heights, from, to, hp, full: hp, bay }));
     this.whole = this.left;
+    this.gold = 0;          // spilled so far
     this.wait = READY;
     this.clock = LIMIT;
     this.done = null;       // once it is over: { smashed, t }, where `t` is how long it took
@@ -51,6 +56,17 @@ export class CartRound extends Practice {
   get ruin() { return 1 - this.left / this.whole; }
   /** Where the camera looks: from them to the middle of what is left. */
   get eyes() { return [this.fighters[0].x, NEAR + 62]; }
+
+  /** What there is for the people whose it was: 0 for nothing, then a little, enough, a lot, and 4 for all of it. */
+  get plenty() {
+    const share = this.gold / this.pieces.reduce((n, p) => n + worth(p.name), 0);
+    return share === 0 ? 0 : share < 0.3 ? 1 : share < 0.6 ? 2 : share < 1 ? 3 : 4;
+  }
+
+  spill(p) {
+    this.gold += worth(p.name);
+    this.emit('gold', { n: worth(p.name), at: NEAR + (p.from + p.to) / 2 });
+  }
 
   piece(name) { return this.pieces.find((p) => p.name === name); }
 
@@ -136,6 +152,7 @@ export class CartRound extends Practice {
     if (p.hp < 0.15) p.hp = 0; // hanging by a splinter
     this.emit('chop', { name: p.name, at: NEAR + (p.from + p.to) / 2, stage: CartRound.stage(p), blow: how.x !== undefined, ...how });
     if (p.hp > 0) return;
+    this.spill(p);
     const { name, bay } = p, of = (k) => this.piece(k + bay);
     if (name.startsWith('wheel')) {
       // Down it comes on that corner, and nothing on it likes that.
@@ -151,7 +168,8 @@ export class CartRound extends Practice {
 
   finish(smashed) {
     if (this.done) return;
-    this.done = { smashed, t: LIMIT - this.clock, ruin: smashed ? 1 : this.ruin };
+    if (smashed) this.standing.forEach((p) => this.spill(p));
+    this.done = { smashed, t: LIMIT - this.clock, plenty: this.plenty };
     if (smashed) {
       this.emit('smashed', { rest: this.standing.map((p) => p.name) });
       this.pieces.forEach((p) => { p.hp = 0; });

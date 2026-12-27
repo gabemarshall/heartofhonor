@@ -20,6 +20,7 @@ import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { REALMS, placeName } from './realms/realms.js';
 import { ARENAS, ORDER, pickArena } from './realms/list.js';
+import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
@@ -256,11 +257,11 @@ export class DuelScene extends Phaser.Scene {
     ];
   }
 
-  /** Go and fight somewhere else: one of ARENAS, but not random. */
+  /** Go and fight somewhere else: one of ARENAS, but not random. Or 'road', between two of them. */
   setArena(key = 'village') {
-    if (key === this.arena || !(Object.hasOwn(REALMS, key) || key === 'village')) return;
+    if (key === this.arena || !(Object.hasOwn(REALMS, key) || key === 'village' || key === 'road')) return;
     this.arena = key;
-    this.realm = REALMS[key] ?? null;
+    this.realm = key === 'road' ? ROAD : REALMS[key] ?? null;
     const { children, textures } = this;
     this.speech.forEach((line) => { line.t = 9999; }); // whoever said it is not here
     this.throwers.clear();
@@ -283,7 +284,7 @@ export class DuelScene extends Phaser.Scene {
     this.light = new Light(this, W, 180, GROUND, this.lamps, this.view.planes.town);
     this.light.parts.forEach((o, i) => children.moveTo(o, at + i));
     this.air = this.realm && new Air(this, this.realm.air);
-    this.air?.bits.forEach(({ img }) => { if (this.air.k.glow) children.moveAbove(img, this.light.bolt); else children.moveBelow(img, this.light.above); });
+    this.air?.bits.forEach(({ img }) => { if (this.air.k.glow) children.moveTo(img, children.getIndex(this.light.bolt) + 1); else children.moveBelow(img, this.light.above); });
     this.weather.rehang({ town: this.view.planes.town, light: this.light.above });
     this.shown = null; // the picture cuts to it
   }
@@ -295,13 +296,16 @@ export class DuelScene extends Phaser.Scene {
     b.done(this);
   }
 
-  /** The turf and what lies under it, in the realm's own colours. Indoors it is marble, with a carpet. */
+  /** The turf and what lies under it, in the realm's own colours. Indoors it is marble, with a carpet, and a road is a road. */
   paintGround() {
     const source = this.textures.get('ground').getSourceImage(), canvas = document.createElement('canvas');
     Object.assign(canvas, { width: source.width, height: source.height });
-    const c = canvas.getContext('2d', { willReadFrequently: true }), { ground } = this.realm;
+    const c = canvas.getContext('2d', { willReadFrequently: true }), { ground, track } = this.realm;
     c.drawImage(source, 0, 0);
-    if (ground) {
+    if (track) {
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      paintTrack(c, track);
+    } else if (ground) {
       const image = c.getImageData(0, 0, canvas.width, canvas.height), d = image.data;
       for (let i = 0; i < d.length; i += 4) {
         if (!d[i + 3]) continue;
@@ -468,7 +472,7 @@ export class DuelScene extends Phaser.Scene {
     this.applause = false;
     this.sfx.cheer();
     this.village.cheer(1);
-    this.heckle(() => 'The one who smashed the cart!');
+    this.heckle(() => 'That one got our gold back!');
   }
 
   keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }
@@ -584,13 +588,13 @@ export class DuelScene extends Phaser.Scene {
     const came = await this.fetchCart();
     this.fetching = false;
     if (this.page !== page) return; // they have gone elsewhere meanwhile
-    if (!came) { this.openMap(from); return; }
+    if (!came) { this.openMap(from, true); return; }
     this.leaveCart();
     this.trial = this.beaten = this.spar = this.bot = null;
     this.outing = { from };
-    this.setArena(from);
+    this.setArena('road');
     this.controls.seats.solo(performance.now());
-    this.takeField(natural(from));
+    this.takeField('none');
     this.tape = this.last = null;
     const { me } = this.journey;
     this.dress([me, me ? 0 : 1]);
@@ -601,7 +605,7 @@ export class DuelScene extends Phaser.Scene {
     this.sfx.start();
     this.show();
     this.big.setText("The King's tax cart").setTint(0xffffff);
-    this.sub.setText('Smash it before the guards come');
+    this.sub.setText('Its guards have gone for fresh horses');
   }
 
   leaveCart() {
@@ -613,24 +617,40 @@ export class DuelScene extends Phaser.Scene {
   travel(from = null) {
     const { journey } = this;
     if (!journey.outing) { this.openMap(from); return; }
-    this.startCart(from ?? road(journey.me)[journey.step - 1]);
+    this.meetCart(from ?? road(journey.me)[journey.step - 1]);
+  }
+
+  /** Half way to the next realm something is coming the other way. */
+  meetCart(from) {
+    const { me, step, trial } = this.journey;
+    this.fetchCart(); // so that it is here by the time they are
+    this.toTitle('main', 'road'); // the map hides it
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, meet: () => {
+      this.mapText[1].setText("The King's tax cart!");
+      this.time.delayedCall(700, () => this.page === 'meeting' && this.startCart(from));
+    } });
+    this.openMenu('meeting');
+    this.mapText[0].setText(`The road to ${REALMS[trial.key].name}`).setTint(0xffe9a0).setY(this.mapY + 12);
+    this.mapText[1].setText('').setY(this.mapY + 28);
   }
 
   /** Past the cart, smashed or not. */
   pass() {
     const { from } = this.outing;
     this.journey.passed();
-    this.openMap(from);
+    this.openMap(from, true);
   }
 
-  /** It is firewood, or the guards are here. */
-  tally({ smashed, t, ruin }) {
+  /** It is firewood, or the guards are here. What people say of it is all there is to tell them how much they got back. */
+  tally({ smashed, t, plenty }) {
     const best = this.journey.feat('cart', smashed ? t : null), time = (n) => `${(n / 60).toFixed(1)} seconds`;
-    this.applause = smashed;
+    this.applause = plenty > 2;
     this.mode = 'match';
     this.show();
-    this.big.setText(smashed ? 'Firewood!' : 'It got away').setTint(smashed ? 0xffd84a : 0xffb050);
-    this.sub.setText(smashed ? `${time(t)}${best === t ? '. Your best yet' : `. Your best is ${time(best)}`}` : ruin > 0 ? `You smashed ${Math.min(99, Math.round(100 * ruin))}% of it` : 'Without a scratch on it');
+    const { name } = wearer(this.journey.me);
+    this.big.setText(['Not a penny', 'A few coins', `Thank you, ${name}`, `Bless you, ${name}!`, `Long live ${name}!`][plenty]).setTint([0x9a8ca8, 0xe8c9a0, 0xffe9a0, 0xffd84a, 0xffd84a][plenty]);
+    this.sub.setText(smashed ? `Every last coin, in ${time(t)}${best === t ? ', your best yet' : ''}`
+      : ['They had hoped for more', 'Not enough to go round', 'Some of them will eat well this winter', 'Most of it is back where it came from'][plenty]);
   }
 
   /** Puts `side` in the practice yard, with the dummy where the other would stand. */
@@ -948,8 +968,9 @@ export class DuelScene extends Phaser.Scene {
     this.menu.open(screen ? { at, ...screen } : null);
     if (name === 'main' && !this.carrying) this.playMusic('battle');
     if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
-    if (name !== 'map') this.map.close();
-    this.mapText.forEach((t) => t.setVisible(name === 'map'));
+    const mapped = name === 'map' || name === 'meeting';
+    if (!mapped) this.map.close();
+    this.mapText.forEach((t) => t.setVisible(mapped));
     this.mercy.setVisible(name === 'map');
     this.runText.setVisible(name === 'story' || name === 'fallen').setY(name !== 'story' ? 96 : this.touching ? 140 : 126);
     if (name === 'story') this.runText.setText(this.record);
@@ -1053,13 +1074,13 @@ export class DuelScene extends Phaser.Scene {
     this.openAt('main', 'Play Now');
   }
 
-  /** `from`: the realm they have just won, if they are on their way from it. */
-  openMap(from = null) {
+  /** `from`: the realm they have just won, if they are on their way from it, and `half` if they are half way already. */
+  openMap(from = null, half = false) {
     const { me, step, trial } = this.journey, realm = REALMS[trial.key];
     this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
     this.trial = trial;
     this.dress([me, trial.foe]);
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from });
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
     const { fight, spared } = this.journey;
@@ -1223,6 +1244,7 @@ export class DuelScene extends Phaser.Scene {
       else if (front && (sys.has('record') || sys.has('reel'))) this.startDemo(sys.has('record'), sys.has('reel') ? REEL : ACTS);
       else if (sys.has('help') && ['title', 'main', 'more', 'paused'].includes(this.page)) this.openHelp();
       else if (this.page === 'title') { if (sys.has('any') && !sys.has('mute') && !sys.has('pause')) this.begin(); }
+      else if (this.page === 'meeting') { /* the map is telling them something: there is nothing to choose */ }
       else if (this.menu.big !== this.touching) { // they have picked up something else to play with
         const { at } = this.menu.menu;
         this.openMenu(this.page);
@@ -1753,7 +1775,7 @@ export class DuelScene extends Phaser.Scene {
         if (this.trial && !this.act) {
           if (e.who === 0) {
             this.beaten = { key: this.trial.key, end: this.journey.won() };
-            if (this.journey.outing) this.fetchCart(); // so that it is here by the time they are
+            if (this.journey.outing) this.fetchCart(); // the tax cart is on the road ahead
           }
           else this.fell = this.journey.lost();
         }

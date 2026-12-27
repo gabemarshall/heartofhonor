@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CartRound, LIMIT } from '../src/cart.js';
-import { Journey } from '../src/story.js';
+import { Journey, cartAfter } from '../src/story.js';
+import { PEASANTS } from '../src/peasants.js';
+import { ROAD } from '../src/realms/road.js';
+import { REALMS } from '../src/realms/realms.js';
 
 /** Plays it through. `way` is given the round, the knight and the tick, and says what is pressed. */
 const play = (way) => {
@@ -32,13 +35,14 @@ test('fought well it is firewood in time, more ways than one', () => {
     assert.ok(end.smashed);
     assert.ok(end.t > 15 * 60 && end.t < LIMIT, `${end.t} ticks`);
     assert.equal(end.r.standing.length, 0);
+    assert.equal(end.plenty, 4);
   }
 });
 
 test('hammering at one height does most of it, and standing about does nothing', () => {
-  for (const guard of [1, 2]) { const { smashed, ruin } = play(mash(guard)); assert.ok(!smashed && ruin > 0.7, `${ruin}`); }
+  for (const guard of [1, 2]) { const { smashed, plenty, r } = play(mash(guard)); assert.ok(!smashed && r.ruin > 0.7 && plenty >= 2 && plenty < 4, `${r.ruin}, ${plenty}`); }
   const idle = play(() => ({}));
-  assert.deepEqual([idle.smashed, idle.ruin, idle.t], [false, 0, LIMIT]);
+  assert.deepEqual([idle.smashed, idle.r.ruin, idle.t, idle.plenty], [false, 0, LIMIT, 0]);
 });
 
 test('given long enough, any height gets through all of it', () => {
@@ -74,32 +78,60 @@ test('nothing is pressed for them, or counted against them, before it starts', (
 
 const box = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }; };
 
-test('it comes once a run, after the first fight, and waits for anyone who leaves', () => {
-  const b = box(), j = new Journey(b);
-  j.begin(0);
-  assert.equal(j.outing, null);
-  j.won();
-  assert.equal(j.outing, 'cart');
-  assert.equal(new Journey(b).outing, 'cart');
-  j.passed();
-  assert.equal(new Journey(b).outing, null);
-  j.won();
-  assert.equal(j.outing, null);
-  j.begin(0);
-  j.won();
-  assert.equal(j.outing, 'cart', 'and again on the next run');
+test('gold spills as the cart goes, never twice from the same place, and there is only more of it', () => {
+  const { seen, r } = play(clever), spilt = seen.filter((e) => e.type === 'gold');
+  assert.equal(spilt.length, r.pieces.length);
+  assert.equal(spilt.reduce((n, e) => n + e.n, 0), r.gold);
+  const half = new CartRound(), was = [half.plenty];
+  for (const p of half.pieces) { half.spill(p); was.push(half.plenty); }
+  assert.deepEqual(was, [...was].sort());
+  assert.deepEqual([...new Set(was)], [0, 1, 2, 3, 4]);
 });
 
-test('the best time outlives a run, and a run from before there was a cart is not sent back to it', () => {
+test('it is met once a run, after two to four fights, oftenest after two, and waits for anyone who leaves', () => {
+  const n = { 2: 0, 3: 0, 4: 0 };
+  for (let seed = 0; seed < 2000; seed++) n[cartAfter(seed)]++;
+  assert.equal(n[2] + n[3] + n[4], 2000);
+  assert.ok(n[2] > n[3] && n[3] > n[4] && n[4] > 200, JSON.stringify(n));
+  for (const seed of [0, 1, 2, 3, 4, 5, 77]) {
+    const b = box(), j = new Journey(b), met = [];
+    j.begin(0, seed);
+    for (let step = 0; step < 11; step++) {
+      if (j.outing) {
+        assert.equal(new Journey(b).outing, 'cart');
+        met.push(j.step);
+        j.passed();
+        assert.equal(new Journey(b).outing, null);
+      }
+      j.won();
+    }
+    assert.deepEqual(met, [cartAfter(seed)]);
+  }
+});
+
+test('the best time outlives a run, and nobody meets it twice, or in the middle of a fight', () => {
   const b = box(), j = new Journey(b);
   assert.equal(j.feat('cart', null), undefined);
   assert.equal(j.feat('cart', 1500), 1500);
   assert.equal(j.feat('cart', 1800), 1500);
   j.begin(3);
   assert.equal(new Journey(b).feat('cart', 1200), 1200);
-  const old = box();
-  old.setItem('heart-of-honor-story', JSON.stringify({ me: 0, step: 1, seed: 5, fight: { wins: [1, 0], round: 2, live: false } }));
-  assert.deepEqual([new Journey(old).outing, new Journey(old).fight.wins], [null, [1, 0]]);
+  const kept = (more) => { const old = box(); old.setItem('heart-of-honor-story', JSON.stringify({ me: 0, step: 2, seed: 0, ...more })); return new Journey(old); };
+  assert.equal(cartAfter(0), 2);
+  assert.equal(kept({}).outing, 'cart');
+  assert.equal(kept({ outed: 1 }).outing, null, 'met when it came after the first fight');
+  const fighting = kept({ fight: { wins: [1, 0], round: 2, live: false } });
+  assert.deepEqual([fighting.outing, fighting.fight.wins], [null, [1, 0]]);
+  fighting.won();
+  assert.equal(fighting.outing, null);
+});
+
+test('what people say over the gold can be read, and the road has all that a realm needs', () => {
+  const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
+  const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
+  assert.equal(PEASANTS.length, 5);
+  for (const line of PEASANTS.flat()) assert.ok(line.length <= 21 && [...line].every((c) => known.has(c)), line);
+  for (const k of ['clouds', 'air', 'wall', 'rail', 'sky', 'far', 'town']) assert.equal(typeof ROAD[k], typeof REALMS.green[k], k);
 });
 
 test('every picture the cart is drawn with is there', () => {

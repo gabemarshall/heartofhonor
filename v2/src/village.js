@@ -25,7 +25,7 @@ const FOLK = [
   { x: 346, look: 'elder', zeal: 0.2 }, { x: 361, look: 'maid', zeal: 0.7 }, { x: 386, look: 'child', zeal: 1 },
   { x: 424, look: 'smith', zeal: 0.6 }, { x: 440, look: 'maid2', zeal: 0.7 }, { x: 488, look: 'hood', zeal: 0.3 }, { x: 503, look: 'farmer', zeal: 0.8 }, { x: 518, look: 'child2', zeal: 0.9 },
 ];
-const LOOKS = {
+export const LOOKS = {
   smith: { tall: 21, wide: 7, top: '#6b4a3c', apron: '#3d2a2a', legs: '#2a1c28', hat: null, hair: '#2b1a1c' },
   farmer: { tall: 20, wide: 6, top: '#56603f', legs: '#352433', hat: '#8a6b42' },
   hood: { tall: 20, wide: 6, top: '#4d3a5e', robe: true, hat: 'hood' },
@@ -35,7 +35,7 @@ const LOOKS = {
   child: { tall: 14, wide: 5, top: '#7d5a34', legs: '#352433', hair: '#7a5a30' },
   child2: { tall: 13, wide: 5, top: '#4b6350', legs: '#352433', hair: '#3a221e' },
 };
-const SKIN = '#b98a72';
+export const SKIN = '#b98a72';
 const TORCHES = [-68, 78, 242, 400];
 const FW = 18;                       // villager frame size
 const FH = 32;

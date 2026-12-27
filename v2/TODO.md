@@ -88,10 +88,10 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Beware:* a saved fight carries its own copy of the rules, which is code. Never run a copy that came from somebody else: the server
     must keep each version of the rules itself, and a fight sent in only says which one it needs.
 
-**More rounds like the tax cart** (Will's idea; `OUTINGS` in `src/story.js` says where on the road they come)
+**More rounds like the tax cart** (Will's idea. They could be met on the map as the cart is: `OUTINGS` in `src/story.js`)
 
-- *Rotten fruit, after the second fight:* a mob of children facing you and throwing it, not people at the rail. Dodge, walk or sprint clear of it. The next knight is the first who may throw a spear.
-- *Rings, after the third:* hung at different heights, some swinging, to throw spears through. The further off you stand, the more each is worth.
+- *Rotten fruit, before the knights start throwing spears:* a mob of children facing you and throwing it, not people at the rail. Dodge, walk or sprint clear of it.
+- *Rings:* hung at different heights, some swinging, to throw spears through. The further off you stand, the more each is worth.
 
 **The tax cart without a clock** (an idea, not decided)
 

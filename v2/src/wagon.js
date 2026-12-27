@@ -2,6 +2,7 @@
 // somebody is about to meet it, and put away afterwards: see fetchCart in scene.js. They are drawn by scripts/draw_cart.py.
 import { BAY, CartRound, NEAR } from './cart.js';
 import { pick } from './banter.js';
+import { Peasants } from './peasants.js';
 
 const PAD = 6;                  // see draw_cart.py
 const DROP = 8;                 // how far a corner falls when its wheel goes
@@ -26,8 +27,9 @@ export class Wagon {
     this.back = add.container(0, 0);
     this.rig = add.container(NEAR, groundY);
     this.spokes = add.container(NEAR, groundY);
+    this.folk = add.container(0, 0);
     this.near = add.container(0, 0);
-    for (const o of [this.shadow, this.back, this.rig, this.spokes]) children.moveBelow(o, scene.knights[0].shadow);
+    for (const o of [this.shadow, this.back, this.rig, this.spokes, this.folk]) children.moveBelow(o, scene.knights[0].shadow);
     children.moveBelow(this.near, scene.ground.img);
 
     this.art = {};
@@ -53,10 +55,11 @@ export class Wagon {
     this.time = scene.text(160, 6, '', { size: 16 });
     this.bar = add.graphics().setScrollFactor(0);
     [this.time, this.bar].forEach((o) => children.moveBelow(o, scene.sheet)); // which covers them when it is paused
-    this.made = [this.shadow, this.back, this.rig, this.spokes, this.near, this.time, this.bar];
+    this.peasants = new Peasants(scene, this, this.folk, groundY);
+    this.made = [this.shadow, this.back, this.rig, this.spokes, this.folk, this.near, this.time, this.bar];
   }
 
-  destroy() { this.made.forEach((o) => o.destroy(true)); this.bits = []; }
+  destroy() { this.peasants.destroy(); this.made.forEach((o) => o.destroy(true)); this.bits = []; }
 
   // ---- what it sounds like ----
 
@@ -76,15 +79,36 @@ export class Wagon {
   // ---- bits ----
 
   /** Something comes off, at x in the world and `up` from the grass. `way` is what sort of thing it is: drop, float or roll. */
-  toss(frame, x, up, { vx = between(-1.3, 1.5), vy = between(1.2, 3.4), spin = between(-14, 14), way = 'drop', front = Math.random() < 0.35, texture = 'cart' } = {}) {
+  toss(frame, x, up, { vx = between(-1.3, 1.5), vy = between(1.2, 3.4), spin = between(-14, 14), way = 'drop', front = Math.random() < 0.35, texture = 'cart', gold = false } = {}) {
     const img = this.scene.add.image(x, this.y - up, texture, frame ?? undefined).setAngle(way === 'roll' ? 0 : between(-40, 40));
     (front ? this.near : this.back).add(img);
     if (front) this.near.sendToBack(img); // never over the dust
-    this.bits.push({ img, frame, x, up, vx, vy, spin, way, front, lie: front ? between(-3, 0) : between(0, 2), wide: Math.max(2, img.height / 2 - 1), phase: Math.random() * 6 });
-    if (this.bits.length > MOST) { const i = this.bits.findIndex((b) => b.still); if (i >= 0) this.bits.splice(i, 1)[0].img.destroy(); }
+    this.bits.push({ img, frame, gold, x, up, vx, vy, spin, way, front, lie: front ? between(-3, 0) : between(0, 2), wide: Math.max(2, img.height / 2 - 1), phase: Math.random() * 6 });
+    if (this.bits.length > MOST) { const i = this.bits.findIndex((b) => b.still && !b.gold); if (i >= 0) this.bits.splice(i, 1)[0].img.destroy(); }
   }
 
   scatter(frames, n, x, up, wide = 14, how) { for (let i = 0; i < n; i++) this.toss(any(frames), x + between(-wide, wide), up + between(-4, 6), how?.() ?? {}); }
+
+  /** Somebody picks up a coin, and any others within reach. Says how many. */
+  take(coin) {
+    const got = this.bits.filter((b) => b === coin || (b.gold && b.still && !b.after && Math.abs(b.x - coin.x) < 9)).slice(0, 3);
+    if (!got.includes(coin)) return 0;
+    got.forEach((b) => { b.taken = true; b.img.destroy(); });
+    this.bits = this.bits.filter((b) => !b.taken);
+    return got.length;
+  }
+
+  /** ...or a good piece of wood from near `x`, to go home with. */
+  lift(x) {
+    const b = this.bits.find((q) => q.still && /^(plank|rib)/.test(q.frame ?? '') && Math.abs(q.x - x) < 50);
+    if (!b) return null;
+    this.bits.splice(this.bits.indexOf(b), 1);
+    this.folk.add(b.img);
+    return b;
+  }
+
+  /** The middle of where it stood. */
+  get middle() { return NEAR + 40; }
 
   stepBit(b) {
     if (b.still) return;
@@ -145,6 +169,10 @@ export class Wagon {
         scene.slow = Math.max(scene.slow, 180);
         break;
       case 'clear': this.clear(e.bay); break;
+      case 'gold': // it was all over the cart
+        this.jingle(Math.min(10, e.n + 1));
+        for (let i = 0; i < e.n; i++) this.toss('gold0', e.at + between(-9, 9), 20 + between(-4, 8), { gold: true, vx: between(-1.3, 1.3), vy: between(1.8, 4.4) });
+        break;
       case 'go':
         scene.big.setText('Smash it!');
         scene.sub.setText('');
@@ -154,8 +182,8 @@ export class Wagon {
       case 'smashed': this.collapse(e.rest); break;
       case 'timeup':
         scene.sfx.hold();
-        scene.big.setText('Too slow!').setTint(0xffb050);
-        scene.sub.setText('Here come the guards');
+        scene.big.setText('The guards!').setTint(0xffb050);
+        scene.sub.setText('');
         break;
       default:
     }
@@ -220,9 +248,7 @@ export class Wagon {
       this.scatter(['husk'], 2, at, 16, 10);
       this.scatter(['splinter0', 'splinter2', 'plank4'], 6, at + 8, 30, 6);
     } else {
-      const coins = [0, 4, 7, 26][stage];
-      this.jingle(Math.min(12, coins));
-      this.scatter(['gold0'], coins, at + 7, 24, 5, () => ({ vx: between(-1.8, 1.8), vy: between(2, 4.6) }));
+      this.jingle(3 + stage * 2);
       if (stage > 1) for (let i = 0; i < 4; i++) this.toss(null, at - 8, 24, { texture: any(['veg_1', 'veg_1', 'veg_0', 'veg_5', 'veg_4']), way: 'roll', vx: between(-1.6, 1.4) });
       if (!gone) return;
       this.toss('lid', at + 8, 28, { vy: 4.2 });
@@ -332,6 +358,8 @@ export class Wagon {
     this.shadow.setVisible(left.length > 0);
     if (left.length) this.shadow.setPosition(NEAR + (left[0] + left.at(-1) + 1) * BAY / 2, this.y).setSize((left.at(-1) - left[0] + 1) * BAY + 2, 3).setOrigin(0.5);
     for (const { img, x, up } of this.bits) img.setPosition(x, this.y - up);
+    if (round.done && !this.rushed && round.after > (round.done.smashed ? 50 : 24)) { this.rushed = true; this.peasants.rush(round.done.plenty, !round.done.smashed); }
+    this.peasants.draw(ticks);
     if (round.done?.smashed && round.after > 45) scene.knights[0].celebrate();
     this.drawClock();
   }

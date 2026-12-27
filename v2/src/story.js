@@ -44,8 +44,11 @@ export function trial(me, step, seed = 0) {
   return { step, key, foe, ...temper(me, step, seed), skill: LADDER[step], timid: step < 2, weather: natural(key) };
 }
 
-// What there is to do on the road besides fighting, by how many realms are behind them. Nothing is lost by doing it badly.
-export const OUTINGS = { 1: 'cart' };
+/** What may be met on the road between two realms. Each run meets each of them once. */
+export const OUTINGS = ['cart'];
+/** How many realms are behind them when they meet the tax cart: two, more often than not, or else three or four. It comes from the journey's `seed`, so
+ *  that leaving and coming back changes nothing. */
+export const cartAfter = (seed) => { const luck = (seed * 7907 + 31) % 100; return luck < 50 ? 2 : luck < 80 ? 3 : 4; };
 
 const KEY = 'heart-of-honor-story';
 const SEEDS = 1e5;
@@ -59,7 +62,7 @@ export class Journey {
     try { this.box = box ?? localStorage; } catch { this.box = null; }
     // `spared`: has had the one mercy. `best`: most realms won in a run that is over. `perfect`: has taken the crown without mercy, some time.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
-    // `outed`: how many realms were behind them at the last of OUTINGS they have been through. `feats`: their best time at each, in ticks, from any run.
+    // `outed`: how many realms were behind them when they met it, or 0. `feats`: their best time at each of OUTINGS, in ticks, from any run.
     Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {} });
     try {
       const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats } = JSON.parse(this.box.getItem(KEY)) ?? {};
@@ -68,7 +71,7 @@ export class Journey {
       if (whole(seed, SEEDS)) this.seed = seed;
       this.spared = spared === true;
       this.outed = whole(outed, LADDER.length) ? outed : fight ? this.step : 0; // in the middle of a fight kept from before there were any
-      for (const k of Object.values(OUTINGS)) if (whole(feats?.[k], 1e6)) this.feats[k] = feats[k];
+      for (const k of OUTINGS) if (whole(feats?.[k], 1e6)) this.feats[k] = feats[k];
       this.crowned = crowned === true;
       this.perfect = perfect === true;
       this.best = this.crowned ? LADDER.length : whole(best, LADDER.length + 1) ? best : 0;
@@ -106,8 +109,8 @@ export class Journey {
   }
 
   get trial() { return trial(this.me, this.step, this.seed); }
-  /** Which of OUTINGS is waiting for them before the next fight, if any. */
-  get outing() { return this.outed < this.step ? OUTINGS[this.step] ?? null : null; }
+  /** Which of OUTINGS they will meet on the way to the next fight, if any. */
+  get outing() { return !this.outed && !this.fight && this.step === cartAfter(this.seed) ? 'cart' : null; }
 
   /** They have been through it, or gone round it. */
   passed() { this.outed = this.step; this.save(); }

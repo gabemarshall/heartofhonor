@@ -80,6 +80,11 @@ export const tint = (k) => wearer(place(k)).tint;
 const FLAG = ['##.....', '#####..', '#######', '#####..', '##.....', '#......', '#......', '#......', '#......'];
 const PIN = ['#...', '###.', '#...', '#...'];
 const PANEL = { w: 150, h: 52 };
+// The King's tax cart, as small as a castle.
+const CART = ['..wwwwwwww..........', '.wwwggwwwww.........', '.wwwwwwwwww......hh.', '.rrrrrrrrrr....hhhhh', '.nnnnnnnnnnnnhhhhh..', '..kok...kok..hhhhh..', '..oko...oko..h..h...', '..kok...kok..h..h...'];
+const DYES = { w: '#f6eed8', g: '#f0c850', r: '#b02c42', n: '#a06e42', k: '#3b2329', o: '#c4935a', h: '#7a5238' };
+const HALF = 0.42; // not quite half way, which leaves room for it
+const WALK = 1100, ROLL = 1300, STARE = 900; // ms to go from one realm to the next, for the cart to come up, and to look at it
 
 /** The map as a screen: where they are, what they have won, and a panel about whoever is next. */
 export class RealmMap {
@@ -105,18 +110,32 @@ export class RealmMap {
     this.pins = ORDER.map(() => [0x140c18, 0xffffff].map((color, i) => { const pin = scene.add.image(0, 0, 'pin').setOrigin(0, 1).setTint(color).setVisible(false); pin.off = i ? 0 : 1; box.add(pin); return pin; }));
     this.flags = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]].map(([dx, dy], i) => { const flag = scene.add.image(0, 0, 'flag').setOrigin(0, 1).setTint(0x140c18); box.add(flag); return Object.assign(flag, { dx, dy, top: i === 4 }); });
     this.flag = this.flags[4];
+    const cart = scene.textures.createCanvas('map_cart', 22, 10), c = cart.getContext(), solid = (x, y) => (CART[y]?.[x] ?? '.') !== '.';
+    for (let y = -1; y < 9; y++) for (let x = -1; x < 21; x++) {
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => solid(x + a, y + b));
+      if (!solid(x, y) && !near) continue;
+      c.fillStyle = solid(x, y) ? DYES[CART[y][x]] : '#140c18';
+      c.fillRect(x + 1, y + 1, 1, 1);
+    }
+    cart.refresh();
+    this.cart = scene.add.image(0, 0, 'map_cart').setOrigin(0.5, 1).setVisible(false);
+    this.alarm = [0x140c18, 0xffe9a0].map((tint, i) => scene.add.bitmapText(0, 0, 'font', '!', 16).setOrigin(0.5, 1).setTint(tint).setVisible(false).setData('off', i ? 0 : 1));
+    box.add([this.cart, ...this.alarm]);
     this.panel = [scene.add.rectangle(0, 0, PANEL.w, PANEL.h, 0x6a3656).setOrigin(0.5, 0), scene.add.rectangle(0, 0, PANEL.w - 2, PANEL.h - 2, 0x1e1536).setOrigin(0.5, 0)];
     box.add(this.panel);
   }
 
-  /** `done`: keys of realms already won. `from` and `at`: where they come from, if they are on the move, and where they are. Returns the top of the panel. */
-  open({ me, done, at, from = null }) {
+  /** `done`: keys of realms already won. `from` and `at`: where they come from, if they are on the move, and where they are. Returns the top of the panel.
+   *  `meet`: they meet the tax cart half way, and this is called once they have. `half`: they set off from there. */
+  open({ me, done, at, from = null, meet = null, half = false }) {
     this.make();
     const color = wearer(me).tint;
     this.pins.forEach((pair, i) => pair.forEach((pin) => { const [x, y] = PLACES[ORDER[i]]; pin.setVisible(done.includes(ORDER[i])).setPosition(x + 9 + pin.off, y + 5 + pin.off); if (!pin.off) pin.setTint(color); }));
     this.flag.setTint(color);
-    this.way = { from: PLACES[from ?? at], to: PLACES[at], t: from ? 0 : 1 };
-    const y = PLACES[at][1] > 78 ? 6 : 102; // never over the place it is about
+    this.way = { from: PLACES[from ?? at], to: PLACES[at], t: half ? HALF : from ? 0 : 1, stop: meet ? HALF : 1, meet, since: 0 };
+    const about = meet ? (PLACES[from][1] + PLACES[at][1]) / 2 : PLACES[at][1], y = about > 78 ? 6 : 102; // never over the place it is about
+    this.cart.setVisible(false);
+    this.alarm.forEach((a) => a.setVisible(false));
     this.panel.forEach((p, i) => p.setPosition(160, y + i));
     this.box.setVisible(true);
     this.draw(0);
@@ -129,10 +148,27 @@ export class RealmMap {
     if (!this.box.visible) return;
     this.clock = (this.clock ?? 0) + ms;
     const { way } = this;
-    way.t = Math.min(1, way.t + ms / 1100);
+    way.t = Math.min(way.stop, way.t + ms / WALK);
     const k = way.t * way.t * (3 - 2 * way.t), [ax, ay] = way.from, [bx, by] = way.to;
-    const hop = way.t < 1 ? Math.abs(Math.sin(way.t * 15)) * 4 : Math.abs(Math.sin(this.clock / 330)) * 3;
+    const hop = way.t < way.stop ? Math.abs(Math.sin(way.t * 15)) * 4 : Math.abs(Math.sin(this.clock / 330)) * 3;
     const x = Math.round(ax + (bx - ax) * k) - 1, y = Math.round(ay + (by - ay) * k - 17 - hop);
     this.flags.forEach((f) => f.setPosition(x + f.dx, y + f.dy));
+    if (way.meet && way.t === way.stop) this.approach(way, ms, ax + (bx - ax) * k, ay + (by - ay) * k);
+  }
+
+  /** The cart comes up the road from the other way, and stops short of them. */
+  approach(way, ms, mx, my) {
+    way.since += ms;
+    const [ax, ay] = way.from, [bx, by] = way.to, n = Math.hypot(bx - ax, by - ay), east = bx >= ax ? 1 : -1;
+    const k = Math.min(1, way.since / ROLL), left = (1 - k) * (1 - k), // it slows down
+      from = Math.max(26, n * 0.6 - 6);
+    const gone = 17 + (from - 17) * left, x = mx + ((bx - ax) / n) * gone + (Math.abs(bx - ax) / n < 0.6 ? east * 13 : 0), y = my + ((by - ay) / n) * gone + 5;
+    this.cart.setVisible(true).setFlipX(east > 0).setPosition(Math.round(x), Math.round(y) - (k < 1 && Math.floor(way.since / 90) % 2)).setAlpha(Math.min(1, way.since / 150));
+    this.alarm.forEach((a) => a.setVisible(k === 1).setPosition(Math.round(mx) + a.getData('off'), Math.round(my) - 20 + a.getData('off') - (way.since < ROLL + 120 ? 3 : 0)));
+    if (k === 1 && !way.seen) { way.seen = true; this.scene.sfx.arrive(); }
+    if (way.since < ROLL + STARE) return;
+    const { meet } = way;
+    way.meet = null;
+    meet();
   }
 }
