@@ -322,5 +322,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "0a263106bdfc5a5470e91820e36838c7c1587b00",
+  "date": "2026-12-27",
+  "title": "The tax cart is met on the road between realms, and the people come over the fence for the gold",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.659711,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.462,
+   "plain": 0.763,
+   "street": 0.795,
+   "snow": 0.922,
+   "rain": 0.841,
+   "thunderstorm": 0.93,
+   "fog": 0.797,
+   "city": 0.886,
+   "throne": 0.843
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
