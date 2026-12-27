@@ -286,5 +286,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "5796326b580eec061edf30859f1b444a3bafa4c7",
+  "date": "2026-12-27",
+  "title": "More to say on taking up a spear again, and mostly nothing",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.654538,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.706,
+   "plain": 1.082,
+   "street": 1.151,
+   "snow": 1.386,
+   "rain": 1.237,
+   "thunderstorm": 1.259,
+   "fog": 1.081,
+   "city": 1.221,
+   "throne": 1.132
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
