@@ -358,5 +358,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "6c26b8d6a3c4781967f8124b08223f47ea3dfea9",
+  "date": "2026-12-27",
+  "title": "Let the guard finish his goodbye before the ending is told",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.661714,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.716,
+   "plain": 1.099,
+   "street": 1.159,
+   "snow": 1.348,
+   "rain": 1.269,
+   "thunderstorm": 1.273,
+   "fog": 1.09,
+   "city": 1.236,
+   "throne": 1.092
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
