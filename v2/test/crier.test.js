@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Duel, TUNE } from '../src/combat.js';
-import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, calls, names } from '../src/crier.js';
+import { PLACES } from '../src/realms/map.js';
+import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, bearing, calls, names } from '../src/crier.js';
 import { Rollback, encode, hashState, save } from '../src/online/rollback.js';
 import { Replay, makeFight } from '../src/saved.js';
 
@@ -79,14 +80,26 @@ test('the marshal says each thing once, in order, even if the clock steps back',
 test('he says where the knight is from, nearly always, and how he says it follows from their run', () => {
   const lord = { name: 'Teal', home: 'Tidewatch' }, all = [];
   const at = (more) => Array.from({ length: 200 }, (_, i) => calls({ name: 'Black', home: 'Gravenmoor', step: 3, word: 0, ...more }, { ...lord, ...more.lord }, () => (i * 0.137) % 1)[0]);
-  const from = (kind) => (s) => KNIGHT[kind].some((l) => s === l.replace('@', 'Black').replace('~', 'Gravenmoor'));
-  for (const [more, kind] of [[{ step: 0 }, 'unknown'], [{ step: 0, crowned: true }, 'met'], [{ word: 0.4 }, 'loved'], [{ word: -0.4 }, 'hated'], [{}, 'known'], [{ again: true, word: 0.4 }, 'again'], [{ lord: { king: true } }, 'last']]) {
+  const from = (kind) => (s) => KNIGHT[kind].some((l) => s === l.replace('@', 'Black').replace('~', 'Gravenmoor').replace('^', 'west'));
+  for (const [more, kind] of [[{ step: 0 }, 'unknown'], [{ step: 0, crowned: true }, 'met'], [{ word: -0.4 }, 'hated'], [{}, 'known'], [{ step: 6 }, 'far'], [{ step: 2, way: 'west', near: true }, 'near'], [{ step: 1, way: 'west', near: false }, 'away'], [{ step: 1, way: 'west', near: true, word: -0.4 }, 'hated'], [{ again: true, word: 0.4 }, 'again'], [{ lord: { king: true } }, 'last']]) {
     const said = at(more);
     all.push(...said);
     said.forEach((s, i) => { assert.ok(from(kind)(s), `${kind}: ${s}`); assert.notEqual(s, said[i - 1]); });
     assert.equal(new Set(said).size, KNIGHT[kind].length);
   }
+  assert.ok(at({ word: 0.4 }).some(from('loved')) && at({ word: 0.4 }).every((s) => from('loved')(s) || from('known')(s)));
   assert.ok(all.filter((s) => s.includes('Gravenmoor')).length > all.length * 0.85);
+});
+
+test('he points the right way home, and calls only neighbours neighbours', () => {
+  const at = (here, home) => bearing(PLACES[here], PLACES[home]);
+  assert.deepEqual(at('gold', 'orange'), { way: 'west', near: true });
+  assert.deepEqual(at('orange', 'gold'), { way: 'east', near: true });
+  assert.deepEqual(at('blue', 'green'), { way: 'north', near: true });
+  assert.deepEqual(at('green', 'blue'), { way: 'south', near: true });
+  assert.deepEqual(at('green', 'red'), { way: 'east', near: false });
+  const back = { west: 'east', east: 'west', north: 'south', south: 'north' };
+  for (const a of Object.keys(PLACES)) for (const b of Object.keys(PLACES)) if (a !== b) { assert.equal(back[at(a, b).way], at(b, a).way); assert.equal(at(a, b).near, at(b, a).near); }
 });
 
 test('two people online are called the same way on both machines', () => {
@@ -97,6 +110,6 @@ test('two people online are called the same way on both machines', () => {
 test('every line can be written in the game font, and fits across the screen', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const wide = new Map([...font.matchAll(/char id="(\d+)"[^>]*xadvance="(\d+)"/g)].map((m) => [String.fromCharCode(m[1]), Number(m[2])])), size = Number(font.match(/size="-?(\d+)"/)[1]);
-  const all = [...Object.values(KNIGHT).flat(), ...LORD, ...KINGS].map((l) => l.replace('@', 'Orange').replace('~', 'Harrowfield')).concat(EITHER.flat().map((l) => l.replace('@', 'Sir Wwwwwwwwww').replace('~', 'Harrowfield')));
+  const all = [...Object.values(KNIGHT).flat(), ...LORD, ...KINGS].map((l) => l.replace('@', 'Orange').replace('~', 'Harrowfield').replace('^', 'north')).concat(EITHER.flat().map((l) => l.replace('@', 'Sir Wwwwwwwwww').replace('~', 'Harrowfield')));
   for (const line of all) { assert.ok([...line].every((c) => wide.has(c)), line); const w = [...line].reduce((n, c) => n + wide.get(c), 0) * 8 / size; assert.ok(w < 312, `${line} ${w}`); }
 });

@@ -58,7 +58,7 @@ not the match, since phones close games by themselves. A fight picked up from it
 There is no story yet, and the King has no moves of his own.
 
 **The introduction:** before the first round of a fight in the story, or online, the marshal says who the two are (`src/crier.js`). In the story what he says of the knight
-nearly always has where they are from in it, and its tone follows from the run: a stranger, a guest, loved, or hardly worth a word. Where they have been since is for those who have followed them to tell (`SINCE` in `src/following.js`). Both stand where they are
+nearly always has where they are from in it, and its tone follows from the run: a stranger, a neighbour from the west (`bearing`, by the map), somebody who has come a long way, loved, or hardly worth a word. Where they have been since is for those who have followed them to tell (`SINCE` in `src/following.js`). Both stand where they are
 until the round begins, but may shout or stab at the air (`heralded` and `calling` in `src/combat.js`, `heraldTicks` in `TUNE`). Practice, a challenger at the same machine and later rounds go without.
 A saved fight remembers whether it had one.
 

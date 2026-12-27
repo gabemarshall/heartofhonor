@@ -24,12 +24,12 @@ import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
 import { Gossip } from './gossip.js';
-import { Crier, calls, names as callNames } from './crier.js';
+import { Crier, bearing, calls, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
 import { MOON } from './sky.js';
-import { RealmMap } from './realms/map.js';
+import { PLACES, RealmMap } from './realms/map.js';
 import { KING, LIVERIES, wearer, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { Attract, INVITES } from './attract.js';
@@ -687,7 +687,7 @@ export class DuelScene extends Phaser.Scene {
     if (online && duel.heralded) lines = callNames(this.called, this.worn.map(home), online.match);
     else if (trial && !this.act) {
       const { me, step, word, crowned } = journey, king = trial.foe === KING;
-      lines = calls({ name: wearer(me).name, home: home(me), step, word, crowned, again: company.again }, { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king });
+      lines = calls({ name: wearer(me).name, home: home(me), step, word, crowned, again: company.again, ...bearing(PLACES[trial.key], PLACES[LIVERIES[me].key]) }, { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king });
     } else if (duel.heralded) lines = callNames(this.called, this.worn.map(home));
     // Whoever they are up against may have something to say to that, or to show.
     const { style } = this.mind ?? {}, luck = Math.random();

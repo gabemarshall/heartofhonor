@@ -6,12 +6,15 @@ import { pick } from './banter.js';
 
 export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off
 
-/** Of the knight, by what he knows of them: `@` is their name, and `~` where they are from. Where they have been since is for those who were there to tell. */
+/** Of the knight, by what he knows of them: `@` is their name, and `~` where they are from, and `^` which way that is. Where they have been since is for those who were there to tell. */
 export const KNIGHT = {
   unknown: ['All the way from ~... a @ Knight. I think.', 'A @ Knight, from ~. Nobody I know.', 'From ~, it says here. A @ Knight.', 'A stranger, out of ~. A @ Knight.', 'All the way from ~, a @ Knight!'],
   met: ['From ~, the @ Knight. Have we met?', 'The @ Knight, of ~. That face is on a coin...'],          // they have worn the crown in another run
   again: ['Once more, from ~, the @ Knight!', 'By your mercy, the @ Knight of ~!', 'Back on their feet, the @ Knight of ~!'],
-  known: ['All the way from ~, the @ Knight!', 'From far ~, the @ Knight!', 'Hailing from ~, the @ Knight!', 'A long road from ~. The @ Knight!', 'Out of ~, the @ Knight!', 'A long way from home. The @ Knight of ~!', 'Our guest from ~, the @ Knight!'],
+  near: ['The @ Knight, from our neighbor to the ^, ~!', 'From just ^ of here, ~, the @ Knight!', 'Our ^ern neighbor, ~, sends the @ Knight!'],     // early on, if it is
+  away: ['The @ Knight, from ~, away in the ^!', 'From ~, far to the ^, the @ Knight!', 'Hailing from ~, in the ^, the @ Knight!'],                    // ...and if it is not
+  known: ['Hailing from ~, the @ Knight!', 'Out of ~, the @ Knight!', 'Our guest from ~, the @ Knight!', 'The @ Knight, of ~!'],
+  far: ['The @ Knight, traveling all the way from ~!', 'All the way from ~, the @ Knight!', 'A long road from ~. The @ Knight!', 'A long way from home. The @ Knight of ~!', 'Many roads from ~, the @ Knight!'],
   loved: ['You know who this is! The @ Knight of ~!', 'The pride of ~, the @ Knight!', '~ must be proud! The @ Knight!', 'All the way from ~, your @ Knight!', 'Make some room at the rail! The @ Knight!'],
   hated: ['From ~. The @ Knight.', 'The @ Knight, of ~. Say no more.', 'Keep the children back. The @ Knight.', '~ can have this one back. The @ Knight.'],
   last: ['From ~ to the throne, the @ Knight!', 'All the way from ~, and no further. The @ Knight!', 'The road from ~ ends here. The @ Knight!'],
@@ -23,12 +26,20 @@ export const KINGS = ['All kneel for the King!', 'His Majesty, the King!'];
 export const EITHER = [['On this side, from ~, @!', 'To my left, @, of ~!', 'All the way from ~, @!', 'Here stands @!'], ['And on that side, from ~, @!', 'And to my right, @, of ~!', 'And against them, @!', 'And out of ~, @!']];
 
 const LOVED = 0.2, HATED = -0.15; // what is said of them: `word` in Journey
-const said = (line, who, home) => line.replace('@', who).replace('~', home);
+const EARLY = 2, LATE = 5;           // realms won: up to the first he says which way home is, and from the second how far they have come
+const NEXT_DOOR = 80;                // how close two lands on the map are, to be neighbours
+const said = (line, who, home, way = '') => line.replace('@', who).replace('~', home).replace('^', way);
 
-/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned }, and `lord`: { name, home, king }. Never the same twice running. */
-export function calls({ name, home, step, word, again, crowned }, lord, luck = Math.random) {
-  const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : word >= LOVED ? 'loved' : 'known';
-  return [said(pick(KNIGHT[kind], luck()), name, home), lord.king ? pick(KINGS, luck()) : said(pick(LORD, luck()), lord.name, lord.home)];
+/** Which way one place on the map lies from another, and whether they are neighbours. */
+export function bearing([x, y], [hx, hy]) {
+  const dx = hx - x, dy = hy - y;
+  return { way: Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'west' : 'east') : dy < 0 ? 'north' : 'south', near: Math.hypot(dx, dy) < NEXT_DOOR };
+}
+
+/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned, way, near }, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
+export function calls({ name, home, step, word, again, crowned, way, near }, lord, luck = Math.random) {
+  const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : step <= EARLY && way ? (near ? 'near' : 'away') : word >= LOVED && luck() < 0.6 ? 'loved' : step >= LATE ? 'far' : 'known';
+  return [said(pick(KNIGHT[kind], luck()), name, home, way), lord.king ? pick(KINGS, luck()) : said(pick(LORD, luck()), lord.name, lord.home)];
 }
 
 /** And for any other: `two` names, and the homes of the colours they wear. The same two are called the same way on every machine. */
