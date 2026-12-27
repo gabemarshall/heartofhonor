@@ -466,5 +466,41 @@
    "city": 12.1,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "2a085e492b64aec8c253db752b76a841329d7858",
+  "date": "2026-12-27",
+  "title": "The key to hammer is the one in their hands, and the leap is hinted at by somebody shouting",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.670605,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.592,
+   "plain": 0.88,
+   "street": 0.934,
+   "snow": 1.04,
+   "rain": 0.984,
+   "thunderstorm": 1.069,
+   "fog": 0.857,
+   "city": 1.008,
+   "throne": 0.897
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.1,
+   "throne": 16.98
+  }
  }
 ]
