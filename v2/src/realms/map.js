@@ -120,14 +120,18 @@ export class RealmMap {
     cart.refresh();
     this.cart = scene.add.image(0, 0, 'map_cart').setOrigin(0.5, 1).setVisible(false);
     this.alarm = [0x140c18, 0xffe9a0].map((tint, i) => scene.add.bitmapText(0, 0, 'font', '!', 16).setOrigin(0.5, 1).setTint(tint).setVisible(false).setData('off', i ? 0 : 1));
-    box.add([this.cart, ...this.alarm]);
+    this.walkers = [0xe8c49a, 0xb87848, 0x9ab0c8, 0xd8a0a0, 0xa8b878, 0xc8a8d8, 0xe0d0b0, 0x98a8a0, 0xd8b070, 0xb0a0b8].map((tint, i) => {
+      if (!i) { const t = scene.textures.createCanvas('walker', 3, 4), k = t.getContext(); k.fillStyle = '#140c18'; k.fillRect(0, 0, 3, 4); k.fillStyle = '#ffffff'; k.fillRect(1, 0, 1, 3); t.refresh(); }
+      return scene.add.image(0, 0, 'walker').setOrigin(0.5, 1).setTint(tint).setVisible(false);
+    });
+    box.add([...this.walkers, this.cart, ...this.alarm]);
     this.panel = [scene.add.rectangle(0, 0, PANEL.w, PANEL.h, 0x6a3656).setOrigin(0.5, 0), scene.add.rectangle(0, 0, PANEL.w - 2, PANEL.h - 2, 0x1e1536).setOrigin(0.5, 0)];
     box.add(this.panel);
   }
 
   /** `done`: keys of realms already won. `from` and `at`: where they come from, if they are on the move, and where they are. Returns the top of the panel.
-   *  `meet`: they meet the tax cart half way, and this is called once they have. `half`: they set off from there. */
-  open({ me, done, at, from = null, meet = null, half = false }) {
+   *  `meet`: they meet the tax cart half way, and this is called once they have. `half`: they set off from there. `walkers`: how many come along behind. */
+  open({ me, done, at, from = null, meet = null, half = false, walkers = 0 }) {
     this.make();
     const color = wearer(me).tint;
     this.pins.forEach((pair, i) => pair.forEach((pin) => { const [x, y] = PLACES[ORDER[i]]; pin.setVisible(done.includes(ORDER[i])).setPosition(x + 9 + pin.off, y + 5 + pin.off); if (!pin.off) pin.setTint(color); }));
@@ -136,6 +140,7 @@ export class RealmMap {
     const about = meet ? (PLACES[from][1] + PLACES[at][1]) / 2 : PLACES[at][1], y = about > 78 ? 6 : 102; // never over the place it is about
     this.cart.setVisible(false);
     this.alarm.forEach((a) => a.setVisible(false));
+    this.walkers.forEach((w, i) => w.setVisible(i < walkers));
     this.panel.forEach((p, i) => p.setPosition(160, y + i));
     this.box.setVisible(true);
     this.draw(0);
@@ -153,6 +158,14 @@ export class RealmMap {
     const hop = way.t < way.stop ? Math.abs(Math.sin(way.t * 15)) * 4 : Math.abs(Math.sin(this.clock / 330)) * 3;
     const x = Math.round(ax + (bx - ax) * k) - 1, y = Math.round(ay + (by - ay) * k - 17 - hop);
     this.flags.forEach((f) => f.setPosition(x + f.dx, y + f.dy));
+    // Whoever is walking with them strings out along the road, and gathers round when they stop.
+    this.walkers.forEach((w, i) => {
+      if (!w.visible) return;
+      const on = Math.max(0, way.t - 0.05 - i * 0.028), q = on * on * (3 - 2 * on), rest = way.t < way.stop ? 0 : 1, side = (i % 2 ? 1 : -1) * (6 + (i >> 1) * 4);
+      w.gather = (w.gather ?? 0) + ((rest && way.from !== way.to ? 1 : rest) - (w.gather ?? 0)) * Math.min(1, ms / 260);
+      const step = way.t < way.stop ? Math.floor(this.clock / 110 + i) % 2 : Math.sin(this.clock / 300 + i * 2) > 0.8 ? 1 : 0;
+      w.setPosition(Math.round((ax + (bx - ax) * q) * (1 - w.gather) + (ax + (bx - ax) * k + side) * w.gather), Math.round((ay + (by - ay) * q) * (1 - w.gather) + (ay + (by - ay) * k + (i % 3)) * w.gather + 6 - step));
+    });
     if (way.meet && way.t === way.stop) this.approach(way, ms, ax + (bx - ax) * k, ay + (by - ay) * k);
   }
 

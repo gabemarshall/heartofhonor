@@ -86,7 +86,7 @@ export class Peasants {
     Object.assign(this, { plenty, hurry });
     for (const f of scene.village.folk) {
       const x = f.x + off;
-      if (x < scroll - 30 || x > scroll + 350) continue;
+      if (!f.here || x < scroll - 30 || x > scroll + 350) continue;
       f.sprite.setVisible(false);
       this.add(f.look, x, STREET, 6 + Math.random() * 50 * (1.4 - f.zeal), f);
     }

@@ -56,6 +56,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Nerves:* when everyone is cheering for the other knight, a faint tremble in your hands, and in your phone. It never spoils
     anyone's aim, and it can be turned off. iPhones probably need the app for it; Android can do it from the website.
   - *Dropped connections* are not cowardice, unless it happens every time someone is losing.
+  - *In the story* there is now a first taste of this, with no accounts needed: `src/following.js`.
 - **Fame, which is not the same as favour.** Favour is how well they like you; fame is how many have heard of you. Someone can be famous and
   hated. A perfect run at the crown, without the one mercy, ought to be worth a good deal of it (`Journey.perfect` remembers). Fame changes who turns up and what they say, and nothing about the fight.
   - *Earned against people,* and more for beating someone well known. Beating the same person again and again soon counts for nothing.
@@ -101,3 +102,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 **A guard who blocks the road** (an idea, not decided)
 
 - Met on the map like the tax cart: one of the King's guards, and one quick round against him. He should not fight like the knights: a shield, perhaps.
+
+**Being announced** (Gabe's idea)
+
+- As a fight of the story begins, the marshal or a crier names the two: "Here stands the Red Knight, of Cinderfell!" Both can already move. Most will play to
+  the crowd while it goes on. Going straight in to attack is allowed, and dishonourable, and nobody says so: the street only mutters, and remembers
+  (a deed in `DEEDS`).

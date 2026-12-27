@@ -22,6 +22,8 @@ import { REALMS, placeName } from './realms/realms.js';
 import { ARENAS, ORDER, pickArena } from './realms/list.js';
 import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
+import { Company, befriend } from './following.js';
+import { Gossip } from './gossip.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
@@ -178,7 +180,7 @@ export class DuelScene extends Phaser.Scene {
     this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.wagon = null;     // the cart being smashed, if one is: src/wagon.js
     this.outing = null;    // ...and { from }, the realm it comes after
-    this.applause = false; // whether the crowd is still pleased with them for it
+    this.gossip = new Gossip(this); // the people watching the story, and what they think
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
     this.forecast = 'none'; // the weather they like, for practice and their rooms online, from CHOICES
@@ -425,6 +427,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** Who is fighting, and who is watching: places in LIVERIES. Names are shown when given. */
   dress(fighting = [0, 1], names = null, watching = []) {
+    this.gossip.leave();
     this.crowned = null;   // which side wears a crown who is not the King
     this.worn = fighting;
     this.colors = fighting.map((i) => COLORS[i]);
@@ -468,11 +471,13 @@ export class DuelScene extends Phaser.Scene {
     this.keepScore(true);
     this.sfx.start();
     this.show();
-    if (!this.applause) return;
-    this.applause = false;
-    this.sfx.cheer();
-    this.village.cheer(1);
-    this.heckle(() => 'That one got our gold back!');
+  }
+
+  /** The people at the next fight, or on the road to it. If this is the same fight again, they are the same people, and have not forgotten the last one. */
+  gather(key) {
+    const { journey: { me, step, seed, folk, word } } = this, was = this.company;
+    if (was?.key === key && was.step === step && was.seed === seed) return was;
+    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed });
   }
 
   keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }
@@ -599,6 +604,7 @@ export class DuelScene extends Phaser.Scene {
     const { me } = this.journey;
     this.dress([me, me ? 0 : 1]);
     this.duel = new CartRound();
+    this.gossip.meet(this.gather('road'), true);
     this.wagon = new Wagon(this, this.duel, GROUND, REALMS[from].name);
     this.shown = null;
     this.playMusic('battle');
@@ -625,7 +631,7 @@ export class DuelScene extends Phaser.Scene {
     const { me, step, trial } = this.journey;
     this.fetchCart(); // so that it is here by the time they are
     this.toTitle('main', 'road'); // the map hides it
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, meet: () => {
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, meet: () => {
       this.mapText[1].setText("The King's tax cart!");
       this.time.delayedCall(700, () => this.page === 'meeting' && this.startCart(from));
     } });
@@ -644,7 +650,7 @@ export class DuelScene extends Phaser.Scene {
   /** It is firewood, or the guards are here. What people say of it is all there is to tell them how much they got back. */
   tally({ smashed, t, plenty }) {
     const best = this.journey.feat('cart', smashed ? t : null), time = (n) => `${(n / 60).toFixed(1)} seconds`;
-    this.applause = plenty > 2;
+    this.journey.known(befriend(this.journey.folk, this.journey.seed, plenty), Math.max(-1, Math.min(1, this.journey.word + plenty * 0.07)));
     this.mode = 'match';
     this.show();
     const { name } = wearer(this.journey.me);
@@ -709,7 +715,7 @@ export class DuelScene extends Phaser.Scene {
     this.tape = null;
     this.last = tape && makeFight(Duel, tape, {
       wounds: this.duel.wounds, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
-      watching: this.crowd.people.map((p) => p.livery ?? null), weather: this.weather.kind, arena: this.arena,
+      watching: this.crowd.people.map((p) => p.livery ?? null), weather: this.weather.kind, arena: this.arena, ...(this.gossip.on && { folk: this.company.record }),
       ...(this.spar && { foe: this.spar.skill }),
     });
   }
@@ -742,7 +748,7 @@ export class DuelScene extends Phaser.Scene {
     if (this.page !== 'saved') return; // they have gone elsewhere meanwhile
     if (!Rules) { this.shelfText[1].setText('The rules it was fought with are lost'); return; }
     this.startDemo(record, [{
-      title: '', note: '', fighting: fight.worn, names: fight.names, watching: fight.watching.map((x) => x ?? undefined), weather: fight.weather, arena: fight.arena, once: true,
+      title: '', note: '', fighting: fight.worn, names: fight.names, watching: fight.watching.map((x) => x ?? undefined), weather: fight.weather, arena: fight.arena, folk: fight.folk, once: true,
       play: () => new Replay(fight, Rules),
     }]);
     this.shown = null; // cut to it
@@ -777,6 +783,7 @@ export class DuelScene extends Phaser.Scene {
     this.duel = this.act.duel;
     this.setArena(spec.arena);
     this.dress(spec.fighting, spec.names, spec.watching);
+    if (Array.isArray(spec.folk)) this.village.cast(spec.folk.map((p) => p && { look: p[0], wear: p[1], regard: p[2] }), { theirs: this.colors[0], lords: this.colors[1], name: this.called[0] });
     this.weather.set(spec.weather);
     this.mode = 'play';
     this.slow = 0;
@@ -1036,7 +1043,9 @@ export class DuelScene extends Phaser.Scene {
   fall() {
     const { trial: { foe }, fell } = this, { me } = this.journey, realm = REALMS[fell.key];
     this.toTitle('main', fell.key);
-    this.dress([me, foe]);
+    this.dress([me, foe], [wearer(me).name, '']);
+    this.names.forEach((t) => t.setText(''));
+    this.gossip.linger(true); // whoever still cares for them stays
     Object.assign(this.duel, { practice: true, me: 1, eyes: [160, 160] });
     this.duel.fighters[1].x = 160;
     this.openMenu('fallen');
@@ -1080,7 +1089,7 @@ export class DuelScene extends Phaser.Scene {
     this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
     this.trial = trial;
     this.dress([me, trial.foe]);
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half });
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
     const { fight, spared } = this.journey;
@@ -1097,13 +1106,16 @@ export class DuelScene extends Phaser.Scene {
     this.beaten = null;
     const beaten = foe === KING ? road(me).slice(0, step).map((k) => LIVERIES.findIndex((l) => l.key === k)) : [];
     this.dress([me, foe], [me, foe].map((i) => wearer(i).name), beaten.slice(-this.crowd.people.length));
+    this.gossip.meet(this.gather(this.trial.key));
   }
 
   /** The King is dead. */
   crown({ perfect }) {
     const { me } = this.journey, everyone = LIVERIES.map((_, i) => i).filter((i) => i !== me);
     this.toTitle('main', 'king', true);
-    this.dress([me, me], null, everyone.slice(-this.crowd.people.length));
+    this.dress([me, me], [wearer(me).name, ''], everyone.slice(-this.crowd.people.length));
+    this.names.forEach((t) => t.setText(''));
+    this.gossip.linger(); // and everybody who ever walked with them
     this.crowned = 0;
     Object.assign(this.duel, { practice: true, me: 0, eyes: [160, 160] }); // nobody across from them
     this.duel.fighters[0].x = 160;
@@ -1318,6 +1330,7 @@ export class DuelScene extends Phaser.Scene {
     this.trail(ticks);
     this.bleed(ticks);
     this.drawFallen(ticks);
+    this.gossip.tick(this.mode === 'title' ? 0 : ticks);
     this.drawSpeech(all, cut, idle > 0 || !!this.duel.practice);
     this.ground.flush();
     this.drawHud(all);
@@ -1516,8 +1529,9 @@ export class DuelScene extends Phaser.Scene {
 
   react(e) {
     this.crowd.react(e.type);
+    this.gossip.saw(e);
     const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8, lob: 0.7, clonk: 0.8 }[e.type];
-    if (loud) this.village.cheer(loud);
+    if (loud) this.village.cheer(loud, ['hit', 'glance', 'wound', 'clonk'].includes(e.type) ? 1 - e.who : e.who);
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
       this.awedBy = this.duel;
@@ -1773,6 +1787,8 @@ export class DuelScene extends Phaser.Scene {
       case 'match':
         this.finished();
         if (this.trial && !this.act) {
+          const folk = this.gossip.over(e.who === 0, this.duel.fighters.map((f) => f.wins), !this.journey.spared);
+          if (folk) this.journey.known(folk, this.company.word);
           if (e.who === 0) {
             this.beaten = { key: this.trial.key, end: this.journey.won() };
             if (this.journey.outing) this.fetchCart(); // the tax cart is on the road ahead
@@ -1867,7 +1883,7 @@ export class DuelScene extends Phaser.Scene {
   /** Villagers (and `others`) in the picture. Knights do not throw vegetables. */
   inSight(others = []) {
     const off = this.view.planes.town.x - this.view.scroll;
-    return [...this.village.folk, ...others].filter((p) => p.x + off > 24 && p.x + off < W - 24);
+    return [...this.village.folk, ...others].filter((p) => p.here !== false && p.x + off > 24 && p.x + off < W - 24);
   }
 
   /** `on` in a line is anyone standing on the field: the marshal. Nobody complains of boredom during a `halt`. */

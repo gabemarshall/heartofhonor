@@ -3,6 +3,7 @@
 
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
+import { wears } from './following.js';
 import { Brush } from './realms/brush.js';
 import { paper } from './paper.js';
 
@@ -248,8 +249,15 @@ export class Village {
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
     this.folk = FOLK.map((f) => ({
       ...f, y: groundY - STREET, act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
-      sprite: scene.add.sprite(f.x, groundY - STREET, `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(0xc9b6cc),
+      sprite: scene.add.sprite(f.x, groundY - STREET, `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(0xc9b6cc), was: f.look, person: null, here: true,
     }));
+    // What they wear for whoever they have come to see: a scarf, and for the keenest a little flag. See `cast`.
+    this.folk.forEach((p) => {
+      const cloth = (w, h) => scene.add.rectangle(p.x, p.y, w, h, 0xffffff).setOrigin(0).setVisible(false);
+      Object.assign(p, { scarf: [cloth(1, 1), cloth(2, 4)], flag: [cloth(1, 13).setFillStyle(0x5d4030), cloth(6, 4), cloth(4, 1)] });
+    });
+    this.banner = [scene.add.rectangle(0, 0, 1, 26, 0x5d4030), scene.add.rectangle(0, 0, 1, 26, 0x5d4030), scene.add.rectangle(0, 0, 10, 11, 0xffffff), scene.add.rectangle(0, 0, 10, 1, 0xf0c850), scene.add.bitmapText(0, 0, 'font', '', 8).setTint(0xfff6e0)];
+    this.banner.forEach((o) => o.setOrigin(0).setVisible(false));
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
     this.torches = [];
@@ -280,19 +288,94 @@ export class Village {
     p.t = 10;
   }
 
-  /** Something happened in the fight. `loud`: 0 to 1. */
-  cheer(loud) {
+  /** Who has come, place by place: people as in following.js, or as kept with a saved fight, with null where there is nobody. Null for the usual
+   *  onlookers. `theirs` and `lords`: the colours of the two in the fight. `name`: of the one with a following. */
+  cast(people, { theirs, lords, name = '' } = {}) {
+    this.dyes = { theirs, lords };
+    this.name = name.toUpperCase();
+    this.cared = !!people;
+    this.folk.forEach((p, i) => {
+      const who = people?.[i] ?? null, look = who?.look ?? p.was;
+      Object.assign(p, { person: who, here: !people || !!who, look, wore: undefined, act: null });
+      p.sprite.setTexture(`folk_${look}`, REST).setVisible(p.here);
+      this.dress(p);
+    });
+    this.hoist();
+  }
+
+  /** Puts on, or takes off, somebody's colours. */
+  dress(p) {
+    const now = p.person ? p.person.wear !== undefined ? p.person.wear : wears(p.person) : null;
+    if (now === p.wore) return;
+    const first = p.wore === undefined, dye = this.dyes?.[now] ?? null, keen = now === 'theirs' && p.person.regard > 0.62 && p.look !== 'elder';
+    p.wore = now;
+    if (!first) { p.act = HANDS; p.t = 0; } // tying it on
+    p.scarf.forEach((o) => { if (dye) o.setFillStyle(dye); });
+    p.flag.slice(1).forEach((o) => { if (dye) o.setFillStyle(dye); });
+    Object.assign(p, { dyed: !!dye, keen });
+    if (!first) this.hoist();
+  }
+
+  /** With enough of them in the middle of the street, two hold up a banner. */
+  hoist() {
+    const fans = this.folk.slice(0, 8).filter((p) => p.wore === 'theirs' && p.dyed), all = this.folk.filter((p) => p.wore === 'theirs').length;
+    const pair = all >= 6 && fans.flatMap((a) => fans.filter((b) => b.x > a.x && b.x - a.x < 32).map((b) => [a, b])).sort((a, b) => Math.abs(a[0].x - 150) - Math.abs(b[0].x - 150))[0];
+    this.held = pair || null;
+    const [left, right, cloth, trim, text] = this.banner;
+    this.banner.forEach((o) => o.setVisible(!!pair));
+    if (!pair) return;
+    text.setText(this.name);
+    const wide = Math.ceil(text.width) + 6, mid = Math.round((pair[0].x + pair[1].x) / 2), x = mid - (wide >> 1);
+    this.flying = { x, wide, y: pair[0].y - 42 };
+    cloth.setSize(wide, 11).setFillStyle(this.dyes.theirs);
+    trim.setSize(wide, 1);
+    cloth.setAlpha(0.8);
+    [left, right].forEach((o) => o.setSize(1, 24));
+  }
+
+  /** Something happened in the fight. `loud`: 0 to 1. `side`: who has done well by it, for those who have come for one of them. */
+  cheer(loud, side = null) {
     for (const p of this.folk) {
-      if (p.act || Math.random() > loud * (0.35 + p.zeal)) continue;
+      if (!p.here || p.act) continue;
+      const fond = p.person && side !== null ? (side === 0 ? 1 : -1) * p.person.regard * (p.dyed ? 1.6 : 1) : 0;
+      if (fond < -0.45 && Math.random() < loud * 0.7) { p.act = GLANCE; p.t = 0; continue; } // they cannot look
+      if (Math.random() > loud * (0.35 + p.zeal) * Math.max(0.05, 1 + fond * 1.3)) continue;
       p.act = Math.random() < loud * p.zeal ? SHOUT : HANDS;
       p.t = -Math.floor(4 + Math.random() * 22);
     }
+  }
+
+  /** Scarves, flags and the banner, wherever whoever has them is just now. */
+  colours() {
+    const { clock } = this;
+    for (const p of this.folk) {
+      const shown = p.here && p.dyed && p.sprite.visible, flag = shown && p.keen;
+      p.scarf.forEach((o) => o.setVisible(shown));
+      p.flag.forEach((o) => o.setVisible(flag));
+      if (!shown) continue;
+      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], left = p.x - 9 + Math.floor((FW - wide) / 2), neck = p.y - tall + 5 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
+      const back = p.sprite.flipX, tail = back ? p.x + (p.x - left) - 3 : left + 1;
+      p.scarf[0].setSize(wide, 1).setPosition(back ? 2 * p.x - left - wide : left, neck);
+      p.scarf[1].setPosition(tail, neck + 1);
+      if (!flag) continue;
+      const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / 7 + p.phase) > 0 ? 1 : 0;
+      p.flag[0].setPosition(x, y);
+      p.flag[1].setPosition(back ? x - 6 : x + 1, y);
+      p.flag[2].setPosition(back ? x - 6 + wave : x + 2 + wave, y + 4);
+    }
+    if (!this.held) return;
+    const [left, right, cloth, trim, text] = this.banner, { x, wide, y } = this.flying, lift = this.held.some((p) => p.act === HANDS || p.act === SHOUT) ? Math.round(1.5 + 1.5 * Math.sin(clock / 5)) : 0;
+    left.setPosition(x, y - lift); right.setPosition(x + wide - 1, y - lift);
+    cloth.setPosition(x, y - lift); trim.setPosition(x, y + 10 - lift);
+    text.setPosition(x + 3, y + 1 - lift);
   }
 
   draw(ticks, at) {
     this.clock += ticks;
     const { clock } = this;
     for (const p of this.folk) {
+      if (!p.here) continue;
+      if (p.person) this.dress(p);
       p.sprite.setFlipX(at < p.x);
       if (p.act) {
         p.t += ticks;
@@ -304,6 +387,7 @@ export class Village {
       } else if (clock > p.next) { p.act = GLANCE; p.t = 0; }
       p.sprite.setFrame((clock + p.phase) % 92 < 46 ? REST : BREATHE);
     }
+    this.colours();
     for (const t of this.torches) {
       const k = Math.floor((clock + t.seed) / 6);
       t.outer.setTexture(`flame_${(k * 7) % 3}`).setFlipX(k % 4 > 1);
