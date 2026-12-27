@@ -18,7 +18,9 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 - **Recolouring knights as they are drawn,** only if speed or memory ever becomes a problem. Now each colour somebody is fighting in gets its own
   copy of the drawings (about 3 MB). Instead there could be one set, with the graphics chip swapping the colours as it draws. Worth it for
   a great many colours or outfits on screen at once. It is more work, and needs testing on a range of phones.
-- **Music in mono,** optional. It takes 25 MB of memory once unpacked, the most of anything in the game, and would take half that. Left and right are
+- **More music,** once we know what we want. Tried and set aside: a song for the final blow, five low beats and a blip (`1-2-3-4-5-blip`, about 8 to
+  10 a second), and one for the map between fights. Whatever it is must be as plain as the 2013 songs. `scripts/make_music.py` has the sounds.
+- **The 2013 songs in mono,** optional. They take 25 MB of memory once unpacked, the most of anything in the game, and would take half that. Left and right are
   all but the same already, so nobody should hear it; listen first all the same. Convert from the best copy there is. Do not stream it
   instead: it could leave a gap each time it loops.
 - **More than four in a tournament.** The bracket is written for exactly four, one fight at a time.

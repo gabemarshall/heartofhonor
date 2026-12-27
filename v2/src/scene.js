@@ -97,8 +97,10 @@ export class DuelScene extends Phaser.Scene {
     this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.image('spear', file('spear.png'));
     this.load.bitmapFont('font', file('font.png'), file('font.xml'));
-    for (const key of ['battle', 'death', 'hit', 'die']) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]);
+    this.loadSounds('battle', 'death', 'hit', 'die');
   }
+
+  loadSounds(...keys) { for (const key of keys) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]); }
 
   create() {
     this.stamp('px', ['#']);
@@ -378,8 +380,8 @@ export class DuelScene extends Phaser.Scene {
 
   // ---- screens ----
 
-  /** Out of whatever was going on, to the main menu, or to `page`. `arena`: the scenery to put up behind it. */
-  toTitle(page = 'main', arena = 'village') {
+  /** Out of whatever was going on, to the main menu, or to `page`. `arena`: the scenery to put up behind it. `playing`: the music goes on. */
+  toTitle(page = 'main', arena = 'village', playing = false) {
     this.landing = page;
     this.holdFight();
     this.sfx.hushed = false;
@@ -394,7 +396,11 @@ export class DuelScene extends Phaser.Scene {
     this.mode = 'title';
     this.act = null;
     this.tape = null;
-    this.music?.stop();
+    this.carrying = playing; // or the menu this passes through would start its own
+    if (!playing) {
+      this.music?.stop();
+      this.cache.audio.remove('crowned'); // see startMatch
+    }
     this.dress();
     this.duel = new Duel();
     this.ground.clear();
@@ -402,6 +408,7 @@ export class DuelScene extends Phaser.Scene {
     this.duel.fighters[0].x = 84;
     this.duel.fighters[1].x = 236;
     this.show();
+    this.carrying = false;
   }
 
   /** Who is fighting, and who is watching: places in LIVERIES. Names are shown when given. */
@@ -426,6 +433,10 @@ export class DuelScene extends Phaser.Scene {
     this.held = this.fell = null;
     this.setArena(trial.key);
     this.dressTrial();
+    if (trial.foe === KING && !this.cache.audio.exists('crowned')) { // few get this far, so only they fetch the song for beating him
+      this.loadSounds('crowned');
+      this.load.start();
+    }
     this.controls.seats.solo(performance.now());
     this.takeField(trial.weather);
     this.newBot();
@@ -846,7 +857,7 @@ export class DuelScene extends Phaser.Scene {
     this.controls.system.delete('any'); // the press that brought them here is spent
     const screen = this.screens[name]?.(); // the title has nothing to choose from
     this.menu.open(screen ? { at, ...screen } : null);
-    if (name === 'main') this.playMusic('battle');
+    if (name === 'main' && !this.carrying) this.playMusic('battle');
     if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
     if (name !== 'map') this.map.close();
     this.mapText.forEach((t) => t.setVisible(name === 'map'));
@@ -980,7 +991,7 @@ export class DuelScene extends Phaser.Scene {
   /** The King is dead. */
   crown({ perfect }) {
     const { me } = this.journey, everyone = LIVERIES.map((_, i) => i).filter((i) => i !== me);
-    this.toTitle('main', 'king');
+    this.toTitle('main', 'king', true);
     this.dress([me, me], null, everyone.slice(-this.crowd.people.length));
     this.crowned = 0;
     Object.assign(this.duel, { practice: true, me: 0, eyes: [160, 160] }); // nobody across from them
@@ -1651,7 +1662,7 @@ export class DuelScene extends Phaser.Scene {
           else this.fell = this.journey.lost();
         }
         this.mode = 'match';
-        this.playMusic('death');
+        this.playMusic(this.beaten?.end && this.cache.audio.exists('crowned') ? 'crowned' : 'death');
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
