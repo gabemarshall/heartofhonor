@@ -3,6 +3,7 @@
 import { ASKED, NEWCOMERS, TURNED, WEARS, speaks, wears } from './following.js';
 import { REALMS } from './realms/realms.js';
 import { pick } from './banter.js';
+import { LIVERIES } from './livery.js';
 
 const FIRST = 385;            // ticks into a fight before anyone says anything: the marshal goes first
 const BETWEEN = [430, 950];   // and between one and the next
@@ -19,13 +20,13 @@ export class Gossip {
     const { scene } = this;
     Object.assign(this, { company, on: true, quiet, next: FIRST, soon: [], since: 0 });
     company.here.forEach((p) => { p.wore = wears(p); });
-    scene.village.cast(company.people, { theirs: scene.colors[0], lords: scene.colors[1], name: wearerName(scene) });
+    scene.village.cast(company.people, { theirs: scene.colors[0], lords: scene.colors[1], land: landOf(scene) });
   }
 
   /** The same people, after it is all over. `only`: just those who care. */
   linger(only = false) {
     const { scene, company } = this;
-    if (company) scene.village.cast(company.people.map((p) => (p && (!only || p.regard >= WEARS) ? p : null)), { theirs: scene.colors[0], lords: null, name: wearerName(scene) });
+    if (company) scene.village.cast(company.people.map((p) => (p && (!only || p.regard >= WEARS) ? p : null)), { theirs: scene.colors[0], lords: null, land: landOf(scene) });
   }
 
   leave() {
@@ -120,4 +121,5 @@ export class Gossip {
   }
 }
 
-const wearerName = (scene) => scene.called[0];
+/** Whose colours the knight wears, and so whose arms their people carry. */
+const landOf = (scene) => LIVERIES[scene.worn[0]]?.key;

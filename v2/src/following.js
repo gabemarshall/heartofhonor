@@ -198,7 +198,7 @@ export const TALES = {
   gold: [['We ate this week!', 'That is the one from the road!', 'My roof is mended!', 'I brought you some bread!', 'Remember us?'], ['Gave it all back, I heard!', 'Is that the one with the cart?']],
 };
 /** From people who have not made up their minds, and those with a lord to stand by. `@` is the realm before this one. */
-export const STRANGERS = ['So that is the one.', 'Come from @, they say.', 'Did @ really fall?', 'Shorter than I thought.', 'Never heard of them.', 'What colour is that?', 'My cousin lives in @.', 'We will see.'];
+export const STRANGERS = ['So that is the one.', 'Come from @, they say.', 'Did @ really fall?', 'Shorter than I thought.', 'Never heard of them.', 'What color is that?', 'My cousin lives in @.', 'We will see.'];
 export const LOYAL = ['Send them home, my lord!', 'Not in our realm!', 'This is not @!', 'You will not find it so easy!', 'For our lord!'];
 /** From those who have come along. `@` is where they joined, and `%` how many realms ago. */
 export const SINCE = ['I have followed you since @!', 'All the way from @, on foot!', 'With you since @!', 'I left @ for this!', 'Every fight since @!', '% realms I have walked for this!', 'Remember me? From @!', 'My feet hurt. Worth it!'];

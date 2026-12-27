@@ -822,7 +822,7 @@ export class DuelScene extends Phaser.Scene {
     this.duel = this.act.duel;
     this.setArena(spec.arena);
     this.dress(spec.fighting, spec.names, spec.watching);
-    if (Array.isArray(spec.folk)) this.village.cast(spec.folk.map((p) => p && { look: p[0], wear: p[1], regard: p[2] }), { theirs: this.colors[0], lords: this.colors[1], name: this.called[0] });
+    if (Array.isArray(spec.folk)) this.village.cast(spec.folk.map((p) => p && { look: p[0], wear: p[1], regard: p[2] }), { theirs: this.colors[0], lords: this.colors[1], land: LIVERIES[this.worn[0]]?.key });
     this.weather.set(spec.weather);
     this.mode = 'play';
     this.slow = 0;

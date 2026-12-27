@@ -4,6 +4,7 @@
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
 import { wears } from './following.js';
+import { ARMS, FRAMES, WIDE, paintBanner } from './arms.js';
 import { Brush } from './realms/brush.js';
 import { paper } from './paper.js';
 
@@ -256,7 +257,8 @@ export class Village {
       const cloth = (w, h) => scene.add.rectangle(p.x, p.y, w, h, 0xffffff).setOrigin(0).setVisible(false);
       Object.assign(p, { scarf: [cloth(1, 1), cloth(2, 4)], flag: [cloth(1, 13).setFillStyle(0x5d4030), cloth(6, 4), cloth(4, 1)] });
     });
-    this.banner = [scene.add.rectangle(0, 0, 1, 26, 0x5d4030), scene.add.rectangle(0, 0, 1, 26, 0x5d4030), scene.add.rectangle(0, 0, 10, 11, 0xffffff), scene.add.rectangle(0, 0, 10, 1, 0xf0c850), scene.add.bitmapText(0, 0, 'font', '', 8).setTint(0xfff6e0)];
+    this.scene = scene;
+    this.banner = [scene.add.rectangle(0, 0, 1, 28, 0x5d4030), scene.add.rectangle(0, 0, 1, 28, 0x5d4030), scene.add.image(0, 0, 'px')];
     this.banner.forEach((o) => o.setOrigin(0).setVisible(false));
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
@@ -289,10 +291,10 @@ export class Village {
   }
 
   /** Who has come, place by place: people as in following.js, or as kept with a saved fight, with null where there is nobody. Null for the usual
-   *  onlookers. `theirs` and `lords`: the colours of the two in the fight. `name`: of the one with a following. */
-  cast(people, { theirs, lords, name = '' } = {}) {
+   *  onlookers. `theirs` and `lords`: the colours of the two in the fight. `land`: whose arms the banner has, if it comes to that: a key in ARMS. */
+  cast(people, { theirs, lords, land = null } = {}) {
     this.dyes = { theirs, lords };
-    this.name = name.toUpperCase();
+    this.land = Object.hasOwn(ARMS, land ?? '') ? land : null;
     this.cared = !!people;
     this.folk.forEach((p, i) => {
       const who = people?.[i] ?? null, look = who?.look ?? p.was;
@@ -319,18 +321,14 @@ export class Village {
   /** With enough of them in the middle of the street, two hold up a banner. */
   hoist() {
     const fans = this.folk.slice(0, 8).filter((p) => p.wore === 'theirs' && p.dyed), all = this.folk.filter((p) => p.wore === 'theirs').length;
-    const pair = all >= 6 && fans.flatMap((a) => fans.filter((b) => b.x > a.x && b.x - a.x < 32).map((b) => [a, b])).sort((a, b) => Math.abs(a[0].x - 150) - Math.abs(b[0].x - 150))[0];
+    const pair = this.land && all >= 6 && fans.flatMap((a) => fans.filter((b) => b.x > a.x && b.x - a.x < 32).map((b) => [a, b])).sort((a, b) => Math.abs(a[0].x - 150) - Math.abs(b[0].x - 150))[0];
     this.held = pair || null;
-    const [left, right, cloth, trim, text] = this.banner;
     this.banner.forEach((o) => o.setVisible(!!pair));
     if (!pair) return;
-    text.setText(this.name);
-    const wide = Math.ceil(text.width) + 6, mid = Math.round((pair[0].x + pair[1].x) / 2), x = mid - (wide >> 1);
-    this.flying = { x, wide, y: pair[0].y - 42 };
-    cloth.setSize(wide, 11).setFillStyle(this.dyes.theirs);
-    trim.setSize(wide, 1);
-    cloth.setAlpha(0.8);
-    [left, right].forEach((o) => o.setSize(1, 24));
+    const name = `banner_${this.land}`;
+    if (!this.scene.textures.exists(name)) paintBanner(this.scene, name, this.land);
+    this.banner[2].setTexture(name, 0).setTint(0xe6dce8); // a little of the dusk, like whoever holds it
+    this.flying = { x: Math.round((pair[0].x + pair[1].x) / 2) - (WIDE >> 1), y: pair[0].y - 48 };
   }
 
   /** Something happened in the fight. `loud`: 0 to 1. `side`: who has done well by it, for those who have come for one of them. */
@@ -364,10 +362,10 @@ export class Village {
       p.flag[2].setPosition(back ? x - 6 + wave : x + 2 + wave, y + 4);
     }
     if (!this.held) return;
-    const [left, right, cloth, trim, text] = this.banner, { x, wide, y } = this.flying, lift = this.held.some((p) => p.act === HANDS || p.act === SHOUT) ? Math.round(1.5 + 1.5 * Math.sin(clock / 5)) : 0;
-    left.setPosition(x, y - lift); right.setPosition(x + wide - 1, y - lift);
-    cloth.setPosition(x, y - lift); trim.setPosition(x, y + 10 - lift);
-    text.setPosition(x + 3, y + 1 - lift);
+    const [left, right, cloth] = this.banner, { x, y } = this.flying, lift = this.held.some((p) => p.act === HANDS || p.act === SHOUT) ? Math.round(1.5 + 1.5 * Math.sin(clock / 5)) : 0;
+    left.setPosition(x - 1, y - 1 - lift);
+    right.setPosition(x + WIDE, y - 1 - lift);
+    cloth.setPosition(x, y - lift).setFrame(Math.floor(clock / 11) % FRAMES);
   }
 
   draw(ticks, at) {

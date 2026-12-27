@@ -64,7 +64,7 @@ A saved fight remembers whether it had one.
 
 **A following:** in the story everyone in the street is somebody (`src/following.js`). Each cares about different things: a clean fight, courage, a fine show, somebody who
 will not lie down, kindness. Some have a lord to stand by. They think better or worse of the knight for what is done in front of them (`DEEDS`), remember what struck them most,
-and wear the knight's colour once they are won over. Some of those come along to the next realm, talk to the people there, bring some of them round, and go home when they are tired.
+and wear the knight's colour once they are won over. The keenest wave a flag, and with enough of them two hold up the banner of the knight's realm (`src/arms.js`). Some of those come along to the next realm, talk to the people there, bring some of them round, and go home when they are tired.
 A good name brings more people out and a bad one keeps them in. The people from the tax cart come too, more of them the more gold there was, and whoever ever came along is there for the King.
 The figures behind the flag on the map are those who are walking with them. It all begins again with each run (`folk` and `word` in `Journey`).
 **It changes nothing about a fight, and players are never told of it.** `src/gossip.js` tells the street what has happened and lets people talk; `cast` in `src/village.js` dresses them.
