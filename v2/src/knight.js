@@ -3,7 +3,7 @@
 // A healthy knight's walk and death are the original 2013 frames.
 
 import Phaser from 'phaser';
-import { ARENA, STAYS, TUNE, aimAngle, bareheaded, dodgeSafe, downed, heftAngle } from './combat.js';
+import { ARENA, HAULED, STAYS, TUNE, aimAngle, bareheaded, dodgeSafe, downed, heftAngle } from './combat.js';
 import { clothe } from './livery.js';
 
 const HELMET_Y = 32 / 44;             // the middle of the loose helmet within its frame
@@ -20,7 +20,17 @@ const FALLS = {
   arm: { knees: [], body: [9], at: -16, slide: 4 },
   spike: { knees: [5], body: [], at: 0, slide: 3, settle: 3 },
   pole: { knees: [], body: [9], at: -16, slide: 0, settle: 1 },
+  pry: { knees: [], body: [12], at: 10, slide: 0 },
+  boot: { knees: [], body: [6], at: -16, slide: 4 },
 };
+// Getting a spear back. `free` is the frame it comes out at, `tugs` the ones where it is pulled at, and `lets` and `takes` when they
+// leave go of it to walk over, and take hold of it again. The drawings of the two of them share their timing.
+const HAULS = {
+  pry: { free: 9, tugs: [2, 4, 5, 6, 8] },
+  boot: { free: 11, tugs: [8, 10], lets: 1, takes: 7 },
+};
+const SETTLE = 9;                     // ticks to shuffle to where they pull from
+const LOOK = 22;                      // ticks after it is out before they celebrate
 const DEG = Math.PI / 180;
 const GRIP = 17;                      // spear height above the ground when on guard
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
@@ -137,6 +147,7 @@ export class Knight {
     const walking = clock - this.movedAt < 5;
     const beat = Math.floor(clock / 5) % 2;
 
+    if (this.haul && !this.haul.done) return this.haul.walk > 0 && this.haul.walk < 1 ? ['bare_run', Math.floor(this.haul.walked / 4) % 8] : [this.haul.way, this.haul.i];
     if (downed(f)) return this.pickLow(f, walking);
     if (this.wonAt !== null) return this.at(f.armed ? 'victory' : 'bare_win', clock - this.wonAt);
     switch (state) {
@@ -205,6 +216,24 @@ export class Knight {
     return foe?.state === 'dead' && foe.fate.how === 'thrust' && STAYS.includes(foe.fate.way) && foe.t >= LET_GO;
   }
 
+  /** What there is to know of getting this knight's spear back out of `foe`, or null. Where to stand comes from the drawings: wherever
+   *  puts the shaft in both of them at once. */
+  hauling(foe) {
+    if (foe?.state !== 'dead' || foe.fate.how !== 'thrust' || !HAULED.includes(foe.fate.way)) return null;
+    const { moves, spears } = this.data;
+    const { way } = foe.fate, { free, lets = free, takes = 0 } = HAULS[way];
+    const ticks = moves[way].ticks, at = (n) => sum(ticks.slice(0, n)), t = foe.t;
+    const [, i] = this.at(way, t);
+    const stand = (n) => { // how far in front of the dead
+      const [dx, , a] = spears[moves[`die_${way}`].start + 2 * ticks.length + n], [ax] = spears[moves[way].start + 2 * ticks.length + n];
+      return dx + 32 * Math.cos(a * DEG) + ax;
+    };
+    const walk = lets < free && t >= at(lets) && t < at(takes) ? Math.max(0, Math.min(1, (t - at(takes - 1)) / (ticks[takes - 1] - 2))) : null;
+    const from = stand(0), to = stand(takes);
+    const away = t < at(lets) || lets === free ? from : walk === null ? to : from + (to - from) * walk;
+    return { way, i, away, walk, walked: walk === null ? 0 : walk * (from - to), stuck: i < free, holds: i < free && walk === null, done: t >= at(free) + LOOK };
+  }
+
   /** `lead` is how far ahead this knight is in a bind, from -1 to 1. */
   draw(f, ticks, lead = 0, foe = null) {
     [this.shadow, this.body].forEach((o) => o.setVisible(!this.away));
@@ -213,19 +242,25 @@ export class Knight {
       return;
     }
     if (this.lent(foe) && f.armed) f = { ...f, armed: false, state: f.state === 'dead' ? 'dead' : f.state === 'strike' ? 'strike' : 'guard' };
+    const haul = this.haul = f.state === 'dead' ? null : this.hauling(foe);
+    if (haul) {
+      f = { ...f, state: 'guard', begging: false };
+      if (!haul.done) this.wonAt = null;
+    }
     this.clock += ticks;
     if (this.lastWalked !== undefined && Math.abs(f.walked - this.lastWalked) > 0.01 && f.state === 'guard') this.movedAt = this.clock;
     this.lastWalked = f.walked;
     if (f.state !== 'guard') { this.movedAt = -99; this.flourish = null; }
 
-    const x = Math.round(f.x);
+    let x = Math.round(f.x);
+    if (haul) x = Math.round(f.x + (this.laid(foe, foe.t, -this.dir) - this.dir * haul.away - f.x) * Math.min(1, foe.t / SETTLE));
     const ghostly = f.state === 'dodge' && f.t <= dodgeSafe(f);
     this.shadow.setPosition(x, this.groundY);
     this.body.setPosition(x, this.groundY).setAlpha(ghostly ? 0.55 : 1)
       .setTint(f.state === 'hurt' && f.t < 8 ? 0xff8080 : 0xffffff);
 
     this.stains.forEach((s) => { if (s.kind === 'mid' ? f.body : f.legs) s.age += ticks; });
-    this.spear.setVisible(f.armed);
+    this.spear.setVisible(f.armed && !haul?.stuck);
     this.helmet.setVisible(false);
     this.arm.setVisible(false);
     this.skewer.setVisible(false);
@@ -332,15 +367,13 @@ export class Knight {
     // On one knee already: they go down from there.
     if (downed(f) && !low && this.drop === 0) this.drop = this.skipped = sum(lengths.slice(0, knees[0]));
     const before = this.drop;
-    this.drop += ticks;
+    const haul = HAULS[way];
+    if (haul) this.drop = f.t; else this.drop += ticks; // these two have to keep time with each other
     const t = this.drop;
     const [, i] = this.at(move, t);
     const frame = start + height * lengths.length + i;
     const lands = (n) => sum(lengths.slice(0, n));
-    // Knocked back, but not through the wall.
-    const room = Math.max(0, this.dir === 1 ? x - ARENA.left - 22 : ARENA.right - 22 - x);
-    const gone = Math.min(1, t / 26);
-    x -= Math.round(this.dir * Math.min(slide, room) * (1 - (1 - gone) ** 2));
+    x = this.laid(f, t);
     this.body.setTexture(this.sheet, frame).setPosition(x, this.groundY);
     this.stains.forEach((s) => s.sprite.setVisible(false));
     const down = body.length > 0 && t >= lands(body[0]);
@@ -360,8 +393,16 @@ export class Knight {
       const up = (sa + shiver + swing) * DEG;
       this.skewer.setPosition(x + this.dir * (sx + 32 * Math.cos(up)), this.groundY + sy - 32 * Math.sin(up)).setRotation(-this.dir * up);
     }
+    if (haul && i < haul.free) {
+      const up = sa * DEG;
+      this.skewer.setVisible(true).setPosition(x + this.dir * (sx + 32 * Math.cos(up)), this.groundY + sy - 32 * Math.sin(up)).setRotation(-this.dir * up);
+    }
     const passed = (n) => before < lands(n) && t >= lands(n);
     this.landed = { body: body.some(passed), knees: knees.some(passed), at, seeping: t < 150 };
+    if (haul) {
+      const [wx, wy] = this.data.spears[start + height * lengths.length + Math.min(i, haul.free - 1)];
+      Object.assign(this.landed, { tugged: haul.tugs.some(passed), freed: passed(haul.free), wound: { x: x + this.dir * wx, y: this.groundY + wy } });
+    }
     if (way === 'arm') {
       const a = along(ARM, t), turns = this.data.moves.loose_arm;
       const ax = Math.max(ARENA.left - 9, Math.min(ARENA.right + 9, Math.round(x - this.dir * a.x)));
@@ -369,6 +410,12 @@ export class Knight {
       this.landed.stump = t < lands(6) && 1 - t / lands(6);   // how hard it is still pumping
       this.landed.arm = ARM.bounces.some((n) => before < n && t >= n) ? ax : null;
     }
+  }
+
+  /** Where someone struck down is `t` ticks later: knocked back, but not through the wall. */
+  laid(f, t, dir = this.dir) {
+    const room = Math.max(0, dir === 1 ? f.x - ARENA.left - 22 : ARENA.right - 22 - f.x);
+    return Math.round(f.x) - Math.round(dir * Math.min(FALLS[f.fate.way].slide, room) * (1 - (1 - Math.min(1, t / 26)) ** 2));
   }
 
   /** It slips from their hands. */

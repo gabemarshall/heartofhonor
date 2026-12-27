@@ -1220,7 +1220,7 @@ export class DuelScene extends Phaser.Scene {
       const f = this.duel.fighters[i];
       if (f.bare && k.clinks) this.sfx.clink(Math.max(0.3, 1 - k.off.t / 90));
       if (f.state !== 'dead' || !k.landed) return;
-      const { body, knees, at, helmet, spurting, seeping, stump, arm } = k.landed;
+      const { body, knees, at, helmet, spurting, seeping, stump, arm, tugged, freed, wound } = k.landed;
       const x = k.shadow.x;
       if (seeping && Math.random() < 0.12 * ticks) this.ground.drop(x, 6);
       if (knees) {
@@ -1234,6 +1234,15 @@ export class DuelScene extends Phaser.Scene {
       }
       if (spurting) this.spurt.explode(ticks, f.x - f.dir, GROUND - (k.landed.low ? 16 : 23));
       if (helmet && !f.bare) this.sfx.clink(Math.max(0.3, 1 - k.drop / 90));
+      if (tugged) {
+        this.sfx.tug();
+        this.drips.explode(3, wound.x, wound.y);
+      }
+      if (freed) {
+        this.sfx.unstick();
+        this.blood.explode(12, wound.x, wound.y);
+        this.ground.splash(wound.x, 12, 10);
+      }
       if (!body) return;
       this.sfx.thud();
       this.dust.explode(12, x, GROUND - 1);

@@ -1,7 +1,8 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { doubleTap } from '../src/input.js';
-import { ARENA, Duel, TUNE, aimAngle, downed } from '../src/combat.js';
+import { ARENA, Duel, HAULED, TUNE, aimAngle, downed } from '../src/combat.js';
 import { makeBot } from '../src/bots.js';
 
 /** A duel already in the fight phase, with the knights `gap` apart. */
@@ -1401,14 +1402,44 @@ test('knights killed through the body go in many ways, never the same twice runn
     }
     const heads = {};
     for (let i = 0; i < 300; i++) { d.t = i * 7; const way = kill(d, 0, 2); heads[way] = (heads[way] ?? 0) + 1; }
-    assert.ok(heads.head > 160 && heads.spike > 70 && !heads.pole, `about one in three keeps the spear: ${JSON.stringify(heads)}`);
+    assert.ok(heads.head > 130 && heads.spike > 40 && heads.pry > 40 && !heads.pole, `nearly half keep the spear: ${JSON.stringify(heads)}`);
   }
-  assert.deepEqual(Object.keys(seen).sort(), ['arm', 'classic', 'flung', 'fold', 'kneel', 'run', 'sit']);
-  const { arm, ...usual } = seen;
+  assert.deepEqual(Object.keys(seen).sort(), ['arm', 'boot', 'classic', 'flung', 'fold', 'kneel', 'run', 'sit']);
+  const { arm, boot, ...usual } = seen;
+  assert.ok(boot > 20, 'only ever from a blow to the middle, so half as often');
   assert.ok(arm >= 5 && arm < 45, `an arm comes off only now and then: ${arm} of 600`);
   for (const n of Object.values(usual)) assert.ok(n > 50, JSON.stringify(seen));
   const d = new Duel();
   for (let i = 0; i < 40; i++) { d.fighters[0].armed = false; assert.notEqual(kill(d, 0, 1), 'kneel', 'nothing to lean on'); }
+});
+
+test('a spear is only hauled out by someone who thrust it, lived, and is on their feet', () => {
+  const ways = (height, { dead = 1, how, me = {}, them = {} } = {}) => {
+    const seen = new Set();
+    for (let i = 0; i < 400; i++) {
+      const d = duel(56, W);
+      Object.assign(d.fighters[0], { guard: height }, me);
+      Object.assign(d.fighters[1], them);
+      d.t = i * 7;
+      d.endRound(dead === 2 ? [...d.fighters] : [d.fighters[1]], height, how);
+      seen.add(d.fighters[1].fate.way);
+    }
+    return seen;
+  };
+  assert.ok(ways(2).has('pry') && !ways(2).has('boot'));
+  assert.ok(ways(1).has('boot') && !ways(1).has('pry'));
+  const never = [ways(0), ...[1, 2].flatMap((h) => [ways(h, { dead: 2 }), ways(h, { how: 'thrown' }), ways(h, { how: 'own' }), ways(h, { me: { legs: 3 } }), ways(h, { them: { legs: 3 } })])];
+  for (const seen of never) assert.ok(!seen.has('pry') && !seen.has('boot'), [...seen].join());
+});
+
+test('the drawings of a spear being hauled out keep time with each other, and are done before the next round', () => {
+  const { moves } = JSON.parse(readFileSync(new URL('../public/assets/moves.json', import.meta.url), 'utf8'));
+  for (const way of HAULED) {
+    const [dead, by] = [moves[`die_${way}`].ticks, moves[way].ticks];
+    const both = way === 'pry' ? 9 : 11;
+    assert.deepEqual(by.slice(0, both), dead.slice(0, both));
+    assert.ok(dead.slice(0, both).reduce((a, b) => a + b) < TUNE.overTicks - 70, 'time to raise it afterwards');
+  }
 });
 
 test('an arm only ever comes off as somebody dies, from a thrust to the body, and likelier from a lunge', () => {

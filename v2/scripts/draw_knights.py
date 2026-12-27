@@ -84,6 +84,7 @@ REST = dict(
     bare=0,                        # helmet knocked off; the number is how far the blood has run
     wet=0,                         # how far the blood of a killing blow has run
     stuck=None,                    # their killer's spear is in them: how far its shaft points above level
+    at=None,                       # where the spear's balance point is, whatever the slide and lift say: see `hauling`
     lost=0,                        # the arm nearest their killer has gone
     fall=0,                        # degrees toppled over backwards, about the heel; less than 0 is onto their face
     slide=0, air=0,                # once toppled: moved forward, and off the ground
@@ -201,9 +202,12 @@ def render(pose, height, stain=None, head=None):
     # spear, then the arms that hold it
     ang = ANGLE[height] * p["flat"] + p["a"]
     lowest = math.degrees(math.asin(min(1, (30 - 15 - p["py"]) / (41 + p["px"]))))
-    ang = min(ang, lowest)             # keep the point out of the ground
+    if not p["at"]:
+        ang = min(ang, lowest)         # keep the point out of the ground
     ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     gx, gy = 16 + p["px"] * ca, 15 + p["py"] + p["px"] * sa
+    if p["at"]:
+        gx, gy = p["at"]
     grip = lambda s: (gx + s * ca, gy + s * sa + (1 if abs(ang) < 50 else 0))
 
     for x in (12, 13, 18, 19):
@@ -584,6 +588,106 @@ def die_pole(h):
     ]
 
 
+# Two where the spear will not come out, and whoever put it there has to get it back. Each is a pair of moves with the same timing: the
+# one who died, and the one hauling. While it is stuck, `hauling` works out from the first where the shaft is for the second to hold.
+PRY_AWAY, BOOT_AWAY = 43, -5           # how far in front of the dead the other one stands to pull
+
+
+def hauling(dead, away, poses):
+    """`poses`: (pose, rear hand, front hand) for each frame of `dead` that the spear is stuck for. Hands are given by how far ahead of
+    the middle of them they are, or for an upright shaft by how high off the ground."""
+    out = []
+    for (t, d), (pose, rear, front) in zip(dead, poses):
+        sp = draw(d, d["height"])[1]
+        s, c = math.sin(math.radians(sp["a"])), math.cos(math.radians(sp["a"]))
+        ahead, y = away - sp["x"] - 32 * c, sp["y"] - 32 * s
+        grip = (lambda n: (-y - n) / s) if abs(s) > 0.7 else (lambda n: (n - ahead) / c)
+        out.append((t, dict(pose, flat=0, a=sp["a"], at=(16 + ahead, 32 + y), rh=grip(rear), fh=grip(front))))
+    return out
+
+
+def die_pry(h):
+    """Through the visor, and jammed there: dead on their feet, and held up by nothing but the shaft. The head goes wherever it does."""
+    b = dict(height=2)
+    hang = dict(rfree=(0, 8), ffree=(2, 8))
+    feet = dict(back=(11, 31), front=(19, 31))
+    return [
+        (6, P(wet=1, stuck=-10, lean=-3, head=(-2, 0), rfree=(-6, 1), ffree=(6, -1), back=(10, 31), front=(20, 29), kf=1, plume=-4, skirt=2, **b)),
+        (14, P(wet=2, stuck=-6, rfree=(-1, 8), ffree=(1, 8), **feet, **b)),
+        (5, P(wet=3, stuck=-5, lean=3, hip=1, head=(2, 0), kf=1, plume=4, skirt=-1, rfree=(-2, 7), ffree=(0, 8), **feet, **b)),          # a tug
+        (9, P(wet=4, stuck=-7, lean=1, sink=1, head=(0, 0), kf=1, kb=1, plume=-2, **hang, **feet, **b)),                                 # no
+        (8, P(wet=5, stuck=6, lean=2, sink=1, head=(1, 2), kf=2, kb=1, plume=2, **hang, **feet, **b)),                                    # so they lever it: the butt up...
+        (7, P(wet=6, stuck=-19, lean=-1, sink=1, head=(-1, -1), kf=1, plume=-2, rfree=(-2, 7), ffree=(3, 7), **feet, **b)),              # ...and down...
+        (7, P(wet=7, stuck=6, lean=2, sink=2, head=(1, 2), kf=2, kb=2, plume=2, **hang, **feet, **b)),                                    # ...and up
+        (9, P(wet=8, stuck=-8, lean=0, sink=3, head=(0, 0), kf=3, kb=3, plume=-1, **hang, **feet, **b)),                                  # it gives a little
+        (5, P(wet=9, stuck=-6, lean=5, hip=2, sink=2, head=(3, 1), kf=2, kb=0, plume=5, skirt=-2, rfree=(-3, 6), ffree=(-1, 8), **feet, **b)),  # and all their weight goes back
+        (6, P(wet=12, lean=4, hip=1, sink=2, head=(2, 2), rfree=(1, 8), ffree=(3, 8), kf=2, plume=3, fall=-14, **LYING, **b)),
+        (5, P(wet=13, lean=2, hip=1, head=(1, 1), rfree=(2, 8), ffree=(3, 8), plume=2, fall=-40, slide=-3, **LYING, **b)),
+        (4, P(wet=14, rfree=(3, 6), ffree=(3, 5), plume=1, fall=-70, slide=-6, **LYING, **b)),
+        (99, P(wet=16, rfree=(0, -8), ffree=(-2, 7), plume=1, fall=-90, slide=-8, **LYING, **b)),
+    ]
+
+
+def pry(h):
+    """Tug, lever, and then throw themselves backwards. It comes all at once, and very nearly takes them off their feet."""
+    b = dict(back=(8, 31), front=(20, 31))
+    return hauling(die_pry(h), PRY_AWAY, [
+        (P(lean=4, hip=3, sink=3, back=(6, 31), front=(24, 31), kf=2, plume=3, skirt=-2, head=(1, 0)), 3, 12),
+        (P(lean=2, hip=1, sink=1, back=(7, 31), front=(22, 31), kf=1, head=(1, 0)), 2, 11),
+        (P(lean=-3, hip=-2, sink=2, kf=3, kb=-1, head=(-1, 0), plume=-4, skirt=2, **b), 1, 8),
+        (P(lean=2, hip=0, sink=2, kf=2, head=(1, 1), plume=2, **b), 3, 11),
+        (P(lean=1, hip=0, sink=0, kf=1, head=(0, -1), plume=1, **b), 0, 9),
+        (P(lean=3, hip=-1, sink=4, kf=3, kb=1, head=(1, 1), plume=-1, **b), 2, 11),
+        (P(lean=1, hip=0, sink=0, kf=1, head=(0, -1), plume=1, **b), 0, 9),
+        (P(lean=3, hip=1, sink=5, kf=4, kb=2, head=(1, 1), back=(8, 31), front=(22, 31)), 3, 12),
+        (P(lean=-5, hip=-3, sink=4, kf=5, kb=-1, head=(-1, 0), plume=-5, skirt=3, back=(7, 31), front=(21, 30)), 0, 7),
+    ]) + [
+        (6, P(a=-34, flat=0, px=-5, lean=-5, hip=-3, sink=2, back=(5, 31), front=(18, 27), kf=2, kb=-1, head=(-1, 0), plume=5, skirt=-3, fh=7)),
+        (8, P(a=-46, flat=0, px=-4, lean=-3, hip=-2, sink=3, py=1, back=(5, 31), front=(16, 31), kf=3, kb=-1, head=(0, 1), plume=1, skirt=-2, fh=7)),
+        (10, P(a=-16, flat=0, px=-1, lean=2, hip=-1, sink=2, py=2, back=(7, 31), front=(19, 31), kf=2, head=(1, 1), plume=-1, fh=8)),
+        (99, P(a=4, flat=0, lean=2, sink=1, py=2, back=(9, 31), front=(20, 31), kf=1, head=(1, 1), fh=8)),                                # a look at what they have done
+    ]
+
+
+def die_boot(h):
+    """Through the middle and out of the back. Over they go with it standing in them, and there it stays until somebody puts a boot on them and pulls."""
+    b = dict(height=1)
+    grab = dict(rfree=(7, 3), ffree=(4, 3))
+    down = dict(b, fall=90, **LYING)
+    return [
+        (6, P(wet=2, stuck=-2, lean=3, hip=-3, sink=1, back=(8, 31), front=(19, 30), kf=1, head=(1, 1), plume=-4, skirt=3, rfree=(8, -1), ffree=(7, 0), **b)),
+        (14, P(wet=6, stuck=4, lean=1, hip=-1, sink=2, back=(9, 31), front=(19, 31), kf=2, head=(1, 1), plume=1, **grab, **b)),
+        (8, P(wet=10, stuck=0, lean=-2, hip=-1, sink=4, back=(10, 31), front=(19, 31), kf=4, kb=2, head=(-1, 0), plume=-1, **grab, **b)),
+        (5, P(wet=12, stuck=-4, lean=-2, sink=2, head=(-1, 0), rfree=(6, 3), ffree=(4, 3), fall=18, **LYING, **b)),
+        (4, P(wet=14, stuck=-8, head=(-1, 0), rfree=(6, 1), ffree=(5, 0), fall=48, **LYING, **b)),
+        (3, P(wet=16, stuck=-12, head=(-1, 0), rfree=(4, -2), ffree=(5, -3), fall=74, **LYING, **b)),
+        (30, P(wet=18, stuck=-16, rfree=(6, 3), ffree=(5, 4), **down)),               # still holding it
+        (10, P(wet=20, stuck=-16, rfree=(1, 8), ffree=(3, 7), **down)),               # the boot goes on
+        (6, P(wet=21, stuck=-14, head=(-1, 0), rfree=(1, 8), ffree=(3, 7), **{**down, "fall": 81})),   # and up they come with it
+        (10, P(wet=22, stuck=-18, rfree=(0, 8), ffree=(3, 7), **down)),
+        (6, P(wet=24, stuck=-12, head=(-2, 0), rfree=(-1, 8), ffree=(2, 8), **{**down, "fall": 76})),
+        (4, P(wet=26, head=(-1, 0), rfree=(-1, 8), ffree=(2, 8), **{**down, "fall": 82})),
+        (99, P(wet=32, rfree=(0, 8), ffree=(3, 7), **down)),
+    ]
+
+
+def boot(h):
+    """Lets go, walks over (src/knight.js draws that, in place of the empty frames), one foot on them, and both hands to the shaft."""
+    dead = die_boot(h)
+    lunge = P(lean=4, hip=3, sink=3, back=(6, 31), front=(24, 31), kf=2, plume=3, skirt=-2, head=(1, 0))
+    foot = dict(back=(9, 31), front=(21, 26))
+    held = hauling(dead[7:], BOOT_AWAY, [
+        (P(lean=3, hip=0, sink=1, kf=3, head=(1, 1), **foot), 19, 13),
+        (P(lean=1, hip=-2, sink=2, kf=3, kb=-1, head=(0, 0), plume=-2, skirt=1, **foot), 20, 14),
+        (P(lean=4, hip=0, sink=3, kf=4, kb=1, head=(1, 1), plume=1, **foot), 17, 11),
+        (P(lean=-1, hip=-3, sink=2, kf=4, kb=-1, head=(-1, -1), plume=-4, skirt=2, **foot), 21, 15),
+    ])
+    return hauling(dead[:1], PRY_AWAY, [(lunge, 3, 12)]) + [(t, P(lean=1, sink=1, back=(9, 31), front=(20, 31), kf=1, rfree=(5, 3), ffree=(6, 1))) for t, _ in dead[1:7]] + held + [
+        (4, P(flat=0, a=70, at=(20, -7), rh=5, fh=12, lean=-3, hip=-3, sink=1, back=(8, 31), front=(19, 28), kf=2, head=(-1, -1), plume=4, skirt=-2)),
+        (9, P(flat=0, a=30, at=(18, 7), rh=0, fh=8, lean=-3, hip=-2, sink=2, back=(7, 31), front=(17, 31), kf=2, kb=-1, head=(0, 1), plume=1)),
+    ]
+
+
 def helmet(h):
     """The helmet on its own, a quarter turn per frame, centred on (16, 20)."""
     return [(4, P(turn=k)) for k in range(4)]
@@ -903,10 +1007,10 @@ MOVES = dict(idle=idle, winded=winded, bleed=bleed, lame=lame, bleed_walk=bleed_
              kneel=kneel, kneel_weak=kneel_weak, crawl=crawl, kneel_fall=kneel_fall, kneel_win=kneel_win, bare_kneel=bare_kneel,
              dazed=dazed, stride=stride, die_arm=die_arm, loose_arm=loose_arm,
              **{f"low_{fn.__name__}": low(fn) for fn in (windup, strike, recover, recoil, block, parry, stagger, shoved, headshot, die_run, die_spike, die_pole)},
-             doff=doff)
+             doff=doff, die_pry=die_pry, pry=pry, die_boot=die_boot, boot=boot)
 
 
-BARE = ("doff", "die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
+BARE = ("die_pry", "die_boot", "doff", "die_arm", "loose_arm", "thrown", "beg", "bare_idle", "bare_run", "bare_dodge", "bare_win", "headshot", "helmet", "die_run", "die_fold", "die_flung", "die_sit", "die_spike", "die_pole", "bare_kneel", "low_headshot", "low_die_run", "low_die_spike", "low_die_pole")   # no spear in hand
 
 
 def topple(cv, deg, low=None, heel=(12, 31)):
@@ -944,6 +1048,7 @@ def loose(parts, cx, cy, turn):
 
 def draw(pose, height, stain=None, head=None):
     pose = dict(pose)
+    height = pose.pop("height", height)            # some look the same whatever the height
     if "hat" in pose:
         x, y, turn = pose.pop("hat")
         return render(pose, height, stain, head)[0], dict(x=x - 16, y=y - 32, a=turn)

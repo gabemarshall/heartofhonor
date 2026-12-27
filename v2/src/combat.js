@@ -226,7 +226,7 @@ export const TUNE = {
   winsNeeded: 5,
   winsNeededWounds: 3,
   readyTicks: 75,
-  inHead: 33, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
+  inHead: 45, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
   armOff: 7, surgeArmOff: 25, // chances in a hundred that a killing thrust to the body takes an arm with it, and that a lunge does. Only for show too.
   overTicks: 190,
 };
@@ -286,6 +286,8 @@ export function restingRate(f) {
 const WAYS = ['classic', 'run', 'fold', 'flung', 'kneel', 'sit'];
 /** To the head it is 'head' (off comes the helmet), or the spear stays: 'spike' from in front, 'pole' from above. */
 export const STAYS = ['run', 'spike', 'pole'];
+/** Or it stays only until whoever put it there has hauled it out: 'pry' from the head, 'boot' from the body. They have to be alive, and on their feet. */
+export const HAULED = ['pry', 'boot'];
 
 /** Ticks of a dodge during which nothing can hit. */
 export const dodgeSafe = (f) => (f.legs ? TUNE.limpDodgeSafe : TUNE.dodgeSafe);
@@ -1236,7 +1238,7 @@ export class Duel {
     for (const f of dead) {
       this.dropHelmet(f);
       const at = height ?? this.fighters[1 - f.side].guard;
-      const way = this.wayToGo(f, at, how, last);
+      const way = this.wayToGo(f, at, how, last, how === 'thrust' && dead.length === 1 && !downed(f) && !downed(this.fighters[1 - f.side]));
       if (how === 'bled') this.emit('bled', { who: f.side, x: f.x });
       else this.emit('hit', { who: f.side, x: f.x, height: at, how, way, surge: how === 'thrust' && this.fighters[1 - f.side].surge });
       f.fate = { way, height: at, how };
@@ -1251,15 +1253,16 @@ export class Duel {
   }
 
   /** Only for show, but settled here so that both players online see the same thing. */
-  wayToGo(f, height, how, last) {
+  wayToGo(f, height, how, last, hauled = false) {
     if (height === 2) {
       if (this.stir(7) >= (how === 'thrust' ? TUNE.inHead : TUNE.thrownInHead)) return 'head';
+      if (hauled && this.stir(9) < 50) return 'pry';
       return how === 'thrust' || how === 'thrown' ? 'spike' : 'pole';
     }
     if (how === 'bled') return 'fold'; // off their knees and onto their face
     if (how !== 'thrust') return 'run'; // it was thrown, so there it stays
     if (height === 1 && !downed(f) && last !== 'arm' && this.stir(8) < (this.fighters[1 - f.side].surge ? TUNE.surgeArmOff : TUNE.armOff)) return 'arm';
-    const could = (downed(f) ? ['fold', 'kneel', 'run'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
+    const could = (downed(f) ? ['fold', 'kneel', 'run'] : hauled && height === 1 ? [...WAYS, 'boot'] : WAYS).filter((w) => (w !== 'kneel' || f.armed) && (w !== 'classic' || !f.bare)); // the 2013 frames have a helmet on
     const ways = could.filter((w) => w !== last);
     return ways[this.stir(6) % ways.length];
   }
