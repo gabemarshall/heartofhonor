@@ -142,5 +142,41 @@
    "city": 10,
    "throne": 13.89
   }
+ },
+ {
+  "sha": "ad66360fa2660a497514e792ca60926ea1df5422",
+  "date": "2026-12-26",
+  "title": "Brought down by the legs, half of them now sit and scoot along instead of kneeling",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.647529,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.366,
+   "plain": 0.56,
+   "street": 0.666,
+   "snow": 0.709,
+   "rain": 0.669,
+   "thunderstorm": 0.731,
+   "fog": 0.592,
+   "city": 0.619,
+   "throne": 0.639
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
