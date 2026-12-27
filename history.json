@@ -538,5 +538,41 @@
    "city": 12.1,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "983abf90e9d4934f6cc454d24e03536fec28853a",
+  "date": "2026-12-27",
+  "title": "Every realm hangs its own banner in its streets",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.674363,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.381,
+   "plain": 0.633,
+   "street": 0.74,
+   "snow": 0.821,
+   "rain": 0.738,
+   "thunderstorm": 0.73,
+   "fog": 0.62,
+   "city": 0.724,
+   "throne": 0.671
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
