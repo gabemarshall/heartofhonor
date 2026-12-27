@@ -214,5 +214,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "24bbc3c1b65d26bd3b7bf2d3d40294406996be02",
+  "date": "2026-12-27",
+  "title": "The credits have a page of their own, under More",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.647771,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.747,
+   "plain": 1.092,
+   "street": 1.132,
+   "snow": 1.273,
+   "rain": 1.271,
+   "thunderstorm": 1.284,
+   "fog": 1.095,
+   "city": 1.248,
+   "throne": 1.142
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
