@@ -82,7 +82,7 @@ const box = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, s
 test('the guards are given time to be seen, unless whoever is playing has seen enough', () => {
   const after = (press) => { const r = new CartRound(); r.wait = 0; r.clock = 1; let n = 0; while (n++ < 2000) if (r.step(press && r.after > 40 ? { attack: 1 } : {}).some((e) => e.type === 'tally')) return n; return null; };
   const [whole, short] = [after(false), after(true)];
-  assert.ok(whole > 600 && whole < 700, `${whole}`);
+  assert.ok(whole > 650 && whole < 750, `${whole}`);
   assert.ok(short > 240 && short < 300, `${short}`);
 });
 

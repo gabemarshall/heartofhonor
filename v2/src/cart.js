@@ -10,7 +10,7 @@ import { Practice } from './practice.js';
 export const LIMIT = 35 * 60;      // ticks to do it in
 const READY = 100;                 // ticks to look at it first
 const TALLY = 300;                 // and to look at what is left...
-const STANDOFF = 640;              // ...which takes longer when its guards are back: see guards.js
+const STANDOFF = 690;              // ...which takes longer when its guards are back: see guards.js
 const ENOUGH = 260;                // from here a thrust moves things along
 export const NEAR = 188;           // where the near end stands
 export const BAY = 34;             // it is three of these long
