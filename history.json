@@ -502,5 +502,41 @@
    "city": 12.1,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "25b5da49c033101920bc824feaca973f29658e32",
+  "date": "2026-12-27",
+  "title": "Rounds won and lost are counted over a run, and now and then the marshal gives the tally",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.671556,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.545,
+   "plain": 0.795,
+   "street": 0.848,
+   "snow": 1.003,
+   "rain": 0.904,
+   "thunderstorm": 0.978,
+   "fog": 0.792,
+   "city": 0.915,
+   "throne": 0.876
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.1,
+   "throne": 16.98
+  }
  }
 ]
