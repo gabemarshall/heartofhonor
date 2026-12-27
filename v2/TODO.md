@@ -92,3 +92,8 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 - *Rotten fruit, after the second fight:* a mob of children facing you and throwing it, not people at the rail. Dodge, walk or sprint clear of it. The next knight is the first who may throw a spear.
 - *Rings, after the third:* hung at different heights, some swinging, to throw spears through. The further off you stand, the more each is worth.
+
+**The tax cart without a clock** (an idea, not decided)
+
+- Instead of counting down from 35, let the guards be heard and seen coming: a horn far off, then torches among the houses that grow nearer, people in the
+  street looking round and shouting, hoofbeats getting louder, and at the end the guards themselves. The bar for what is left of the cart could stay.

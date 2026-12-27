@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, Outrage, PLEAS, Patience, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, remark } from '../src/banter.js';
+import { ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
-  for (const line of [...BORED, ...DREAD, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...RIVETED, ...[...JEERS, ...FINISH, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
+  for (const line of [...BORED, ...REARMED, ...DREAD, ...FETCHED, ...SLOW, ...ABSENT, ...AWE.flat(), ...ROTTEN, ...WARCRIES, ...PLEAS, ...FED_UP, ...RIVETED, ...[...JEERS, ...FINISH, ...LOVED, ...Object.values(HEARD).flat()].map((l) => l.replaceAll('@', 'Green')), ...Object.values(CRIES).flat(), ...Object.values(REMARKS).flatMap(([, lines]) => lines)]) {
     assert.ok(line.length <= (PLEAS.includes(line) || ABSENT.includes(line) ? 26 : 21), line); // nobody is hurrying someone on their knees
     assert.ok([...line].every((c) => known.has(c)), line);
   }
@@ -15,6 +15,15 @@ test('every line can be written in the game font, and is short enough to read mi
 test('no line is said twice running', () => {
   let before;
   for (let i = 0; i < 200; i++) { const line = pick(CRIES.grunt, (i * 0.37) % 1); assert.notEqual(line, before); before = line; }
+});
+
+test('taking up a spear again is mostly done in silence, never said the same way twice running, and the same on both machines', () => {
+  const said = Array.from({ length: 600 }, (_, i) => rearmed({ who: i % 2, x: 100 + (i % 40) / 8, t: 200 + i * 97 })), words = said.filter(Boolean);
+  assert.ok(words.length > 180 && words.length < 300, `${words.length} of 600`);
+  assert.equal(new Set(words).size, REARMED.length);
+  words.forEach((w, i) => assert.notEqual(w, words[i - 1]));
+  const quiet = (e) => rearmed(e) === null;
+  for (let t = 0; t < 50; t++) assert.equal(quiet({ who: 0, x: 90, t }), quiet({ who: 0, x: 90, t }));
 });
 
 test('a wounded knight cries out about the right wound, or just cries out', () => {

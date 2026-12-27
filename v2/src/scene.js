@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, remark, warcry } from './banter.js';
+import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { THATCH, Village } from './village.js';
 import { CHOICES, Weather, pick as pickWeather } from './weather.js';
@@ -1613,10 +1613,12 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.cheer();
         this.village.cheer(0.6);
         break;
-      case 'pickup':
+      case 'pickup': {
         this.sfx.lift();
-        this.callout(e.who, 'Got it!');
+        const words = rearmed({ who: e.who, x: this.duel.fighters[e.who].x, t: this.duel.t });
+        if (words) this.callout(e.who, words);
         break;
+      }
       case 'leap':
         this.sfx.dodge();
         this.dust.explode(12, this.duel.fighters[e.who].x, GROUND - 1);

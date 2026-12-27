@@ -13,6 +13,10 @@ export const CRIES = {
 };
 const GRUNTS = 0.45;
 
+/** Taking up a spear again. Mostly they just get on with it. */
+export const REARMED = ['Got it!', 'Mine!', 'Come here, you!', 'There you are!', 'Much better.', 'Again!', 'Missed me?', 'Right, then!', 'Where were we?', 'Still sharp!', 'Not done yet!', 'Ha!'];
+const SPOKEN = 0.4;
+
 /** When somebody throws a practice spear back. */
 export const FETCHED = ['Lost something?', 'Yours, I think!', 'Mind the pigs!', 'That was my hat!', 'Here, have it back!'];
 // By what just happened: [chance that anyone speaks up, what they might say].
@@ -179,9 +183,15 @@ export function pick(list, roll) {
   return line;
 }
 
-/** What a wounded knight cries. It comes from the wound, not from chance, so online both players read the same. */
+/** Chance, 0 to 1, that comes from where it happened and to whom, so that online both players read the same. */
+const chance = (x, who, n) => { const v = Math.sin((x * 64 + who * 31 + n * 977) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+/** What a knight says with their spear back in their hands, or null. `t` is when, as they may well be standing where they did the last time. */
+export function rearmed({ x, who, t }) { return chance(x + t, who, 3) < SPOKEN ? pick(REARMED, chance(x + t, who, 4)) : null; }
+
+/** What a wounded knight cries. */
 export function cry({ type, x, who, kind, crippled, down }) {
-  const roll = (n) => { const v = Math.sin((x * 64 + who * 31 + n * 977) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const roll = (n) => chance(x, who, n);
   const words = CRIES[type === 'glance' || type === 'clonk' ? type : down ? 'down' : kind === 'low' && crippled ? 'crippled' : kind];
   return pick(roll(1) < GRUNTS ? CRIES.grunt : words, roll(2));
 }
