@@ -1959,7 +1959,10 @@ export class DuelScene extends Phaser.Scene {
       if (s.real && t >= 0) {
         for (let i = 0; i < 9 && said.some((o) => Math.abs(o.at - at) < o.half + half && Math.abs(o.y - y) < 10); i++) y -= 5;
         said.push({ at, y, half });
-      } else y -= Math.max(0, t) / 14;
+      } else {
+        y -= Math.max(0, t) / 14;
+        if (on?.lift && t >= 0) said.push({ at, y, half }); // people talk over the marshal, but not on top of him
+      }
       // Spectators talking are dimmed for the two who have a fight to watch, and for nobody else.
       const dim = s.real && by && this.online && this.online.seat !== null ? 0.5 : 1;
       text.setVisible(t >= 0).setAlpha(dim * Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
@@ -2004,6 +2007,7 @@ export class DuelScene extends Phaser.Scene {
     }
     if (duel.phase === 'over' && duel.t > 45 && duel.winner !== 'both') this.knights[duel.winner].celebrate();
     this.roundText.setText(String(duel.round));
+    this.sub.setY(duel.calling && this.online ? 54 : 76); // out of the way of the marshal, and of anybody talking
 
     this.ecg.clear();
     this.hud.forEach((h) => {
