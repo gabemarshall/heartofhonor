@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | Chat and the marshal keep out of each other's way | 12.1 | 18.5 | 24.7 | 1.67 | 46 |
 | 2026-12-27 | In the story, everyone in the street is somebody, and makes up their own mind about the knight | 12.1 | 18.5 | 24.7 | 1.67 | 46 |
 | 2026-12-27 | Let the guard finish his goodbye before the ending is told | 12.1 | 18.5 | 24.7 | 1.66 | 46 |
 | 2026-12-27 | The tax cart is met on the road between realms, and the people come over the fence for the gold | 12.1 | 18.5 | 24.7 | 1.66 | 46 |

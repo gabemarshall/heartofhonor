@@ -430,5 +430,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "146ad61971a18624dab37941602a2d046e39c551",
+  "date": "2026-12-27",
+  "title": "Chat and the marshal keep out of each other's way",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.670226,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.508,
+   "plain": 0.784,
+   "street": 0.884,
+   "snow": 1.011,
+   "rain": 0.898,
+   "thunderstorm": 0.969,
+   "fog": 0.809,
+   "city": 0.922,
+   "throne": 0.86
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.1,
+   "throne": 16.98
+  }
  }
 ]
