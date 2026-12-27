@@ -77,7 +77,7 @@ export function settle(game) {
 
   // No long-press menus, dragging, pinching or swiping back to the last page.
   for (const type of ['contextmenu', 'dragstart', 'gesturestart', 'selectstart']) document.addEventListener(type, (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
-  document.addEventListener('touchstart', (e) => { if (!e.target.closest?.('#lobby,#chat,.top') && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchstart', (e) => { if (!e.target.closest?.('#lobby,#chat,#cheer,.top') && e.cancelable) e.preventDefault(); }, { passive: false });
 
   if (!PHONE) return;
   if (boxedIn(navigator.userAgent, navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches)) hint(scene);

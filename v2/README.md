@@ -226,6 +226,8 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
 - T opens a box to type in (a button on a phone): 30 letters at most, one message every three seconds, which the server enforces. It
   shows over your knight, whether you are fighting or watching a tournament from the street, and so do dots while you type, when
   your knight only stands there. Other people's messages can be turned off under Options, or with Esc in a match. Nothing is kept.
+- Anyone watching also has a button on each side (or the left and right arrows), to cheer for that knight without typing. Nearly half the time it
+  is something rude about the other one instead. It counts as talking, so it has the same three seconds' wait. The lines are in `src/online/cheer.js`.
 - There is no slow motion online: it would pull the two machines apart.
 
 **Changing the combat without breaking online:** both players' machines run the whole duel and send only button presses, so
@@ -263,7 +265,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   the fight with him begins, and forgotten afterwards. Change a note, rerun it. It is as plain as the
   battle song on purpose.
 - `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
-  an open room, `cup.js` a tournament, `chat.js` the talking,
+  an open room, `cup.js` a tournament, `chat.js` the talking, `cheer.js` the buttons for cheering,
   `lobby.js` the menus and bracket, `touch.js` the phone buttons.
 - `server/`: open rooms (`ring.js`) and tournaments (`cup.js`), shared by `worker/index.js` (Cloudflare) and `server/local.js` (this machine).
 - `scripts/play_online.js`, `scripts/play_tournament.js`: whole matches between real browser windows.
