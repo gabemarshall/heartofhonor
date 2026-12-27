@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AGAIN, ASKED, CARES, Company, DEEDS, LOYAL, NEWCOMERS, SPOTS, STRANGERS, TALES, TURNED, befriend, mend, speaks, wears } from '../src/following.js';
+import { AGAIN, ASKED, CARES, Company, DEEDS, LOYAL, NEWCOMERS, SINCE, SPOTS, STRANGERS, TALES, TURNED, befriend, mend, speaks, wears } from '../src/following.js';
 import { Journey, road } from '../src/story.js';
 import { ORDER } from '../src/realms/list.js';
 
@@ -94,11 +94,32 @@ test('people without a word to say about a place say nothing about it, and nobod
   assert.ok(c.fans.length && wears(c.fans[0]) === 'theirs');
 });
 
+test('whoever has come along says since when, and is right about it', () => {
+  const name = (k) => k.toUpperCase(), told = new Set();
+  let folk = [], word = 0.3;
+  for (const [step, key] of road(0).entries()) {
+    const c = new Company({ seed: 21, step, key, folk, word });
+    for (const p of c.came) for (let i = 0; i < 8; i++) {
+      c.spoken.clear();
+      const line = speaks(p, c, name, (() => { let n = i; return () => (n++ === i ? 0.1 : (i * 0.29) % 1); })());
+      const kind = SINCE.find((l) => line && (l.includes('%') ? line.endsWith(l.slice(1)) : l.replace('@', p.home.toUpperCase()) === line));
+      if (!kind) continue;
+      told.add(kind);
+      assert.ok(!line.includes('ROAD') && !line.includes('undefined'), line);
+      if (kind.includes('%')) assert.equal(line.split(' ')[0], ['Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][step - p.step - 2]);
+    }
+    FINE.forEach((d) => c.deed(d));
+    folk = c.part(true);
+    word = c.word;
+  }
+  assert.ok(told.size >= 5, [...told].join('|'));
+});
+
 test('every line can be written in the game font and is short enough, and every deed has its tale', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
   assert.deepEqual(Object.keys(TALES).sort(), Object.keys(DEEDS).filter((d) => d !== 'touch').sort());
   for (const d of Object.values(DEEDS)) assert.equal(d.length, CARES.length);
-  for (const line of [AGAIN, ASKED, LOYAL, NEWCOMERS, STRANGERS, TURNED, ...Object.values(TALES).flat()].flat().map((l) => l.replace('@', 'Harrowfield'))) assert.ok(line.length <= 40 && [...line].every((c) => known.has(c)), line);
+  for (const line of [AGAIN, ASKED, LOYAL, NEWCOMERS, SINCE.map((l) => l.replace('%', 'Three')), STRANGERS, TURNED, ...Object.values(TALES).flat()].flat().map((l) => l.replace('@', 'Harrowfield'))) assert.ok(line.length <= 40 && [...line].every((c) => known.has(c)), line);
   assert.ok(ORDER.length === 12);
 });

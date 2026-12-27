@@ -682,12 +682,13 @@ export class DuelScene extends Phaser.Scene {
   /** Who these two are, said once before they begin. A fight kept from before he did this has no time for it. */
   introduce() {
     const { duel, online, trial, journey, company } = this;
+    const home = (i) => REALMS[LIVERIES[i]?.key]?.name ?? 'nowhere';
     let lines = null;
-    if (online && duel.heralded) lines = callNames(this.called, online.match);
+    if (online && duel.heralded) lines = callNames(this.called, this.worn.map(home), online.match);
     else if (trial && !this.act) {
       const { me, step, word, crowned } = journey, king = trial.foe === KING;
-      lines = calls({ name: wearer(me).name, step, word, crowned, again: company.again, last: REALMS[road(me)[step - 1]]?.name }, { name: wearer(trial.foe).name, realm: REALMS[trial.key].name, king });
-    } else if (duel.heralded) lines = callNames(this.called);
+      lines = calls({ name: wearer(me).name, home: home(me), step, word, crowned, again: company.again }, { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king });
+    } else if (duel.heralded) lines = callNames(this.called, this.worn.map(home));
     // Whoever they are up against may have something to say to that, or to show.
     const { style } = this.mind ?? {}, luck = Math.random();
     this.flourish = luck < 0.35 ? { at: 196, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 204, does: { attack: 1 } } : null;

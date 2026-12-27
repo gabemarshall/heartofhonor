@@ -128,7 +128,7 @@ export class Company {
       const { regard } = p, fond = regard >= WEARS;
       if (!p.came) {
         if (!won || !fond || p.roam < 0.3 || rnd() > 0.35 + p.roam) continue;
-        Object.assign(p, { id: `${this.step}${this.key}${this.people.indexOf(p)}` });
+        Object.assign(p, { id: `${this.step}${this.key}${this.people.indexOf(p)}`, step: this.step });
         this.joined.push(p);
         kept.push(p);
         continue;
@@ -148,7 +148,7 @@ export class Company {
   get record() { return this.people.map((p) => p && [p.look, wears(p), round(p.regard)]); }
 }
 
-const pack = ({ id, look, home, cares, roam, loyal, miles, regard, saw, struck, away = false }) => ({ id, look, home, cares, roam, loyal, miles, regard: round(regard), saw: saw && { deed: saw.deed, at: saw.at }, struck: round(struck), away });
+const pack = ({ id, look, home, step, cares, roam, loyal, miles, regard, saw, struck, away = false }) => ({ id, look, home, step: Number.isInteger(step) && step >= 0 && step < 12 ? step : undefined, cares, roam, loyal, miles, regard: round(regard), saw: saw && { deed: saw.deed, at: saw.at }, struck: round(struck), away });
 
 /** Those from the road, whose gold it was. `plenty`: 0 to 4, how much of it they got back. */
 export function befriend(folk, seed, plenty) {
@@ -200,6 +200,9 @@ export const TALES = {
 /** From people who have not made up their minds, and those with a lord to stand by. `@` is the realm before this one. */
 export const STRANGERS = ['So that is the one.', 'Come from @, they say.', 'Did @ really fall?', 'Shorter than I thought.', 'Never heard of them.', 'What colour is that?', 'My cousin lives in @.', 'We will see.'];
 export const LOYAL = ['Send them home, my lord!', 'Not in our realm!', 'This is not @!', 'You will not find it so easy!', 'For our lord!'];
+/** From those who have come along. `@` is where they joined, and `%` how many realms ago. */
+export const SINCE = ['I have followed you since @!', 'All the way from @, on foot!', 'With you since @!', 'I left @ for this!', 'Every fight since @!', '% realms I have walked for this!', 'Remember me? From @!', 'My feet hurt. Worth it!'];
+const MANY = [, , 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 export const NEWCOMERS = ['Wait for me!', 'I am coming with you!', 'Where to next?', 'Let me get my boots!', 'I never liked it here.'];
 export const TURNED = ['Hm. Not bad.', 'I was wrong about you.', 'Do you have a spare ribbon?', 'Well fought, stranger.'];
 export const ASKED = ['Were you there?', 'Is that so?', 'Truly?', 'Go on!', 'You never!'];
@@ -216,6 +219,11 @@ export function speaks(p, company, name, luck = Math.random) {
   };
   const { saw, heard } = p, where = (k) => (k && k !== 'road' ? name(k) : null);
   if (company.again && p.regard > 0 && luck() < 0.6) return any(AGAIN);
+  // How long they have been coming is what whoever has come would most like known.
+  if (p.came && luck() < 0.4) {
+    const ago = company.step - (p.step ?? company.step), since = any(SINCE.filter((s) => (s.includes('%') ? MANY[ago] : where(p.home) || !s.includes('@'))), where(p.home));
+    if (since) return since.replace('%', MANY[ago]);
+  }
   if (saw && (p.came || saw.at !== company.key)) return any(TALES[saw.deed][0], saw.at === company.key ? null : where(saw.at));
   if (p.lord && p.loyal > 0.5 && p.regard < LORDS) return any(LOYAL, where(company.last));
   // Whoever has only heard of them has it from somebody who came.

@@ -2,43 +2,39 @@
 // stab at the air, but not take a step (`heralded` in combat.js). In the story he has heard things, and what he says of the knight is all that players
 // are ever told about it. No Phaser in here: scene.js and marshal.js do the showing.
 import { dice } from './following.js';
+import { pick } from './banter.js';
 
 export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off
 
-const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'];
-
-/** Of the knight, by what he knows. `@` is their name, `#` the last realm they won, and `%` how many in words. */
+/** Of the knight, by what he knows of them: `@` is their name, and `~` where they are from. Where they have been since is for those who were there to tell. */
 export const KNIGHT = {
-  unknown: ['And... a @ Knight. From somewhere.', 'A @ Knight. Nobody I know.', 'A @ Knight. Your guess is as good as mine.', 'A stranger. The @ Knight, it says here.'],
-  met: ['The @ Knight. Have we met?', 'A @ Knight. That face is on a coin...'],                  // they have worn the crown in another run
-  again: ['Once more, the @ Knight!', 'By your mercy, the @ Knight!', 'Back on their feet, the @ Knight!'],
-  won: ['The @ Knight, who took #!', 'Fresh from #, the @ Knight!', 'They say # fell to this one. The @ Knight!'],
-  many: ['% realms have fallen. The @ Knight!', 'The @ Knight! % realms, and counting.', 'You have heard of this one. The @ Knight!'],
-  loved: ['You know who this is! The @ Knight!', 'They walked here from # for this. The @ Knight!', 'Make some room at the rail! The @ Knight!'],
-  hated: ['The @ Knight.', 'The @ Knight. Say no more.', 'The @ Knight. Keep the children back.', 'And that one.'],
-  last: ['% realms behind them. The @ Knight!', 'From nowhere to the throne. The @ Knight!'],
+  unknown: ['All the way from ~... a @ Knight. I think.', 'A @ Knight, from ~. Nobody I know.', 'From ~, it says here. A @ Knight.', 'A stranger, out of ~. A @ Knight.', 'All the way from ~, a @ Knight!'],
+  met: ['From ~, the @ Knight. Have we met?', 'The @ Knight, of ~. That face is on a coin...'],          // they have worn the crown in another run
+  again: ['Once more, from ~, the @ Knight!', 'By your mercy, the @ Knight of ~!', 'Back on their feet, the @ Knight of ~!'],
+  known: ['All the way from ~, the @ Knight!', 'From far ~, the @ Knight!', 'Hailing from ~, the @ Knight!', 'A long road from ~. The @ Knight!', 'Out of ~, the @ Knight!', 'A long way from home. The @ Knight of ~!', 'Our guest from ~, the @ Knight!'],
+  loved: ['You know who this is! The @ Knight of ~!', 'The pride of ~, the @ Knight!', '~ must be proud! The @ Knight!', 'All the way from ~, your @ Knight!', 'Make some room at the rail! The @ Knight!'],
+  hated: ['From ~. The @ Knight.', 'The @ Knight, of ~. Say no more.', 'Keep the children back. The @ Knight.', '~ can have this one back. The @ Knight.'],
+  last: ['From ~ to the throne, the @ Knight!', 'All the way from ~, and no further. The @ Knight!', 'The road from ~ ends here. The @ Knight!'],
 };
-/** Of whose realm it is. `#` is the realm. */
-export const LORD = ['Your own @ Knight, of #!', 'The @ Knight, lord of #!', 'And for #, the @ Knight!', 'You need no telling. The @ Knight!'];
+/** Of whose realm it is. `~` is the realm. */
+export const LORD = ['Your own @ Knight, of ~!', 'The @ Knight, lord of ~!', 'And for ~, the @ Knight!', 'You need no telling. The @ Knight!', 'Born and raised in ~, the @ Knight!', 'And at home in ~, the @ Knight!'];
 export const KINGS = ['All kneel for the King!', 'His Majesty, the King!'];
 /** Of two people, who are whoever they say they are. */
-export const EITHER = [['On this side, @!', 'To my left, @!', 'Here stands @!'], ['And on that side, @!', 'And to my right, @!', 'And against them, @!']];
+export const EITHER = [['On this side, from ~, @!', 'To my left, @, of ~!', 'All the way from ~, @!', 'Here stands @!'], ['And on that side, from ~, @!', 'And to my right, @, of ~!', 'And against them, @!', 'And out of ~, @!']];
 
 const LOVED = 0.2, HATED = -0.15; // what is said of them: `word` in Journey
+const said = (line, who, home) => line.replace('@', who).replace('~', home);
 
-/** Both lines for a fight of the story. `known`: { name, step, word, last, again, crowned }, and `lord`: { name, realm, king }. */
-export function calls(known, lord, luck = Math.random) {
-  const { name, step, word, last, again, crowned } = known;
-  const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : word >= LOVED ? 'loved' : step > 3 && luck() < 0.6 ? 'many' : 'won';
-  const any = (list) => list[Math.floor(luck() * list.length)];
-  const said = (line, who, realm) => line.replace('@', who).replace('#', realm ?? 'the road').replace('%', NUMBERS[step] ?? 'Many');
-  return [said(any(KNIGHT[kind]), name, last), lord.king ? any(KINGS) : said(any(LORD), lord.name, lord.realm)];
+/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned }, and `lord`: { name, home, king }. Never the same twice running. */
+export function calls({ name, home, step, word, again, crowned }, lord, luck = Math.random) {
+  const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : word >= LOVED ? 'loved' : 'known';
+  return [said(pick(KNIGHT[kind], luck()), name, home), lord.king ? pick(KINGS, luck()) : said(pick(LORD, luck()), lord.name, lord.home)];
 }
 
-/** And for any other. The same names are called the same way on every machine. */
-export function names(two, n = 0) {
+/** And for any other: `two` names, and the homes of the colours they wear. The same two are called the same way on every machine. */
+export function names(two, homes, n = 0) {
   const luck = dice(...two, n);
-  return EITHER.map((list, i) => list[Math.floor(luck() * list.length)].replace('@', two[i]));
+  return EITHER.map((list, i) => said(list[Math.floor(luck() * list.length)], two[i], homes[i]));
 }
 
 /** Follows one fight's introduction. `act(what, line, side)` does the showing. */
