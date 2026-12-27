@@ -4,7 +4,7 @@
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
 import { wears } from './following.js';
-import { ARMS, FRAMES, WIDE, paintBanner } from './arms.js';
+import { ARMS, BLOWS, FRAMES, LUFF, TALL, WIDE, paintBanner } from './arms.js';
 import { Brush } from './realms/brush.js';
 import { paper } from './paper.js';
 
@@ -258,8 +258,13 @@ export class Village {
       Object.assign(p, { scarf: [cloth(1, 1), cloth(2, 4)], flag: [cloth(1, 13).setFillStyle(0x5d4030), cloth(6, 4), cloth(4, 1)] });
     });
     this.scene = scene;
-    this.banner = [scene.add.rectangle(0, 0, 1, 28, 0x5d4030), scene.add.rectangle(0, 0, 1, 28, 0x5d4030), scene.add.image(0, 0, 'px')];
+    this.banner = [scene.add.rectangle(0, 0, 1, 25, 0x5d4030), scene.add.image(0, 0, 'px')];
     this.banner.forEach((o) => o.setOrigin(0).setVisible(false));
+    const speck = (color) => scene.add.rectangle(0, 0, 1, 1, color).setOrigin(0).setVisible(false);
+    this.cap = Array.from({ length: WIDE }, () => Object.assign(speck(0xf2f5ff), { deep: 0 })); // snow along the top of it
+    this.shed = Array.from({ length: 10 }, () => Object.assign(speck(0xf2f5ff), { t: 0 }));      // ...and what blows off, or drips
+    this.sky = 'none';  // the weather, told every frame
+    this.blow = this.wet = 0;
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
     this.torches = [];
@@ -295,7 +300,9 @@ export class Village {
   cast(people, { theirs, lords, land = null } = {}) {
     this.dyes = { theirs, lords };
     this.land = Object.hasOwn(ARMS, land ?? '') ? land : null;
-    this.cared = !!people;
+    this.held = null;
+    this.wet = 0;
+    this.cap.forEach((c) => { c.deep = 0; });
     this.folk.forEach((p, i) => {
       const who = people?.[i] ?? null, look = who?.look ?? p.was;
       Object.assign(p, { person: who, here: !people || !!who, look, wore: undefined, act: null });
@@ -318,17 +325,16 @@ export class Village {
     if (!first) this.hoist();
   }
 
-  /** With enough of them in the middle of the street, two hold up a banner. */
+  /** With enough of them about, whoever is keenest has brought the banner of the knight's own realm. */
   hoist() {
-    const fans = this.folk.slice(0, 8).filter((p) => p.wore === 'theirs' && p.dyed), all = this.folk.filter((p) => p.wore === 'theirs').length;
-    const pair = this.land && all >= 6 && fans.flatMap((a) => fans.filter((b) => b.x > a.x && b.x - a.x < 32).map((b) => [a, b])).sort((a, b) => Math.abs(a[0].x - 150) - Math.abs(b[0].x - 150))[0];
-    this.held = pair || null;
-    this.banner.forEach((o) => o.setVisible(!!pair));
-    if (!pair) return;
+    const fans = this.folk.slice(0, 8).filter((p) => p.wore === 'theirs' && p.dyed && p.look !== 'elder'), all = this.folk.filter((p) => p.wore === 'theirs').length;
+    const keenest = (a, b) => (b === this.held || b.person.regard > a.person.regard + (a === this.held ? 9 : 0) ? b : a); // and does not hand it round
+    this.held = this.land && all >= 6 && fans.length ? fans.reduce(keenest) : null;
+    this.banner.forEach((o) => o.setVisible(!!this.held));
+    if (!this.held) return;
     const name = `banner_${this.land}`;
     if (!this.scene.textures.exists(name)) paintBanner(this.scene, name, this.land);
-    this.banner[2].setTexture(name, 0).setTint(0xe6dce8); // a little of the dusk, like whoever holds it
-    this.flying = { x: Math.round((pair[0].x + pair[1].x) / 2) - (WIDE >> 1), y: pair[0].y - 48 };
+    this.banner[1].setTexture(name, 0);
   }
 
   /** Something happened in the fight. `loud`: 0 to 1. `side`: who has done well by it, for those who have come for one of them. */
@@ -343,11 +349,45 @@ export class Village {
     }
   }
 
+  /** The banner, in the wind and the weather. */
+  fly(ticks) {
+    const { clock, sky, held: p, banner: [pole, cloth], cap, shed } = this, seen = !!p && p.sprite.visible;
+    const { tall, wide } = LOOKS[p?.look ?? 'maid'], waved = !!p && (p.act === HANDS || p.act === SHOUT), up = waved ? 4 + Math.round(1.5 * Math.sin(clock / 5)) : 0;
+    const x = !p ? 0 : p.x + (p.sprite.flipX ? -1 : 1) * ((wide >> 1) + 2) - (WIDE >> 1), y = !p ? 0 : p.y - tall - TALL - up;
+    const storm = sky === 'thunderstorm', raining = storm || sky === 'rain';
+    for (let i = 0; i < ticks; i++) {
+      const want = wind(clock, p?.x ?? 0) + (storm ? 0.7 : { rain: 0.1, fog: -0.8 }[sky] ?? 0.1) - this.wet * 0.5 + (waved ? 0.6 : 0);
+      this.blow += (want - this.blow) * 0.05;
+      this.wet = Math.max(0, Math.min(1, this.wet + (raining ? 0.0016 : -0.001)));
+      if (!seen) continue;
+      // Snow settles on the bar while it is quiet, and a gust, or a good wave, has it off again.
+      const quiet = this.blow < 0.9 && !waved, c = cap[Math.floor(Math.random() * WIDE)], beside = Math.max(...[-1, 1].map((d) => cap[cap.indexOf(c) + d]?.deep ?? 0));
+      if (sky === 'snow' && quiet && c.deep < 3 && c.deep <= beside && Math.random() < 0.035) c.deep++;
+      const off = c.deep > 0 && Math.random() < (sky !== 'snow' ? 0.01 : waved ? 0.3 : this.blow > 1.2 ? 0.2 : 0);
+      if (off) c.deep--;
+      const drop = !off && this.wet > 0.4 && Math.random() < 0.05 * this.wet, s = (off || drop) && shed.find((q) => q.t <= 0);
+      if (!s) continue;
+      Object.assign(s, { t: drop ? 40 : 70, vx: drop ? 0 : 0.25 + Math.max(0, this.blow) * 0.35, vy: drop ? 0.2 : -0.1, pull: drop ? 0.05 : 0.008, x: off ? x + cap.indexOf(c) : x + (Math.random() < 0.5 ? 1 : WIDE - 2), y: off ? y - 1 : y + TALL - 1 });
+      s.setFillStyle(drop ? 0x9fb4d8 : 0xf2f5ff);
+    }
+    for (const s of shed) {
+      if (s.t > 0) { s.t -= ticks; s.vy += s.pull * ticks; s.x += s.vx * ticks; s.y += s.vy * ticks; }
+      s.setVisible(seen && s.t > 0 && s.y < p.y).setPosition(Math.round(s.x), Math.round(s.y));
+    }
+    [pole, cloth].forEach((o) => o.setVisible(seen));
+    cap.forEach((c, i) => c.setVisible(seen && c.deep > 0).setSize(1, Math.max(1, c.deep)).setPosition(x + i, y - c.deep));
+    if (!seen) return;
+    const strength = this.blow < 0.15 ? 0 : this.blow < 0.9 ? 1 : this.blow < 1.45 ? 2 : BLOWS.length - 1;
+    pole.setPosition(x + (WIDE >> 1), y - 1);
+    this.flap = (this.flap ?? 0) + ticks / [16, 10, 7, 4.5][strength];
+    cloth.setPosition(x - LUFF, y).setFrame(strength * FRAMES + Math.floor(this.flap) % FRAMES).setTint(this.wet > 0.66 ? 0xa8a0b8 : this.wet > 0.33 ? 0xc8c0d0 : 0xe6dce8);
+  }
+
   /** Scarves, flags and the banner, wherever whoever has them is just now. */
-  colours() {
+  colours(ticks) {
     const { clock } = this;
     for (const p of this.folk) {
-      const shown = p.here && p.dyed && p.sprite.visible, flag = shown && p.keen;
+      const shown = p.here && p.dyed && p.sprite.visible, flag = shown && p.keen && p !== this.held;
       p.scarf.forEach((o) => o.setVisible(shown));
       p.flag.forEach((o) => o.setVisible(flag));
       if (!shown) continue;
@@ -356,16 +396,12 @@ export class Village {
       p.scarf[0].setSize(wide, 1).setPosition(back ? 2 * p.x - left - wide : left, neck);
       p.scarf[1].setPosition(tail, neck + 1);
       if (!flag) continue;
-      const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / 7 + p.phase) > 0 ? 1 : 0;
+      const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / (this.blow > 0.9 ? 3.5 : 7) + p.phase) > 0 ? 1 : 0;
       p.flag[0].setPosition(x, y);
       p.flag[1].setPosition(back ? x - 6 : x + 1, y);
       p.flag[2].setPosition(back ? x - 6 + wave : x + 2 + wave, y + 4);
     }
-    if (!this.held) return;
-    const [left, right, cloth] = this.banner, { x, y } = this.flying, lift = this.held.some((p) => p.act === HANDS || p.act === SHOUT) ? Math.round(1.5 + 1.5 * Math.sin(clock / 5)) : 0;
-    left.setPosition(x - 1, y - 1 - lift);
-    right.setPosition(x + WIDE, y - 1 - lift);
-    cloth.setPosition(x, y - lift).setFrame(Math.floor(clock / 11) % FRAMES);
+    this.fly(ticks);
   }
 
   draw(ticks, at) {
@@ -385,7 +421,7 @@ export class Village {
       } else if (clock > p.next) { p.act = GLANCE; p.t = 0; }
       p.sprite.setFrame((clock + p.phase) % 92 < 46 ? REST : BREATHE);
     }
-    this.colours();
+    this.colours(ticks);
     for (const t of this.torches) {
       const k = Math.floor((clock + t.seed) / 6);
       t.outer.setTexture(`flame_${(k * 7) % 3}`).setFlipX(k % 4 > 1);

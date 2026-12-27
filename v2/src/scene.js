@@ -1353,6 +1353,7 @@ export class DuelScene extends Phaser.Scene {
     if (this.crier.duel !== this.duel && this.duel.heralded && this.duel.calling) this.introduce();
     this.crier.tick(this.duel);
     this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
+    this.village.sky = this.weather.kind;
     this.village.draw(all, at);
     this.sky.draw();
     this.shade();
