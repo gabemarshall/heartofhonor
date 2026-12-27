@@ -22,6 +22,14 @@ const sum = (rows, k, from = 4) => rows.slice(from).reduce((n, r) => n + r[k], 0
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const FINE = ['touch', 'parry', 'kill', 'touch', 'lunge', 'kill', 'grit', 'parry', 'head', 'roused', 'close'], PLAIN = ['touch', 'kill', 'touch', 'kill', 'fell', 'touch', 'kill'], CRUEL = ['touch', 'cruel', 'cruel', 'touch', 'shy', 'cruel', 'kill'];
 
+test('playing to the crowd wins a very little, and going on with it slowly loses them', () => {
+  const mean = (c) => c.here.reduce((n, p) => n + p.regard, 0) / c.here.length, c = new Company({ seed: 8, step: 4, key: 'pink', folk: befriend([], 8, 4) }), at = [mean(c)];
+  for (let i = 0; i < 12; i++) { c.shout(); at.push(mean(c)); }
+  assert.ok(at[2] > at[0] && at[2] - at[0] < 0.05, `${at[2] - at[0]}`);
+  assert.ok(at.slice(3).every((n, i) => n < at[i + 2]), 'less and less');
+  assert.ok(at[2] - at[4] < 0.03 && at[12] < at[0], 'slowly');
+});
+
 test('nobody is for a stranger at first, and what they do decides how many there are later, by degrees', () => {
   const [fine, plain, cruel] = [FINE, PLAIN, CRUEL].map((d) => SEEDS.map((s) => run(d, s, d === CRUEL ? 0 : 2)));
   for (const rows of [...fine, ...plain, ...cruel]) assert.ok(rows[0].fans <= 1);

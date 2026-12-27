@@ -103,8 +103,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 - Met on the map like the tax cart: one of the King's guards, and one quick round against him. He should not fight like the knights: a shield, perhaps.
 
-**Being announced** (Gabe's idea)
+**Striking before the introduction is over** (Gabe's idea, set aside)
 
-- As a fight of the story begins, the marshal or a crier names the two: "Here stands the Red Knight, of Cinderfell!" Both can already move. Most will play to
-  the crowd while it goes on. Going straight in to attack is allowed, and dishonourable, and nobody says so: the street only mutters, and remembers
-  (a deed in `DEEDS`).
+- The marshal announces both knights, and they stand still while he does (`src/crier.js`). Perhaps they could move, and strike. Only a blow landed before he has finished
+  should count as dishonourable, not a step forward, and the other must be able to defend himself. Nobody says so: the street gasps, and remembers (a deed in `DEEDS`).

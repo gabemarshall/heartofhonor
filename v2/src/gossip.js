@@ -4,7 +4,7 @@ import { ASKED, NEWCOMERS, TURNED, WEARS, speaks, wears } from './following.js';
 import { REALMS } from './realms/realms.js';
 import { pick } from './banter.js';
 
-const FIRST = 45;             // ticks into a fight before anyone says anything
+const FIRST = 250;            // ticks into a fight before anyone says anything: the marshal goes first
 const BETWEEN = [430, 950];   // and between one and the next
 const NEAR = 30;              // how close neighbours stand
 const SHY = -120;             // favour in the fight itself (combat.js) at which they are plainly hanging back
@@ -51,7 +51,7 @@ export class Gossip {
       case 'parry': case 'foil': case 'slip': if (mine) company.deed('parry', e.type === 'parry' ? 0.6 : 1); break;
       case 'deflect': if (mine) company.deed('parry', e.clean ? 1 : 0.4); break;
       case 'shove': if (mine) company.deed('strong'); break;
-      case 'heard': if (mine) company.deed(e.how === 'cheer' ? 'roused' : 'vain'); break;
+      case 'heard': if (mine) company.shout(e.how === 'cheer'); break;
       case 'beg': if (mine) company.deed('beg', 0.6); break;
       case 'bled': if (!mine) company.deed('cruel', me.shirk > 0 ? 1 : 0.25); break; // stood by and let them
       default:

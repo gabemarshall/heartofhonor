@@ -226,6 +226,7 @@ export const TUNE = {
   winsNeeded: 5,
   winsNeededWounds: 3,
   readyTicks: 75,
+  heraldTicks: 215,    // before the first round of a fight that is announced: see `heralded`
   inHead: 45, thrownInHead: 67, // chances in a hundred that a spear to the head stays there. Only for show.
   armOff: 7, surgeArmOff: 25, // chances in a hundred that a killing thrust to the body takes an arm with it, and that a lunge does. Only for show too.
   overTicks: 190,
@@ -353,8 +354,10 @@ function freshState(side) {
 const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'glance', 'bind', 'slip', 'deflect', 'swat', 'clonk']);
 
 export class Duel {
-  constructor({ wounds = false } = {}) {
+  /** `heralded`: the two are announced before the first round. Until it begins they stand where they are, but may shout, or stab at the air. */
+  constructor({ wounds = false, heralded = false } = {}) {
     this.wounds = wounds;
+    this.heralded = heralded;
     this.winsNeeded = wounds ? TUNE.winsNeededWounds : TUNE.winsNeeded;
     this.fighters = [makeFighter(0), makeFighter(1)];
     this.round = 1;
@@ -375,17 +378,21 @@ export class Duel {
     this.events = [];
   }
 
+  /** Whether they are being announced just now. */
+  get calling() { return this.heralded && this.round === 1 && this.phase === 'ready'; }
+
   get gap() { return this.fighters[1].x - this.fighters[0].x; }
 
   /** Inputs: left/right are held; sprint is 1 (right) or -1 (left) on the tick a direction is double-tapped; `upHeld` is true for as
    *  long as up is; up/down/dodge/cry are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
   step(in0 = NO_INPUT, in1 = NO_INPUT) {
     this.events = [];
-    const inputs = [in0, in1];
+    const { calling } = this;
+    const inputs = calling ? [in0, in1].map(({ up, down, attack, cry }) => ({ up, down, attack, cry })) : [in0, in1];
     const fs = this.fighters;
 
     // Remember presses even during hit-stop, so nothing feels dropped.
-    if (this.phase === 'fight') {
+    if (this.phase === 'fight' || calling) {
       fs.forEach((f, i) => {
         if (f.state === 'bind') { // every tap counts, even during hit-stop
           f.taps += Number(inputs[i].attack ?? 0);
@@ -406,7 +413,7 @@ export class Duel {
     }
 
     this.t++;
-    if (this.phase === 'ready' && this.t >= TUNE.readyTicks) {
+    if (this.phase === 'ready' && this.t >= (calling ? TUNE.heraldTicks : TUNE.readyTicks)) {
       this.setPhase('fight');
       this.emit('fight');
     } else if (this.phase === 'over' && this.t >= TUNE.overTicks) {
@@ -421,8 +428,8 @@ export class Duel {
 
     const live = this.phase === 'fight';
     const attacked = fs.map((f) => ['windup', 'leap', 'strike', 'charge'].includes(fs[1 - f.side].state)); // before either acts
-    const moves = fs.map((f, i) => this.act(f, live ? inputs[i] : NO_INPUT, attacked[i]));
-    this.moveBoth(moves);
+    const moves = fs.map((f, i) => this.act(f, live || calling ? inputs[i] : NO_INPUT, attacked[i]));
+    this.moveBoth(calling ? [0, 0] : moves);
     if (this.bindCd > 0) this.bindCd--;
     this.stepThrown();
     this.stepHelmets();

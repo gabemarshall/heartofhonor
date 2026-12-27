@@ -99,7 +99,7 @@ export class Online {
     this.ui.status('');
     scene.bot = null;
     scene.mode = 'play';
-    scene.duel = new Duel({ wounds: this.wounds });
+    scene.duel = new Duel({ wounds: this.wounds, heralded: true });
     scene.setArena(this.state?.arena);
     scene.weather.set(this.state?.weather); // the room's, so everyone has the same
     this.session = this.seat === null ? null : new Rollback(scene.duel, this.seat);

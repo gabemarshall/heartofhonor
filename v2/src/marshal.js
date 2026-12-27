@@ -21,6 +21,9 @@ const POSES = {
   shout: { legs: 0, left: [-4, 6], right: [10, -7], staff: [[4, -18], [15, 3]] },
   part: { legs: 0, left: [-9, 0], right: [15, 0], staff: [[15, -14], [15, 13]] },
   look: { legs: 0, left: [3, -5], right: [10, 3], staff: [[10, -12], [10, 16]] },
+  // announcing somebody: a hand out towards them, and the other cupped to his mouth
+  call0: { legs: 0, left: [-9, -1], right: [6, -5], staff: [[-2, -14], [-2, 14]] },
+  call1: { legs: 0, left: [-9, -3], right: [6, -5], staff: [[-2, -14], [-2, 14]] },
   onward: { legs: 1, left: [-3, 6], right: [12, 5], staff: [[4, 3], [24, 9]] },
 };
 const FRAMES = Object.keys(POSES);
@@ -78,6 +81,19 @@ export class Marshal {
     this.t = 0;
   }
 
+  /** Already standing between them, to say who they are. */
+  call() { Object.assign(this, { act: 'call', t: 0, side: null, placed: false, fresh: false }); }
+
+  /** A word about one of them: 0 on the left, 1 on the right. */
+  name(side) { if (this.act === 'call') Object.assign(this, { side, t: 0 }); }
+
+  /** That is all, and he gets out of the way. */
+  leave() {
+    if (this.act !== 'call') return;
+    this.from = Math.random() < 0.5 ? -1 : 1;
+    Object.assign(this, { act: 'send', t: 34 });
+  }
+
   dismiss() {
     this.act = null;
     this.t = this.x = 0;
@@ -97,7 +113,10 @@ export class Marshal {
     const { t } = this;
     const running = Math.floor(t / 5) % 2 ? 'run0' : 'run1';
     let pose = 'stand', facing = 1;
-    if (this.act === 'come') {
+    if (this.act === 'call') {
+      if (!this.placed) { this.placed = true; this.x = mid; }
+      if (this.side !== null) { pose = t < 74 && Math.floor(t / 9) % 2 ? 'call1' : 'call0'; facing = this.side === 0 ? 1 : -1; }
+    } else if (this.act === 'come') {
       const off = mid - this.x;
       facing = Math.sign(off) || 1;
       this.x += facing * Math.min(Math.abs(off), RUN * ticks);

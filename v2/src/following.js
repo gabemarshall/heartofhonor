@@ -105,6 +105,12 @@ export class Company {
   /** Something is done in front of them all. */
   deed(name, much = 1) { for (const p of this.here) sees(p, name, this.key, much); }
 
+  /** The knight plays to them. Once or twice in a match is good fun, and worth a very little. After that it begins to grate, and more each time. */
+  shout(welcome = true) {
+    const n = this.shouts = (this.shouts ?? 0) + 1;
+    if (welcome && n <= 2) this.deed('roused', 0.6 / n); else this.deed('vain', Math.min(1.2, 0.2 * Math.max(1, n - 2)));
+  }
+
   /** What will be said of the knight after this: some of what was said before, and how far they have changed anybody's mind here. */
   get word() { const { here } = this; return round(clamp(this.before * 0.6 + here.reduce((n, p) => n + p.regard - p.began, 0) / Math.max(1, here.length))); }
 

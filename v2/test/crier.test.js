@@ -1,0 +1,91 @@
+// The introduction before the first round: src/crier.js, and what the rules allow while it lasts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Duel, TUNE } from '../src/combat.js';
+import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, calls, names } from '../src/crier.js';
+import { Rollback, encode, hashState, save } from '../src/online/rollback.js';
+import { Replay, makeFight } from '../src/saved.js';
+
+const called = () => new Duel({ wounds: true, heralded: true });
+const EVERYTHING = (i) => ({ left: i % 40 < 20, right: i % 40 >= 20, upHeld: i > 60, up: i === 50, dodge: i % 31 === 0, sprint: i % 37 === 0 ? 1 : 0, attack: i % 45 === 3 ? 1 : 0 });
+
+test('while they are announced nobody can move, dodge or throw, but they may stab at the air and shout', () => {
+  const d = called(), from = d.fighters.map((f) => f.x), seen = [];
+  for (let i = 0; d.phase === 'ready'; i++) {
+    seen.push(...d.step(EVERYTHING(i), { cry: i === 5, left: true }).map((e) => `${e.type}${e.who ?? ''}`));
+    assert.deepEqual(d.fighters.map((f) => f.x), from);
+    assert.ok(i < 400);
+  }
+  for (const e of ['strike0', 'cry1', 'heard1', 'fight']) assert.ok(seen.includes(e), e);
+  for (const e of ['dodge0', 'sprint0', 'throwing0', 'throw0', 'wound1', 'hit1']) assert.ok(!seen.includes(e), e);
+  assert.equal(d.t, 0);
+  assert.ok(d.fighters.every((f) => f.armed && f.state !== 'dead'));
+});
+
+test('it is only before the first round, and only for fights that are announced', () => {
+  const wait = (d) => { let n = 0; while (d.phase === 'ready') { d.step(); n++; } return n; };
+  assert.equal(wait(new Duel({ wounds: true })), TUNE.readyTicks);
+  const d = called();
+  assert.equal(wait(d), TUNE.heraldTicks);
+  d.nextRound();
+  assert.ok(!d.calling);
+  assert.equal(wait(d), TUNE.readyTicks);
+  const plain = new Duel({ wounds: true });
+  for (let i = 0; i < 60; i++) assert.deepEqual(plain.step({ attack: 1, cry: true }), []);
+});
+
+test('it is the same from either side, and on both machines whatever the connection does', () => {
+  const [a, b] = [called(), called()], turn = (n) => ({ ...n, left: n.right, right: n.left });
+  for (let i = 0; i < 500; i++) { const one = { attack: i % 60 === 9 ? 1 : 0, cry: i === 120, right: i > 230 }, two = { up: i === 30, attack: i === 170 ? 1 : 0 }; a.step(one, two); b.step(turn(two), turn(one)); }
+  assert.deepEqual(a.fighters.map((f) => [f.state, f.t, f.bpm, f.guard]), b.fighters.map((f) => [f.state, f.t, f.bpm, f.guard]).reverse());
+
+  const ends = [new Rollback(called(), 0), new Rollback(called(), 1)], late = [[], []], press = [(i) => ({ attack: i % 50 === 7 ? 1 : 0, cry: i === 90 }), (i) => ({ cry: i === 3, attack: i % 71 === 11 ? 1 : 0 })];
+  for (let i = 0; i < 320; i++) {
+    ends.forEach((s, k) => { if (s.canAdvance) { const at = s.local.length; s.advance(press[k](i)); late[1 - k].push([i + 6, at, s.local.slice(at)]); } });
+    ends.forEach((s, k) => { while (late[k][0]?.[0] <= i) { const [, at, v] = late[k].shift(); s.receive(at, v); } s.settle(); });
+  }
+  ends.forEach((s, k) => { late[k].forEach(([, at, v]) => s.receive(at, v)); s.settle(); });
+  assert.equal(ends[0].tick, ends[1].tick);
+  assert.equal(hashState(save(ends[0].duel)), hashState(save(ends[1].duel)));
+  assert.ok(ends[0].stats.rollbacks > 0);
+});
+
+test('a saved fight plays its introduction again, and one from before there were any is as it was', () => {
+  for (const heralded of [true, false]) {
+    const d = new Duel({ wounds: true, heralded }), tape = [[], []];
+    for (let i = 0; d.phase !== 'match' && i < 9000; i++) {
+      const a = { right: d.gap > 60, up: d.phase === 'fight' && d.fighters[0].guard < 2 && i % 20 === 0, attack: d.fighters[0].guard === 2 && i % 40 === 0 ? 1 : 0 };
+      tape[0].push(encode(a)); tape[1].push(0);
+      d.step({ left: false, right: a.right, up: a.up, down: false, dodge: false, cry: false, upHeld: false, attack: a.attack, sprint: 0 });
+    }
+    assert.equal(d.phase, 'match');
+    const fight = makeFight(Duel, tape, { heralded, rules: 'x' });
+    assert.deepEqual([fight.who, fight.wins, fight.heralded], [d.winner, d.fighters.map((f) => f.wins), heralded]);
+    if (!heralded) delete fight.heralded;
+    const again = new Replay(fight, Duel, 0);
+    for (let ins = again.next(); ins; ins = again.next()) again.duel.step(...ins);
+    assert.equal(hashState(save(again.duel)), hashState(save(d)));
+  }
+});
+
+test('the marshal says each thing once, in order, even if the clock steps back', () => {
+  const d = called(), did = [], c = new Crier((what, line, side) => did.push(side === undefined ? what : `${what}${side}`));
+  c.ready(d, ['a', 'b']);
+  for (const t of [1, 13, 15, 12, 16, 103, 105, 101, 106, DONE - 1, DONE + 1, DONE - 2, DONE + 3]) { d.t = t; c.tick(d); }
+  assert.deepEqual(did, ['come', 'call0', 'call1', 'go']);
+});
+
+test('what he says of the knight follows from the run they have had', () => {
+  const at = (more) => new Set(Array.from({ length: 60 }, (_, i) => calls({ name: 'Green', step: 3, word: 0, last: 'Harrowfield', ...more }, { name: 'Teal', realm: 'Tidewatch', ...more.lord }, () => (i * 0.137) % 1)[0]));
+  const from = (kind) => (s) => KNIGHT[kind].some((l) => s === l.replace('@', 'Green').replace('#', 'Harrowfield').replace('%', 'Three'));
+  for (const [more, kind] of [[{ step: 0, last: undefined }, 'unknown'], [{ step: 0, crowned: true }, 'met'], [{ word: 0.4 }, 'loved'], [{ word: -0.4 }, 'hated'], [{}, 'won'], [{ again: true, word: 0.4 }, 'again'], [{ lord: { king: true } }, 'last']]) for (const s of at(more)) assert.ok(from(kind)(s), `${kind}: ${s}`);
+  assert.deepEqual(names(['Sir Joe', 'Gabe'], 2), names(['Sir Joe', 'Gabe'], 2));
+});
+
+test('every line can be written in the game font, and fits across the screen', () => {
+  const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
+  const wide = new Map([...font.matchAll(/char id="(\d+)"[^>]*xadvance="(\d+)"/g)].map((m) => [String.fromCharCode(m[1]), Number(m[2])])), size = Number(font.match(/size="-?(\d+)"/)[1]);
+  const all = [...Object.values(KNIGHT).flat(), ...LORD, ...KINGS, ...EITHER.flat()].map((l) => l.replace('@', 'Orange').replace('#', 'Harrowfield').replace('%', 'Eleven'));
+  for (const line of all) { assert.ok([...line].every((c) => wide.has(c)), line); const w = [...line].reduce((n, c) => n + wide.get(c), 0) * 8 / size; assert.ok(w < 312, `${line} ${w}`); }
+});

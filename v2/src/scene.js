@@ -24,6 +24,7 @@ import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
 import { Gossip } from './gossip.js';
+import { Crier, calls, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
@@ -180,6 +181,7 @@ export class DuelScene extends Phaser.Scene {
     this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.wagon = null;     // the cart being smashed, if one is: src/wagon.js
     this.outing = null;    // ...and { from }, the realm it comes after
+    this.crier = new Crier((what, line, side) => this.announce(what, line, side));
     this.gossip = new Gossip(this); // the people watching the story, and what they think
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
     this.muted = false;    // kept here because sound.mute takes a moment to read back what it was set to
@@ -453,7 +455,7 @@ export class DuelScene extends Phaser.Scene {
       this.load.start();
     }
     this.controls.seats.solo(performance.now());
-    this.takeField(trial.weather);
+    this.takeField(trial.weather, true);
     this.newBot();
     this.playMusic('battle');
     if (journey.fight && held) { // as it was, to the instant, and not until they are ready
@@ -506,9 +508,9 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** A fresh match between whoever is dressed for one. */
-  takeField(weather) {
+  takeField(weather, heralded = false) {
     this.mode = 'play';
-    this.duel = new Duel({ wounds: true });
+    this.duel = new Duel({ wounds: true, heralded });
     this.tape = [[], []];
     this.weather.set(weather);
     this.ground.clear();
@@ -677,6 +679,34 @@ export class DuelScene extends Phaser.Scene {
     this.bot = mind && !this.act ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), mind.style, { ...atLevel(mind.style, mind.skill, mind.lean), ...(mind.timid && { throws: 0 }) }) : null;
   }
 
+  /** Who these two are, said once before they begin. A fight kept from before he did this has no time for it. */
+  introduce() {
+    const { duel, online, trial, journey, company } = this;
+    let lines = null;
+    if (online && duel.heralded) lines = callNames(this.called, online.match);
+    else if (trial && !this.act) {
+      const { me, step, word, crowned } = journey, king = trial.foe === KING;
+      lines = calls({ name: wearer(me).name, step, word, crowned, again: company.again, last: REALMS[road(me)[step - 1]]?.name }, { name: wearer(trial.foe).name, realm: REALMS[trial.key].name, king });
+    } else if (duel.heralded) lines = callNames(this.called);
+    // Whoever they are up against may have something to say to that, or to show.
+    const { style } = this.mind ?? {}, luck = Math.random();
+    this.flourish = luck < 0.35 ? { at: 118, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 124, does: { attack: 1 } } : null;
+    this.crier.ready(duel, lines);
+  }
+
+  /** The marshal's part in it. */
+  announce(what, line, side) {
+    if (what === 'come') { this.marshal.call(); this.sfx.arrive(); }
+    else if (what === 'go') this.marshal.leave();
+    else {
+      if (!this.marshal.here) this.marshal.call(); // something else came in the middle of it
+      this.marshal.name(side);
+      const { marshal } = this;
+      this.say(line, { on: { get x() { return marshal.x; }, tint: this.colors[side], lift: 15 }, lasts: 92 }); // above whatever the two of them shout
+      this.village.cheer(side === 0 && this.gossip.on ? Math.max(0.1, 0.5 + this.company.word) : 0.6, side);
+    }
+  }
+
   /** Both players' buttons. Alone, you may use either side of the keyboard. */
   buttons() {
     const [a, b] = [this.controls.take(0), this.controls.take(1)];
@@ -685,6 +715,7 @@ export class DuelScene extends Phaser.Scene {
     const you = {};
     for (const k of Object.keys(a)) you[k] = k === 'attack' ? a.attack + b.attack : a[k] || b[k];
     if (practice) return me ? [{}, you] : [you, {}];
+    if (this.duel.calling) return [you, this.duel.t === this.flourish?.at ? this.flourish.does : {}];
     return [you, this.duel.phase === 'fight' ? this.bot(this.duel) : {}];
   }
 
@@ -714,7 +745,7 @@ export class DuelScene extends Phaser.Scene {
     if (session?.side === 1) tape.reverse();
     this.tape = null;
     this.last = tape && makeFight(Duel, tape, {
-      wounds: this.duel.wounds, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
+      wounds: this.duel.wounds, heralded: this.duel.heralded, rules: RULES.id, worn: this.worn, names: this.called === NAMES ? null : this.called,
       watching: this.crowd.people.map((p) => p.livery ?? null), weather: this.weather.kind, arena: this.arena, ...(this.gossip.on && { folk: this.company.record }),
       ...(this.spar && { foe: this.spar.skill }),
     });
@@ -1311,6 +1342,8 @@ export class DuelScene extends Phaser.Scene {
     const at = (red.x + blue.x) / 2 - town.x; // where on the street the onlookers see the fight
     this.dummy.draw(ticks);
     this.wagon?.draw(ticks);
+    if (this.crier.duel !== this.duel && this.duel.heralded && this.duel.calling) this.introduce();
+    this.crier.tick(this.duel);
     this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
     this.village.draw(all, at);
     this.sky.draw();
@@ -1828,7 +1861,7 @@ export class DuelScene extends Phaser.Scene {
   say(str, { side, by, on, wait = 0, lasts = by ? 100 : 75 }) {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
-    const text = this.text(0, 0, str, { color: by?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
+    const text = this.text(0, 0, str, { color: by?.tint ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
     if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
     this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });
   }
@@ -1919,7 +1952,7 @@ export class DuelScene extends Phaser.Scene {
       const { t, text, by, side, on, half, lasts } = s;
       if (t > lasts) { text.destroy(); return false; }
       const x = on ? on.x : by ? by.x + this.view.planes.town.x : this.duel.fighters[side].x;
-      let y = on ? GROUND - 42 : by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 : 46);
+      let y = on ? GROUND - 42 - (on.lift ?? 0) : by ? by.y - (by.livery === undefined ? 34 : 42) : GROUND - (s.real ? 58 : 46);
       if (s.dots) text.setText('.'.repeat(1 + (Math.floor(Math.max(0, t) / 18) % 3)));
       const at = Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half));
       // What people say goes above whatever is already being said there.
@@ -1967,7 +2000,7 @@ export class DuelScene extends Phaser.Scene {
 
     if (duel.phase === 'ready' && duel.freeze === 0 && this.mode !== 'herald') {
       const point = duel.fighters.some((f) => f.wins === duel.winsNeeded - 1);
-      this.big.setText(point ? 'Final blow' : `Round ${duel.round}`).setTint(0xffffff);
+      this.big.setText(this.crier.calling && this.crier.duel === duel && this.crier.told < 4 ? '' : point ? 'Final blow' : `Round ${duel.round}`).setTint(0xffffff);
     }
     if (duel.phase === 'over' && duel.t > 45 && duel.winner !== 'both') this.knights[duel.winner].celebrate();
     this.roundText.setText(String(duel.round));

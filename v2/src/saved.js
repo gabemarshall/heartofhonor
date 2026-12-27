@@ -33,8 +33,8 @@ export function unpack(text) {
 }
 
 /** Plays a fight through without showing it, up to the end of the match: { who, wins, ticks }, or null if nobody wins it. */
-export function outcome(Duel, tape, wounds) {
-  const duel = new Duel({ wounds });
+export function outcome(Duel, tape, wounds, heralded = false) {
+  const duel = new Duel({ wounds, heralded });
   for (let t = 0; t < Math.min(tape[0].length, tape[1].length); t++) {
     const end = duel.step(decode(tape[0][t]), decode(tape[1][t])).find((e) => e.type === 'match');
     if (end) return { who: end.who, wins: duel.fighters.map((f) => f.wins), ticks: t + 1 };
@@ -43,17 +43,17 @@ export function outcome(Duel, tape, wounds) {
 }
 
 /** Something to keep, or null if the buttons do not make a whole match. `about`: { names, worn, watching }, and `foe` for a computer. */
-export function makeFight(Duel, tape, { wounds = true, rules, when = Date.now(), ...about }) {
-  const end = outcome(Duel, tape, wounds);
+export function makeFight(Duel, tape, { wounds = true, heralded = false, rules, when = Date.now(), ...about }) {
+  const end = outcome(Duel, tape, wounds, heralded);
   if (!end) return null;
-  return { v: 1, when, rules, wounds, ...about, ...end, buttons: pack(tape.map((side) => side.slice(0, end.ticks))) };
+  return { v: 1, when, rules, wounds, heralded, ...about, ...end, buttons: pack(tape.map((side) => side.slice(0, end.ticks))) };
 }
 
 /** Gives one tick's buttons at a time, like an act of the demo, then a few seconds of the ending, then null. */
 export class Replay {
   constructor(fight, Duel, after = 210) {
     this.spec = { title: '', fight };
-    this.duel = new Duel({ wounds: fight.wounds });
+    this.duel = new Duel({ wounds: fight.wounds, heralded: !!fight.heralded });
     this.tape = unpack(fight.buttons);
     this.t = 0;
     this.end = this.tape[0].length + after;

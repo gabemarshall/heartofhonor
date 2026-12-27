@@ -57,6 +57,11 @@ not the match, since phones close games by themselves. A fight picked up from it
 
 There is no story yet, and the King has no moves of his own.
 
+**The introduction:** before the first round of a fight in the story, or online, the marshal says who the two are (`src/crier.js`). In the story what he says of the knight
+follows from the run: nobody has heard of them at first, and later they are known for the last realm they won, loved, or hardly worth a word. Both stand where they are
+until the round begins, but may shout or stab at the air (`heralded` and `calling` in `src/combat.js`, `heraldTicks` in `TUNE`). Practice, a challenger at the same machine and later rounds go without.
+A saved fight remembers whether it had one.
+
 **A following:** in the story everyone in the street is somebody (`src/following.js`). Each cares about different things: a clean fight, courage, a fine show, somebody who
 will not lie down, kindness. Some have a lord to stand by. They think better or worse of the knight for what is done in front of them (`DEEDS`), remember what struck them most,
 and wear the knight's colour once they are won over. Some of those come along to the next realm, talk to the people there, bring some of them round, and go home when they are tired.
