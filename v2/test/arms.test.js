@@ -1,7 +1,7 @@
 // The arms on the banners: src/arms.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMS, BLOWS, FRAMES, LEE, LUFF, TALL, WIDE, cloth, flown } from '../src/arms.js';
+import { ARMS, BLOWS, BROAD, DEEP, FRAMES, GRAND, LEE, LUFF, TALL, WIDE, cloth, flown, hanging } from '../src/arms.js';
 import { LIVERIES } from '../src/livery.js';
 
 const light = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).reduce((n, v, i) => n + v * [0.3, 0.59, 0.11][i], 0);
@@ -34,5 +34,15 @@ test('the harder it blows the further it streams, from a bar that does not move,
     });
     assert.deepEqual(reach, [...reach].sort((a, b) => a - b));
     assert.ok(reach.at(-1) > reach[0] + 4);
+  }
+});
+
+test('the large ones are whole too, and nobody is without', () => {
+  assert.deepEqual(Object.keys(GRAND).sort(), Object.keys(ARMS).sort());
+  for (const [key, rows] of Object.entries(GRAND)) {
+    assert.equal(rows.length, 11);
+    for (const row of rows) assert.match(row, /^[.#o]{11}$/, key);
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) if (rows[y][x] !== '.') assert.ok(ARMS[key].ink.includes(hanging(key, x + ((BROAD - 11) >> 1), y + 2)), key);
+    assert.equal(hanging(key, 3, DEEP), null);
   }
 });

@@ -41,6 +41,54 @@ export function cloth(key, x, y) {
   return c === '#' ? ink[0] : c === 'o' ? ink[1] : field[Number(crosses[by](x, y))];
 }
 
+/** The same charges, drawn large: for the banner a realm hangs in its own streets. */
+export const GRAND = {
+  green: ['....###....', '..#######..', '.#########.', '###########', '.#########.', '###########', '..#######..', '....#o#....', '.....o.....', '....ooo....', '...ooooo...'],
+  blue: ['..#.#.#.#..', '..#######..', '...#####...', '...##.##...', '...##.##...', '...........', '.oo...oo...', 'o..o.o..o.o', '....o....o.', '.oo...oo...', 'o..o.o..o.o'],
+  orange: ['.#..#.#..#.', '###.#.#.###', '.#.##.##.#.', '###.###.###', '.##.###.##.', '..#######..', '...ooooo...', '....###....', '...#####...', '..##.#.##..', '.##..#..##.'],
+  gold: ['.....#.....', '.#...#...#.', '..#.....#..', '....###....', '...#####...', '##.#####.##', '...#####...', '....###....', '..#.....#..', '.#...#...#.', '.....#.....'],
+  teal: ['....###....', '....#.#....', '....###....', '..#######..', '.....#.....', '.....#.....', '#....#....#', '##...#...##', '.##..#..##.', '..#######..', '....###....'],
+  pink: ['....###....', '.##.###.##.', '####.#.####', '####ooo####', '.##ooooo##.', '...ooooo...', '.##ooooo##.', '####ooo####', '####.#.####', '.##.###.##.', '....###....'],
+  red: ['.....#.....', '....##.....', '....###.#..', '..#.####...', '..#######..', '.####o####.', '.###ooo###.', '.###ooo###.', '..##ooo##..', '...#####...', '...........'],
+  violet: ['.....#oo...', '.....#oo...', '..#.###.#..', '..#######..', '...#####...', '...##.##...', '...#####...', '...#####...', '...##.##...', '..###.###..', '..###.###..'],
+  black: ['...###.....', '..#o###....', '####.###...', '.....####..', '....######.', '...########', '...######.#', '....####...', '.....##....', '....#.#....', '...##.##...'],
+  silver: ['.....#.....', '...#.#.#...', '.#..###..#.', '..#..#..#..', '...#.#.#...', '###########', '...#.#.#...', '..#..#..#..', '.#..###..#.', '...#.#.#...', '.....#.....'],
+  rust: ['###.....###', '####...####', '.###o.o###.', '..#.ooo.#..', '....ooo....', '...oo.oo...', '..oo...oo..', '.oo.....oo.', 'oo.......oo', 'o.........o', '...........'],
+};
+export const BROAD = 26, DEEP = 19;
+const across = { pale: (x) => x >= BROAD / 2, fess: (x, y) => y >= 5 && y < 12, base: (x, y) => y >= 11, bend: (x, y) => Math.abs(x * 0.62 - y) < 4, chevron: (x, y) => { const d = y - 3 - Math.abs(x - BROAD / 2 + 0.5) * 0.55; return d > 0 && d < 5; }, quarter: (x, y) => (x >= BROAD / 2) !== (y >= 8) };
+
+/** One pixel of the large one, hanging still. */
+export function hanging(key, x, y) {
+  const { field, by, ink } = ARMS[key], half = Math.abs(x - (BROAD - 1) / 2), foot = DEEP - 1 - Math.max(0, Math.round(4 - Math.abs(half - 7) * 0.9)) - (half < 3 ? 1 : 0);
+  if (x < 0 || y < 0 || x >= BROAD || y > foot) return null;
+  if (y === 0 || y === foot) return y ? EDGE : TRIM;
+  if (x === 0 || x === BROAD - 1) return EDGE;
+  const c = GRAND[key][y - 2]?.[x - ((BROAD - 11) >> 1)];
+  return c === '#' ? ink[0] : c === 'o' ? ink[1] : field[Number(across[by](x, y))];
+}
+
+/** All of its frames, in every wind. It is tied to a pole at either side, so it does not stream: it fills, and ripples. */
+export function paintHanging(scene, name, key) {
+  const canvas = document.createElement('canvas'), h = DEEP + 3;
+  Object.assign(canvas, { width: BROAD * FRAMES * BLOWS.length, height: h });
+  const c = canvas.getContext('2d');
+  [0.4, 0.8, 1.3, 1.9].forEach((much, s) => {
+    for (let f = 0; f < FRAMES; f++) for (let x = 0; x < BROAD; x++) {
+      const slack = Math.sin((x / (BROAD - 1)) * Math.PI), wave = Math.sin(x * 0.42 - (f * Math.PI) / 2), left = (s * FRAMES + f) * BROAD + x;
+      for (let y = 0; y < DEEP; y++) {
+        const color = hanging(key, x, y);
+        if (!color) continue;
+        const at = y + Math.round(slack * (0.8 + wave * much * (0.4 + (0.6 * y) / DEEP)));
+        c.fillStyle = color;
+        c.fillRect(left, Math.max(0, at), 1, 1);
+        if (y && wave < -0.55 && s) { c.fillStyle = '#00000030'; c.fillRect(left, Math.max(0, at), 1, 1); } // the folds
+      }
+    }
+  });
+  scene.textures.addSpriteSheet(name, canvas, { frameWidth: BROAD, frameHeight: h });
+}
+
 /** How hard it blows, from hanging still to nearly level: how far the foot of the cloth is carried, how much it ripples, and how far it lifts. */
 export const BLOWS = [[0, 0.5, 0], [2, 1, 0], [4.5, 1.3, 1], [8, 1.5, 4]];
 export const LEE = 11, LUFF = 2;     // room in a picture for it to stream to the right, and to swing back

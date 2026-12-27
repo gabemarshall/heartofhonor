@@ -4,7 +4,7 @@
 import { Candle, drift, wind } from './light.js';
 import { span } from './view.js';
 import { wears } from './following.js';
-import { ARMS, BLOWS, FRAMES, LUFF, TALL, WIDE, paintBanner } from './arms.js';
+import { ARMS, BLOWS, BROAD, FRAMES, LUFF, TALL, WIDE, paintBanner, paintHanging } from './arms.js';
 import { Brush } from './realms/brush.js';
 import { paper } from './paper.js';
 
@@ -39,6 +39,8 @@ export const LOOKS = {
 };
 export const SKIN = '#b98a72';
 const TORCHES = [-68, 78, 242, 400];
+const POSTS = [-106, 264, 456];       // where a realm hangs its own banner
+const gale = (blow) => (blow < 0.15 ? 0 : blow < 0.9 ? 1 : blow < 1.45 ? 2 : BLOWS.length - 1);
 const FW = 18;                       // villager frame size
 const FH = 32;
 const [REST, BREATHE, GLANCE, HANDS, SHOUT] = [0, 1, 2, 3, 4];
@@ -248,6 +250,7 @@ export class Village {
     this.smoke = chimneys.map(({ x, y }, i) => ({ x, y, puffs: [0, 1, 2, 3].map((k) => ({ age: k * 55 + i * 20, img: scene.add.image(x, y, 'px').setTint(0x8d7a9c).setAlpha(0) })) }));
 
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
+    this.hangings = Object.hasOwn(ARMS, scene.arena) ? this.hang(scene, groundY) : [];
     this.folk = FOLK.map((f) => ({
       ...f, y: groundY - STREET, act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
       sprite: scene.add.sprite(f.x, groundY - STREET, `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(0xc9b6cc), was: f.look, person: null, here: true,
@@ -272,6 +275,35 @@ export class Village {
       scene.add.rectangle(x, groundY - 4, 2, 27, 0x38242e).setOrigin(0.5, 1);
       this.addTorch(scene, x, groundY - 30);
     });
+  }
+
+  /** The banner of whoever holds this realm, large, at a few places along the street and behind whoever has come to watch. */
+  hang(scene, groundY) {
+    paintHanging(scene, 'hanging', scene.arena);
+    return POSTS.map((mid, i) => {
+      const x = mid - (BROAD >> 1), y = groundY - 57, pole = (px) => scene.add.rectangle(px, y - 2, 1, groundY - STREET - y + 2, 0x4a342c).setOrigin(0);
+      pole(x - 1); pole(x + BROAD);
+      const cloth = scene.add.sprite(x, y, 'hanging', 0).setOrigin(0), snow = Array.from({ length: BROAD }, (_, k) => Object.assign(scene.add.rectangle(x + k, y, 1, 1, 0xf2f5ff).setOrigin(0).setVisible(false), { deep: 0 }));
+      return { x: mid, y, cloth, snow, blow: 0, flap: i * 1.7 };
+    });
+  }
+
+  /** ...and what the weather does to it. */
+  stir(ticks) {
+    const { clock, sky } = this, storm = sky === 'thunderstorm';
+    for (const h of this.hangings) {
+      const want = wind(clock, h.x) + (storm ? 0.7 : sky === 'fog' ? -0.8 : 0.1) - this.wet * 0.5;
+      h.blow += (want - h.blow) * (1 - 0.95 ** ticks);
+      for (let i = 0; i < ticks; i++) {
+        const k = Math.floor(Math.random() * BROAD), s = h.snow[k], beside = Math.max(h.snow[k - 1]?.deep ?? 0, h.snow[k + 1]?.deep ?? 0);
+        if (sky === 'snow' && h.blow < 0.9 && s.deep < 2 && s.deep <= beside && Math.random() < 0.05) s.deep++;
+        else if (s.deep && Math.random() < (sky !== 'snow' ? 0.02 : h.blow > 1.3 ? 0.3 : 0)) s.deep--;
+      }
+      h.snow.forEach((s) => s.setVisible(s.deep > 0).setSize(1, Math.max(1, s.deep)).setY(h.y - s.deep));
+      const strength = gale(h.blow);
+      h.flap += ticks / [16, 10, 7, 4.5][strength];
+      h.cloth.setFrame(strength * FRAMES + Math.floor(h.flap) % FRAMES).setTint(this.wet > 0.66 ? 0x948ca4 : this.wet > 0.33 ? 0xb0a8ba : 0xccc2d0); // further off than anyone's own
+    }
   }
 
   /** A flame in its bracket. It joins whatever plane is being built. */
@@ -377,7 +409,7 @@ export class Village {
     [pole, cloth].forEach((o) => o.setVisible(seen));
     cap.forEach((c, i) => c.setVisible(seen && c.deep > 0).setSize(1, Math.max(1, c.deep)).setPosition(x + i, y - c.deep));
     if (!seen) return;
-    const strength = this.blow < 0.15 ? 0 : this.blow < 0.9 ? 1 : this.blow < 1.45 ? 2 : BLOWS.length - 1;
+    const strength = gale(this.blow);
     pole.setPosition(x + (WIDE >> 1), y - 1);
     this.flap = (this.flap ?? 0) + ticks / [16, 10, 7, 4.5][strength];
     cloth.setPosition(x - LUFF, y).setFrame(strength * FRAMES + Math.floor(this.flap) % FRAMES).setTint(this.wet > 0.66 ? 0xa8a0b8 : this.wet > 0.33 ? 0xc8c0d0 : 0xe6dce8);
@@ -422,6 +454,7 @@ export class Village {
       p.sprite.setFrame((clock + p.phase) % 92 < 46 ? REST : BREATHE);
     }
     this.colours(ticks);
+    this.stir(ticks);
     for (const t of this.torches) {
       const k = Math.floor((clock + t.seed) / 6);
       t.outer.setTexture(`flame_${(k * 7) % 3}`).setFlipX(k % 4 > 1);
