@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Duel, TUNE } from '../src/combat.js';
 import { PLACES } from '../src/realms/map.js';
-import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, bearing, calls, names } from '../src/crier.js';
+import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, MORE, RECORD, bearing, calls, lasting, names, record } from '../src/crier.js';
 import { Rollback, encode, hashState, save } from '../src/online/rollback.js';
 import { Replay, makeFight } from '../src/saved.js';
 
@@ -91,6 +91,21 @@ test('he says where the knight is from, nearly always, and how he says it follow
   assert.ok(all.filter((s) => s.includes('Gravenmoor')).length > all.length * 0.85);
 });
 
+test('now and then he has their record, once there is one, and takes longer over it', () => {
+  assert.deepEqual([[3, 2], [3, 0], [1, 1], [12, 7]].map(record), ['3 wins and 2 losses', '3 wins and not one loss', '1 win and 1 loss', '12 wins and 7 losses']);
+  const at = (more) => Array.from({ length: 400 }, (_, i) => calls({ name: 'Black', home: 'Gravenmoor', step: 1, word: 0, way: 'west', near: true, tally: [3, 2], ...more }, { name: 'Blue', home: 'Lakemere' }, () => Math.abs(Math.sin(i * 12.9 + i * i)) % 1)[0]);
+  const told = at({}).filter((l) => l.includes('\n'));
+  assert.ok(told.length > 80 && told.length < 240, `${told.length}`);
+  for (const l of told) { assert.ok(l.includes('3 wins and 2 losses')); assert.match(l, /,\n[a-zG]|\.\n[A-Z]/); }
+  for (const more of [{ step: 0 }, { tally: [0, 0] }, { again: true }]) assert.ok(at(more).every((l) => !l.includes('\n')));
+  assert.deepEqual([lasting(['a']), lasting(['a\nb'])], [TUNE.heraldTicks, TUNE.heraldTicks + MORE]);
+  const d = new Duel({ wounds: true, heralded: lasting(['a\nb']) }), did = [], c = new Crier((what) => did.push([what, d.t]));
+  c.ready(d, ['a\nb', 'c']);
+  while (d.phase === 'ready') { d.step(); c.tick(d); }
+  assert.deepEqual(did.map(([what]) => what), ['come', 'call', 'call', 'go']);
+  assert.ok(did[2][1] - did[1][1] > 220 && did[3][1] < d.heralded);
+});
+
 test('he points the right way home, and calls only neighbours neighbours', () => {
   const at = (here, home) => bearing(PLACES[here], PLACES[home]);
   assert.deepEqual(at('gold', 'orange'), { way: 'west', near: true });
@@ -110,6 +125,6 @@ test('two people online are called the same way on both machines', () => {
 test('every line can be written in the game font, and fits across the screen', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const wide = new Map([...font.matchAll(/char id="(\d+)"[^>]*xadvance="(\d+)"/g)].map((m) => [String.fromCharCode(m[1]), Number(m[2])])), size = Number(font.match(/size="-?(\d+)"/)[1]);
-  const all = [...Object.values(KNIGHT).flat(), ...LORD, ...KINGS].map((l) => l.replace('@', 'Orange').replace('~', 'Harrowfield').replace('^', 'north')).concat(EITHER.flat().map((l) => l.replace('@', 'Sir Wwwwwwwwww').replace('~', 'Harrowfield')));
+  const all = [...Object.values(KNIGHT).flat(), ...LORD, ...KINGS].map((l) => l.replace('@', 'Orange').replace('~', 'Harrowfield').replace('^', 'north')).concat(RECORD.flat().map((l) => l.replace('#', record([33, 12]))), EITHER.flat().map((l) => l.replace('@', 'Sir Wwwwwwwwww').replace('~', 'Harrowfield')));
   for (const line of all) { assert.ok([...line].every((c) => wide.has(c)), line); const w = [...line].reduce((n, c) => n + wide.get(c), 0) * 8 / size; assert.ok(w < 312, `${line} ${w}`); }
 });

@@ -61,6 +61,21 @@ test('a crown taken after mercy is not a perfect one', () => {
   assert.deepEqual([j.crowned, j.perfect, j.spared], [true, false, false]);
 });
 
+test('the rounds of every match that is over are on their record, won or lost, until the run is', () => {
+  const b = box(), j = new Journey(b);
+  j.begin(0);
+  j.score([3, 2], 5, false); j.won();
+  assert.deepEqual(j.tally, [3, 2]);
+  j.score([1, 3], 4, false); j.lost();
+  assert.deepEqual(new Journey(b).tally, [4, 5]);
+  j.score([2, 0], 3, false);
+  assert.deepEqual(new Journey(b).tally, [4, 5], 'not before it is over');
+  j.score([3, 0], 3, false); j.won();
+  assert.deepEqual(j.tally, [7, 5]);
+  j.begin(1);
+  assert.deepEqual(new Journey(b).tally, [0, 0]);
+});
+
 test('closing the game in a round loses the round, and between rounds loses nothing', () => {
   const b = box(), at = (...score) => { const j = new Journey(b); j.begin(0); j.won(); j.score(...score); return new Journey(b); };
   assert.deepEqual(at([2, 1], 4, true).fight, { wins: [2, 2], round: 5, live: false });

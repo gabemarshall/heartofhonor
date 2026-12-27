@@ -3,8 +3,10 @@
 // are ever told about it. No Phaser in here: scene.js and marshal.js do the showing.
 import { dice } from './following.js';
 import { pick } from './banter.js';
+import { TUNE } from './combat.js';
 
-export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off
+export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off...
+export const MORE = 84;                             // ...and how much later the last two are when he has more to say of the first
 
 /** Of the knight, by what he knows of them: `@` is their name, and `~` where they are from, and `^` which way that is. Where they have been since is for those who were there to tell. */
 export const KNIGHT = {
@@ -19,6 +21,14 @@ export const KNIGHT = {
   hated: ['From ~. The @ Knight.', 'The @ Knight, of ~. Say no more.', 'Keep the children back. The @ Knight.', '~ can have this one back. The @ Knight.'],
   last: ['From ~ to the throne, the @ Knight!', 'All the way from ~, and no further. The @ Knight!', 'The road from ~ ends here. The @ Knight!'],
 };
+/** Now and then he has their record too, in rounds. `#` is that. Then he takes a line for each: the first kind runs on into the second. */
+export const RECORD = [['With a record of #,', 'With #,'], ['#, they tell me.', '#, by my count.']];
+const TOLD = 0.4;                    // how often, once there is something to tell
+
+const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** Rounds won and lost, in words. */
+export const record = ([won, lost]) => (lost ? `${some(won, 'win', 'wins')} and ${some(lost, 'loss', 'losses')}` : `${some(won, 'win', 'wins')} and not one loss`);
+
 /** Of whose realm it is. `~` is the realm. */
 export const LORD = ['Your own @ Knight, of ~!', 'The @ Knight, lord of ~!', 'And for ~, the @ Knight!', 'You need no telling. The @ Knight!', 'Born and raised in ~, the @ Knight!', 'And at home in ~, the @ Knight!'];
 export const KINGS = ['All kneel for the King!', 'His Majesty, the King!'];
@@ -36,10 +46,15 @@ export function bearing([x, y], [hx, hy]) {
   return { way: Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'west' : 'east') : dy < 0 ? 'north' : 'south', near: Math.hypot(dx, dy) < NEXT_DOOR };
 }
 
-/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned, way, near }, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
-export function calls({ name, home, step, word, again, crowned, way, near }, lord, luck = Math.random) {
+/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned, tally, way, near }, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
+export function calls({ name, home, step, word, again, crowned, tally = [0, 0], way, near }, lord, luck = Math.random) {
   const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : step <= EARLY && way ? (near ? 'near' : 'away') : word >= LOVED && luck() < 0.6 ? 'loved' : step >= LATE ? 'far' : 'known';
-  return [said(pick(KNIGHT[kind], luck()), name, home, way), lord.king ? pick(KINGS, luck()) : said(pick(LORD, luck()), lord.name, lord.home)];
+  let line = said(pick(KNIGHT[kind], luck()), name, home, way);
+  if (step && !again && tally[0] && luck() < TOLD) {
+    const plain = !/[.!?] |sends/.test(line), first = pick(RECORD[plain ? 0 : 1], luck()).replace('#', record(tally));
+    line = `${first}\n${plain && !line.startsWith(home) ? line[0].toLowerCase() + line.slice(1) : line}`;
+  }
+  return [line, lord.king ? pick(KINGS, luck()) : said(pick(LORD, luck()), lord.name, lord.home)];
 }
 
 /** And for any other: `two` names, and the homes of the colours they wear. The same two are called the same way on every machine. */
@@ -47,6 +62,9 @@ export function names(two, homes, n = 0) {
   const luck = dice(...two, n);
   return EITHER.map((list, i) => said(list[Math.floor(luck() * list.length)], two[i], homes[i]));
 }
+
+/** How long an introduction takes. */
+export const lasting = ([first]) => TUNE.heraldTicks + (first.includes('\n') ? MORE : 0);
 
 /** Follows one fight's introduction. `act(what, line, side)` does the showing. */
 export class Crier {
@@ -60,10 +78,10 @@ export class Crier {
   /** Looks at how far along it is. Online the clock may step back a little, but nothing is said twice. */
   tick(duel) {
     if (duel !== this.duel || !this.lines) return;
-    const t = duel.calling ? duel.t : Infinity;
+    const t = duel.calling ? duel.t : Infinity, late = duel.calling ? duel.heralded - TUNE.heraldTicks : 0;
     if (this.told === 0) { this.told = 1; if (duel.calling) this.act('come'); }
     if (this.told === 1 && t >= FIRST) { this.told = 2; if (duel.calling) this.act('call', this.lines[0], 0); }
-    if (this.told === 2 && t >= SECOND) { this.told = 3; if (duel.calling) this.act('call', this.lines[1], 1); }
-    if (this.told === 3 && t >= DONE) { this.told = 4; this.act('go'); }
+    if (this.told === 2 && t >= SECOND + late) { this.told = 3; if (duel.calling) this.act('call', this.lines[1], 1); }
+    if (this.told === 3 && t >= DONE + late) { this.told = 4; this.act('go'); }
   }
 }

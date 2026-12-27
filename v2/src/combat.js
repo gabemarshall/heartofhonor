@@ -354,10 +354,10 @@ function freshState(side) {
 const CONTACT = new Set(['block', 'parry', 'foil', 'clash', 'smash', 'wound', 'glance', 'bind', 'slip', 'deflect', 'swat', 'clonk']);
 
 export class Duel {
-  /** `heralded`: the two are announced before the first round. Until it begins they stand where they are, but may shout, or stab at the air. */
+  /** `heralded`: the two are announced before the first round, for as many ticks as it says, or as long as usual if it is only true. Until it begins they stand where they are, but may shout, or stab at the air. */
   constructor({ wounds = false, heralded = false } = {}) {
     this.wounds = wounds;
-    this.heralded = heralded;
+    this.heralded = heralded === true ? TUNE.heraldTicks : heralded;
     this.winsNeeded = wounds ? TUNE.winsNeededWounds : TUNE.winsNeeded;
     this.fighters = [makeFighter(0), makeFighter(1)];
     this.round = 1;
@@ -379,7 +379,7 @@ export class Duel {
   }
 
   /** Whether they are being announced just now. */
-  get calling() { return this.heralded && this.round === 1 && this.phase === 'ready'; }
+  get calling() { return !!this.heralded && this.round === 1 && this.phase === 'ready'; }
 
   get gap() { return this.fighters[1].x - this.fighters[0].x; }
 
@@ -413,7 +413,7 @@ export class Duel {
     }
 
     this.t++;
-    if (this.phase === 'ready' && this.t >= (calling ? TUNE.heraldTicks : TUNE.readyTicks)) {
+    if (this.phase === 'ready' && this.t >= (calling ? this.heralded : TUNE.readyTicks)) {
       this.setPhase('fight');
       this.emit('fight');
     } else if (this.phase === 'over' && this.t >= TUNE.overTicks) {

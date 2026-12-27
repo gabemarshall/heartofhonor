@@ -53,7 +53,7 @@ export function makeFight(Duel, tape, { wounds = true, heralded = false, rules, 
 export class Replay {
   constructor(fight, Duel, after = 210) {
     this.spec = { title: '', fight };
-    this.duel = new Duel({ wounds: fight.wounds, heralded: !!fight.heralded });
+    this.duel = new Duel({ wounds: fight.wounds, heralded: fight.heralded ?? false });
     this.tape = unpack(fight.buttons);
     this.t = 0;
     this.end = this.tape[0].length + after;

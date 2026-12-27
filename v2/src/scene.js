@@ -24,7 +24,7 @@ import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
 import { Gossip } from './gossip.js';
-import { Crier, bearing, calls, names as callNames } from './crier.js';
+import { Crier, MORE, bearing, calls, lasting, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
 import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
@@ -191,7 +191,7 @@ export class DuelScene extends Phaser.Scene {
     this.trial = null;     // the fight of the story that is on, if one is
     this.beaten = null;    // ...and once it is won, whose realm that was, and `end` if it was the King's
     this.fell = null;      // ...or if it is lost and the run with it, how that ended: see Journey
-    this.held = null;      // a fight of the story that something else came in the middle of, to go on with: { duel, tape, bot }
+    this.held = null;      // a fight of the story that something else came in the middle of, to go on with: { duel, tape, bot, lines }
     this.bot = null;
     this.fullScreen = true; // whether a phone may take over the whole screen
     this.chatty = true;    // whether to show what others say online
@@ -455,7 +455,8 @@ export class DuelScene extends Phaser.Scene {
       this.load.start();
     }
     this.controls.seats.solo(performance.now());
-    this.takeField(trial.weather, true);
+    const lines = this.lines = this.told();
+    this.takeField(trial.weather, lasting(lines));
     this.newBot();
     this.playMusic('battle');
     if (journey.fight && held) { // as it was, to the instant, and not until they are ready
@@ -487,8 +488,8 @@ export class DuelScene extends Phaser.Scene {
   /** Something else is about to happen in the middle of a fight of the story. */
   holdFight() {
     if (!this.trial || this.act || !['play', 'paused'].includes(this.mode)) return;
-    const { duel, tape, bot } = this;
-    this.held = { duel, tape, bot };
+    const { duel, tape, bot, lines } = this;
+    this.held = { duel, tape, bot, lines };
   }
 
   /** What they have asked for in the practice menu: the dummy, or a computer knight in a temper of its own. */
@@ -679,19 +680,25 @@ export class DuelScene extends Phaser.Scene {
     this.bot = mind && !this.act ? makeBot(1, 1 + Math.floor(Math.random() * 1e6), mind.style, { ...atLevel(mind.style, mind.skill, mind.lean), ...(mind.timid && { throws: 0 }) }) : null;
   }
 
+  /** What the marshal will say before this fight of the story. */
+  told() {
+    const { trial, company, journey: { me, step, word, crowned, tally } } = this, { key } = LIVERIES[me];
+    return calls({ name: wearer(me).name, home: REALMS[key].name, step, word, crowned, tally, again: company.again, ...bearing(PLACES[trial.key], PLACES[key]) },
+      { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king: trial.foe === KING });
+  }
+
   /** Who these two are, said once before they begin. A fight kept from before he did this has no time for it. */
   introduce() {
-    const { duel, online, trial, journey, company } = this;
-    const home = (i) => REALMS[LIVERIES[i]?.key]?.name ?? 'nowhere';
+    const { duel, online, trial } = this;
+    const late = duel.heralded - TUNE.heraldTicks, home = (i) => REALMS[LIVERIES[i]?.key]?.name ?? 'nowhere';
     let lines = null;
     if (online && duel.heralded) lines = callNames(this.called, this.worn.map(home), online.match);
-    else if (trial && !this.act) {
-      const { me, step, word, crowned } = journey, king = trial.foe === KING;
-      lines = calls({ name: wearer(me).name, home: home(me), step, word, crowned, again: company.again, ...bearing(PLACES[trial.key], PLACES[LIVERIES[me].key]) }, { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king });
-    } else if (duel.heralded) lines = callNames(this.called, this.worn.map(home));
+    else if (trial && !this.act) lines = this.lines;
+    else if (duel.heralded) lines = callNames(this.called, this.worn.map(home));
     // Whoever they are up against may have something to say to that, or to show.
     const { style } = this.mind ?? {}, luck = Math.random();
-    this.flourish = luck < 0.35 ? { at: 196, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 204, does: { attack: 1 } } : null;
+    this.flourish = luck < 0.35 ? { at: 196 + late, does: { cry: true } } : luck < (style === 'aggressive' ? 0.8 : 0.5) ? { at: 204 + late, does: { attack: 1 } } : null;
+    if (this.gossip.on) this.gossip.next += late;
     this.crier.ready(duel, lines);
   }
 
@@ -703,7 +710,7 @@ export class DuelScene extends Phaser.Scene {
       if (!this.marshal.here) this.marshal.call(); // something else came in the middle of it
       this.marshal.name(side);
       const { marshal } = this;
-      this.say(line, { on: { get x() { return marshal.x; }, tint: this.colors[side], lift: 15 }, lasts: 138 }); // above whatever the two of them shout
+      this.say(line, { on: { get x() { return marshal.x; }, tint: this.colors[side], lift: line.includes('\n') ? 24 : 15 }, lasts: 138 + (line.includes('\n') ? MORE : 0) }); // above whatever the two of them shout
       this.village.cheer(side === 0 && this.gossip.on ? Math.max(0.1, 0.5 + this.company.word) : 0.6, side);
     }
   }
@@ -1880,6 +1887,7 @@ export class DuelScene extends Phaser.Scene {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
     const text = this.text(0, 0, str, { color: by?.tint ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
+    text.setCenterAlign(); // for the marshal, who sometimes needs two lines
     if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
     this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });
   }

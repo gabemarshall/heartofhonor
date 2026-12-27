@@ -62,12 +62,13 @@ export class Journey {
   constructor(box) {
     try { this.box = box ?? localStorage; } catch { this.box = null; }
     // `spared`: has had the one mercy. `best`: most realms won in a run that is over. `perfect`: has taken the crown without mercy, some time.
+    // `tally`: rounds won and lost in all the matches of this run that are over.
     // `folk`: the people who know them by now, and `word`: what is said of them, both for src/following.js and never to be shown.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
     // `outed`: how many realms were behind them when they met it, or 0. `feats`: their best time at each of OUTINGS, in ticks, from any run.
-    Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0 });
+    Object.assign(this, { me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
     try {
-      const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
       if (whole(step, LADDER.length)) this.step = step;
       if (whole(seed, SEEDS)) this.seed = seed;
@@ -77,6 +78,7 @@ export class Journey {
       this.crowned = crowned === true;
       this.perfect = perfect === true;
       this.folk = mend(folk);
+      if (tally?.length === 2 && tally.every((n) => whole(n, 1000))) this.tally = [...tally];
       if (Number.isFinite(word) && Math.abs(word) <= 1) this.word = word;
       this.best = this.crowned ? LADDER.length : whole(best, LADDER.length + 1) ? best : 0;
       if (fight?.wins?.length === 2 && fight.wins.every((n) => whole(n, WINS + 1)) && whole(fight.round, 1000)) this.fight = { wins: fight.wins, round: fight.round, live: fight.live === true };
@@ -97,8 +99,8 @@ export class Journey {
   }
 
   save() {
-    const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word } = this;
-    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word })); } catch { /* private browsing */ }
+    const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally })); } catch { /* private browsing */ }
   }
 
   /** Where the fight has got to. `live`: a round is starting, and not just over. */
@@ -109,7 +111,7 @@ export class Journey {
   /** The run is over, however it went, and the next one would start from the beginning. */
   end() {
     this.best = Math.max(this.best, this.step);
-    Object.assign(this, { step: 0, spared: false, fight: null, outed: 0, folk: [], word: 0, seed: Math.floor(Math.random() * SEEDS) });
+    Object.assign(this, { step: 0, spared: false, fight: null, outed: 0, folk: [], word: 0, tally: [0, 0], seed: Math.floor(Math.random() * SEEDS) });
   }
 
   get trial() { return trial(this.me, this.step, this.seed); }
@@ -130,11 +132,14 @@ export class Journey {
 
   get under() { return this.step > 0 || this.spared || !!this.fight; }
 
+  /** The match they were in is over: its rounds go on their record. */
+  count() { this.fight?.wins.forEach((n, i) => { this.tally[i] += n; }); this.fight = null; }
+
   /** They won. Null, or if that was the King, { perfect }, and the road starts again from the beginning. */
   won() {
     const last = this.step >= LADDER.length - 1, perfect = !this.spared;
     this.step++;
-    this.fight = null;
+    this.count();
     if (last) { this.end(); this.crowned = true; this.perfect ||= perfect; }
     this.save();
     return last ? { perfect } : null;
@@ -142,7 +147,7 @@ export class Journey {
 
   /** They lost. Null if they are spared, or else how the run ended: { key, step, best, fresh }, where `fresh` is further than ever before. */
   lost() {
-    this.fight = null;
+    this.count();
     if (!this.spared) { this.spared = true; this.save(); return null; }
     const { step, best } = this, { key } = this.trial;
     this.end();
