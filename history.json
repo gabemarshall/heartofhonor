@@ -394,5 +394,41 @@
    "city": 12.09,
    "throne": 16.96
   }
+ },
+ {
+  "sha": "89ff46aad357dc783748c0ee8ce23e4ebd026ad0",
+  "date": "2026-12-27",
+  "title": "In the story, everyone in the street is somebody, and makes up their own mind about the knight",
+  "art": 12.072987999999993,
+  "most": 18.462748,
+  "sound": 24.694784,
+  "download": 1.668185,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.36,
+   "plain": 0.613,
+   "street": 0.642,
+   "snow": 0.74,
+   "rain": 0.714,
+   "thunderstorm": 0.696,
+   "fog": 0.615,
+   "city": 0.672,
+   "throne": 0.636
+  },
+  "pictures": {
+   "title": 12.07,
+   "plain": 12.07,
+   "street": 18.46,
+   "snow": 13.33,
+   "rain": 12.39,
+   "thunderstorm": 12.61,
+   "fog": 12.43,
+   "city": 12.09,
+   "throne": 16.96
+  }
  }
 ]
