@@ -50,7 +50,8 @@ Nobody has to conquer their own realm. How they fight is dealt afresh for each j
 or patient, though only late on, and never the same way twice running. It is about taste and not skill, which is still `LADDER`'s. Whoever beats you fights the same way when you try
 again.
 
-A run has one mercy: the first match lost is fought again, and the second ends the run. The heart on the map is the mercy, grey once it is spent. The best run is
+A run has one mercy: the first match lost is fought again, and the second ends the run. The knight has wagered something for it (`src/wager.js`): each run has one
+stake, and the offer after the loss, the marshal and the street all speak of the same one. The heart on the map is the mercy, grey once it is spent. The best run is
 remembered, and taking the crown with the mercy unspent has an ending of its own. There is no way out of a losing fight: quitting to the menu, or a second player
 breaking in, keeps it to the instant (`holdFight` in `src/scene.js`), and closing the game in the middle of a round loses that round (`Journey` in `src/story.js`),
 not the match, since phones close games by themselves. A fight picked up from its score alone cannot be saved to watch again.

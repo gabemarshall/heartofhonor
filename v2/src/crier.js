@@ -4,6 +4,7 @@
 import { dice } from './following.js';
 import { pick } from './banter.js';
 import { TUNE } from './combat.js';
+import { TERMS, put } from './wager.js';
 
 export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off...
 export const MORE = 84;                             // ...and how much later the last two are when he has more to say of the first
@@ -12,7 +13,7 @@ export const MORE = 84;                             // ...and how much later the
 export const KNIGHT = {
   unknown: ['All the way from ~... a @ Knight. I think.', 'A @ Knight, from ~. Nobody I know.', 'From ~, it says here. A @ Knight.', 'A stranger, out of ~. A @ Knight.', 'All the way from ~, a @ Knight!'],
   met: ['From ~, the @ Knight. Have we met?', 'The @ Knight, of ~. That face is on a coin...'],          // they have worn the crown in another run
-  again: ['Once more, from ~, the @ Knight!', 'By your mercy, the @ Knight of ~!', 'Back on their feet, the @ Knight of ~!'],
+  again: ['Once more, from ~, the @ Knight!', 'Not done yet, the @ Knight of ~!', 'Back on their feet, the @ Knight of ~!'],
   near: ['The @ Knight, from our neighbor to the ^, ~!', 'From just ^ of here, ~, the @ Knight!', 'Our ^ern neighbor, ~, sends the @ Knight!'],     // early on, if it is
   away: ['The @ Knight, from ~, away in the ^!', 'From ~, far to the ^, the @ Knight!', 'Hailing from ~, in the ^, the @ Knight!'],                    // ...and if it is not
   known: ['Hailing from ~, the @ Knight!', 'Out of ~, the @ Knight!', 'Our guest from ~, the @ Knight!', 'The @ Knight, of ~!'],
@@ -46,10 +47,11 @@ export function bearing([x, y], [hx, hy]) {
   return { way: Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'west' : 'east') : dy < 0 ? 'north' : 'south', near: Math.hypot(dx, dy) < NEXT_DOOR };
 }
 
-/** Both lines for a fight of the story. `known`: { name, home, step, word, again, crowned, tally, way, near }, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
-export function calls({ name, home, step, word, again, crowned, tally = [0, 0], way, near }, lord, luck = Math.random) {
+/** Both lines for a fight of the story. `known`: { name, home, step, word, again, stake, crowned, tally, way, near }, `stake` being what they have wagered if it is to be fought `again`, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
+export function calls({ name, home, step, word, again, stake, crowned, tally = [0, 0], way, near }, lord, luck = Math.random) {
   const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : step <= EARLY && way ? (near ? 'near' : 'away') : word >= LOVED && luck() < 0.6 ? 'loved' : step >= LATE ? 'far' : 'known';
   let line = said(pick(KNIGHT[kind], luck()), name, home, way);
+  if (again && stake) line += `\n${put(pick(TERMS, luck()), stake)}`;
   if (step && !again && tally[0] && luck() < TOLD) {
     const plain = !/[.!?] |sends/.test(line), first = pick(RECORD[plain ? 0 : 1], luck()).replace('#', record(tally));
     line = `${first}\n${plain && !line.startsWith(home) ? line[0].toLowerCase() + line.slice(1) : line}`;

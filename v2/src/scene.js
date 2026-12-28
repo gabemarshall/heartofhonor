@@ -23,6 +23,7 @@ import { ARENAS, ORDER, pickArena } from './realms/list.js';
 import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
+import { FORFEIT, OFFER, put, stakeOf } from './wager.js';
 import { Gossip } from './gossip.js';
 import { Crier, MORE, bearing, calls, lasting, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
@@ -360,7 +361,7 @@ export class DuelScene extends Phaser.Scene {
     this.tapText = [0, 1].map((i) => this.text(0, 0, ['C', 'M'][i], { color: COLORS[i] }).setScrollFactor(1).setVisible(false));
     this.roundText = this.text(W / 2, 10, '');
     this.big = this.text(W / 2, 48, '', { size: 24 });
-    this.sub = this.text(W / 2, 76, '');
+    this.sub = this.text(W / 2, 76, '').setCenterAlign();
 
     this.logo = this.text(W / 2, 14, 'Heart of Honor', { size: 32, color: 0xff5050 });
     this.sheet = this.add.rectangle(0, 0, W, 180, 0x0d0b1e).setOrigin(0).setScrollFactor(0).setVisible(false); // behind the help and the pause menu
@@ -482,7 +483,7 @@ export class DuelScene extends Phaser.Scene {
   gather(key) {
     const { journey: { me, step, seed, folk, word } } = this, was = this.company;
     if (was?.key === key && was.step === step && was.seed === seed) return was;
-    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed });
+    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed, stake: stakeOf(seed) });
   }
 
   keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }
@@ -685,7 +686,7 @@ export class DuelScene extends Phaser.Scene {
   /** What the marshal will say before this fight of the story. */
   told() {
     const { trial, company, journey: { me, step, word, crowned, tally } } = this, { key } = LIVERIES[me];
-    return calls({ name: wearer(me).name, home: REALMS[key].name, step, word, crowned, tally, again: company.again, ...bearing(PLACES[trial.key], PLACES[key]) },
+    return calls({ name: wearer(me).name, home: REALMS[key].name, step, word, crowned, tally, again: company.again, stake: company.stake, ...bearing(PLACES[trial.key], PLACES[key]) },
       { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king: trial.foe === KING });
   }
 
@@ -1091,7 +1092,7 @@ export class DuelScene extends Phaser.Scene {
     this.duel.fighters[1].x = 160;
     this.openMenu('fallen');
     this.big.setText(`Here fell ${wearer(me).name}`).setTint(this.colors[0]);
-    this.sub.setText(foe === KING ? `Before the throne, ${LADDER.length} of ${LADDER.length}` : `At ${realm.name}, ${fell.step + 1} of ${LADDER.length}`);
+    this.sub.setText(`${foe === KING ? `Before the throne, ${LADDER.length} of ${LADDER.length}` : `At ${realm.name}, ${fell.step + 1} of ${LADDER.length}`}, ${put(FORFEIT, this.company.stake)}`);
     this.runText.setText(fell.fresh ? 'Further than ever before' : this.record);
   }
 
@@ -1163,7 +1164,7 @@ export class DuelScene extends Phaser.Scene {
     this.openMenu('crowned');
     this.dim.setVisible(false);
     this.big.setText(`Long live King ${wearer(me).name}`).setTint(perfect ? 0xffd84a : this.colors[0]);
-    this.sub.setText(perfect ? 'Eleven realms, and never once spared. Honor is perfect' : 'Honor is satisfied');
+    this.sub.setText(perfect ? 'Eleven realms, and never once beaten. Honor is perfect' : 'Honor is satisfied');
     this.sfx.cheer();
     this.village.cheer(1);
   }
@@ -1861,7 +1862,7 @@ export class DuelScene extends Phaser.Scene {
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
-          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}${this.trial && e.who === 1 && !this.fell ? '. The crowd cries mercy!' : ''}`);
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}${this.trial && e.who === 1 && !this.fell ? `\n${put(pick(OFFER, Math.random()), this.company.stake)}` : ''}`);
         if (this.trial && !this.act && e.who === 1 && !this.fell) this.sfx.cheer();
         break;
       case 'tally': this.tally(e); break;
