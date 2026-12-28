@@ -682,5 +682,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "3afe480a68383b091e8992ac448e2a573a0b0f08",
+  "date": "2026-12-28",
+  "title": "Saving a fight is out of sight for now, as people took it for saving how far they had got",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.676619,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.54,
+   "plain": 0.833,
+   "street": 0.869,
+   "snow": 1.012,
+   "rain": 0.917,
+   "thunderstorm": 0.947,
+   "fog": 0.846,
+   "city": 0.968,
+   "throne": 0.911
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
