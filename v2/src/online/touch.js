@@ -121,7 +121,9 @@ export function addTouch(scene) {
     const word = scene.recorder ? 'STOP' : 'II';
     if (menu.textContent !== word) menu.textContent = word;
     menu.style.display = playing || scene.online ? '' : 'none';
-    coin.style.display = scene.online?.coin && scene.online.kind === 'watch' && !scene.lobby.isOpen ? '' : 'none';
+    coin.style.display = scene.online?.coin && (scene.online.kind === 'watch' || scene.online.mayStep) && !scene.lobby.isOpen ? '' : 'none';
+    const step = scene.online?.mayStep ? 'STEP IN' : 'COIN';
+    if (coin.textContent !== step) coin.textContent = step;
     keep.style.display = scene.online && scene.keepable && !scene.lobby.isOpen ? '' : 'none';
     if (keep.textContent !== scene.keepLabel) keep.textContent = scene.keepLabel;
     talk.style.display = scene.online && !scene.lobby.isOpen ? '' : 'none';

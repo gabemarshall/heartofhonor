@@ -98,6 +98,10 @@ export const PLEAS = ['No, please!', 'Mercy!', 'Wait, wait!', 'I yield!', 'Not t
   'I just want my spear back!', 'It slipped!', "I didn't mean to throw it!", 'Can I have that back?', 'That was an accident!', 'Pass me that, would you?', 'Best of three?', 'I was aiming elsewhere!', "Hold on, I'll fetch it!"];
 // While the marshal has stopped a fight because one of them has vanished: `@` is the name.
 export const ABSENT = ['@ is seeing to a strap.', '@ needed the privy.', '@ has lost a boot.', '@ is saying a prayer.', "@'s horse is loose!", "@'s mother is here.", '@ is oiling a hinge.', 'Is @ coming back?', '@ saw a wasp.', '@ stopped for a pie.'];
+/** The marshal, to somebody who is waiting for an opponent in an open room, and later to somebody who still is. `ASIDE` is for one who might step in. */
+export const WAITING = ['While you wait for a challenger,\nyou can practice on this dummy.', 'Nobody here to fight you yet.\nThis one will not mind.', 'Your challenger is on the road.\nWarm up on the dummy, if you like.'];
+export const STILL = ['They will come. They always come.', 'A long road, perhaps.', 'The dummy is asking for mercy.', 'I have seen worse form.', 'Mind the straw. I have to sweep it.', 'Send them word again?'];
+export const ASIDE = ['There is a place on the field,\nif you want it.', 'Not fighting today? The place is open,\nshould you change your mind.'];
 export const SLOW = ['What is the matter?', 'Is that a crow?', "The marshal's asleep!", 'Someone wave at them.', "My ale's going warm!"];
 // For a favourite, now and then.
 export const LOVED = ['Go on, @!', 'We love you, @!', 'My coin is on @!', 'Get them, @!', '@ for king!'];

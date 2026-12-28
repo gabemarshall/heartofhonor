@@ -234,6 +234,9 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
   your knight only stands there. Other people's messages can be turned off under Options, or with Esc in a match. Nothing is kept.
 - Anyone watching also has a button on each side (or the left and right arrows), to cheer for that knight without typing. Nearly half the time it
   is something rude about the other one instead. It counts as talking, so it has the same three seconds' wait. The lines are in `src/online/cheer.js`.
+- **Nothing pops up in an open room.** An invite link goes straight in (whoever has not said what they are called gets a name from `NAMELESS`). With a place free you have it; with two already fighting you watch. With no
+  fight on, everybody has the yard and a straw dummy to themselves, the others stand along the street and can be talked to, and the marshal comes over to say so (`practise` and `host` in `src/online/ring.js`).
+  The panel with the link and who is here opens only when asked for. A place is never kept for somebody who has gone, unless a fight is on.
 - The room's code is always on the screen, and in the panel for leaving, with its link. An open room is kept for 12 hours after the last of them has gone (`KEEP` in `server/room.js`), and
   *Play online* offers whoever was in it the way back, to their own place if it is still being held (`wayBack` in `src/online/lobby.js`). On Cloudflare only what was asked for is written
   down, not the fight. A tournament is not kept.

@@ -74,6 +74,10 @@ const CSS = `
 @media (max-width:560px){#lobby .bracket{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:480px){#lobby .fresh{display:none}#lobby .row{margin-bottom:6px}#lobby button,#lobby input{min-height:40px}#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px;margin-bottom:6px}#lobby .knights button{min-height:0}
   #lobby .code{font-size:32px;margin:0 0 4px}#lobby form.wide,#lobby form{padding:10px 14px}#lobby h2{font-size:16px;margin-bottom:8px}}
+#invite{position:fixed;left:50%;bottom:calc(max(4px,env(safe-area-inset-bottom)) + 28px);transform:translateX(-50%);z-index:3;height:36px;padding:0 14px 2px;border:0;clip-path:var(--n);cursor:pointer;outline:none;
+  font:16px/1 ${LETTERS};color:#fff;background:#3a2656;text-shadow:2px 2px 0 #08060f;box-shadow:inset 0 0 0 2px #08060f,inset 0 4px 0 #5c4080,inset 0 -6px 0 #1c1030}
+#invite:hover{background:#4c3270}
+#invite:active{padding:2px 14px 0;box-shadow:inset 0 0 0 2px #08060f,inset 0 6px 0 #1c1030}
 #netstatus{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap;
   font:16px/1 ${LETTERS};color:#e8c9a0;background:#08060fd0;padding:5px 8px 3px}
 #netstatus:empty{display:none}`;
@@ -84,6 +88,9 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
+const INVITE = 'Copy invite link';
+/** For whoever has not said what they are called. */
+const NAMELESS = ['Bramble', 'Thistle', 'Pudding', 'Turnip', 'Barley', 'Nettle', 'Crumb', 'Rook', 'Marrow', 'Clover', 'Badger', 'Parsnip', 'Acorn', 'Mustard', 'Hobnail', 'Kettle', 'Fennel', 'Bristle', 'Pickle', 'Magpie', 'Tansy', 'Button', 'Gravel', 'Dumpling'];
 const codeClass = (code) => (HALL.test(code) ? 'code hall' : 'code');
 
 export class Lobby {
@@ -93,7 +100,11 @@ export class Lobby {
     this.root = el('div', { id: 'lobby' });
     this.bar = el('div', { id: 'netstatus' });
     this.bar.setAttribute('role', 'status');
-    document.body.append(this.root, this.bar);
+    this.invite = this.button(INVITE, () => this.ask());
+    this.invite.id = 'invite';
+    this.invite.style.display = 'none';
+    document.body.append(this.root, this.bar, this.invite);
+    scene.events.on('update', () => this.asking(scene.online));
     // Typing a room code must not also swing a spear.
     for (const type of ['keydown', 'keyup']) this.root.addEventListener(type, (e) => {
       e.stopPropagation();
@@ -104,7 +115,7 @@ export class Lobby {
     if (code) {
       here.searchParams.delete('room');
       history.replaceState(null, '', here);
-      this.menu('', code);
+      this.join(code);
       return;
     }
     const seat = savedSeat();
@@ -119,7 +130,19 @@ export class Lobby {
     } catch { return null; }
   }
   /** They are in this one now. */
-  remember({ code, token }, kind) { try { localStorage.setItem(LAST, JSON.stringify({ code, kind, token, at: Date.now() })); } catch { /* private mode */ } }
+  remember({ code, token }, kind) {
+    // For as long as they are in it, so that another tab does not take their place for them: see `mine`.
+    this.release?.();
+    navigator.locks?.request(`heart-of-honor-${token}`, () => new Promise((done) => { this.release = done; })).catch(() => {});
+    try { localStorage.setItem(LAST, JSON.stringify({ code, kind, token, at: Date.now() })); } catch { /* private mode */ }
+  }
+
+  /** Who they were in this room, if it is the last one they were in and no other tab is being them just now. */
+  async mine(code) {
+    const { last } = this;
+    if (last?.code !== code || !navigator.locks) return {};
+    try { return (await navigator.locks.query()).held.some((l) => l.name === `heart-of-honor-${last.token}`) ? {} : { token: last.token }; } catch { return {}; }
+  }
 
   /** The lasting rooms made on this device, with their keys: { code, key }. */
   get halls() { try { const all = JSON.parse(localStorage.getItem(HALLS)) ?? []; return Array.isArray(all) ? all.filter((h) => HALL.test(h?.code) && typeof h.key === 'string') : []; } catch { return []; } }
@@ -177,9 +200,9 @@ export class Lobby {
     try {
       const { kind } = await (await fetch(`${serverUrl()}/api/room/${last.code}`)).json();
       if (kind !== last.kind || !row.isConnected) return;
-      row.append(this.button(`Back to room ${last.code}`, () => {
+      row.append(this.button(`Back to room ${last.code}`, async () => {
         this.busy(`Joining ${last.code}...`);
-        this.pending = this.connect(kind, last.code, this, { token: last.token, name: this.name, livery: this.livery });
+        this.pending = this.connect(kind, last.code, this, { ...await this.mine(last.code), name: this.called, livery: this.livery });
       }, true));
       row.style.display = '';
     } catch { /* they can still type it */ }
@@ -279,6 +302,8 @@ export class Lobby {
   get name() { try { return this.typed ?? localStorage.getItem('heart-of-honor-name') ?? ''; } catch { return this.typed ?? ''; } }
   set name(v) { this.typed = v; try { localStorage.setItem('heart-of-honor-name', v); } catch { /* private mode */ } }
 
+  get called() { return this.name.trim() || (this.alias ??= NAMELESS[Math.floor(Math.random() * NAMELESS.length)]); }
+
   /** The colours you like best. In a room, whoever got there first keeps theirs. */
   get livery() { try { return this.liked ?? Number(localStorage.getItem('heart-of-honor-livery') ?? 0); } catch { return this.liked ?? 0; } }
   set livery(i) { this.liked = i; try { localStorage.setItem('heart-of-honor-livery', i); } catch { /* private mode */ } }
@@ -290,7 +315,7 @@ export class Lobby {
       const r = await fetch(`${serverUrl()}/api/room?wounds=1&kind=${kind}&weather=${this.scene.forecast}&arena=${this.scene.venue}`, { method: 'POST' });
       if (!r.ok) throw new Error(r.status);
       const { code } = await r.json();
-      if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
+      if (this.ticket === ticket && this.isOpen) this.pending = this.connect(kind, code, this, { name: this.called, livery: this.livery });
     } catch { if (this.ticket === ticket) this.menu('Could not reach the server.'); }
   }
 
@@ -300,9 +325,9 @@ export class Lobby {
     this.busy(`Joining ${code}...`);
     const ticket = this.ticket = {};
     try {
-      const { kind } = await (await fetch(`${serverUrl()}/api/room/${code}`)).json();
+      const { kind } = await (await fetch(`${serverUrl()}/api/room/${code}`)).json(), who = await this.mine(code);
       if (this.ticket !== ticket || !this.isOpen) return;
-      if (kind) this.pending = this.connect(kind, code, this, { name: this.name, livery: this.livery });
+      if (kind) this.pending = this.connect(kind, code, this, { ...who, name: this.called, livery: this.livery });
       else this.menu('No room with that code.');
     } catch { if (this.ticket === ticket) this.menu('Could not reach the server.'); }
   }
@@ -385,45 +410,41 @@ export class Lobby {
     this.wide();
   }
 
-  /** An open room between fights: who is here, and a place to step into. */
-  ring(ring, state) {
-    const key = JSON.stringify(state);
-    if (this.isOpen && this.cupShown === key) return;
-    this.pending = ring;
-    const { people, seats, you, note } = state, fighting = seats.includes(you);
-    if (people.length === 1) this.waiting(state.code, note, state);
-    else {
-      this.escape = null;
-      const link = `${serverUrl()}/?room=${state.code}`;
-      const row = [this.copyButton(link), this.button('Leave', () => { ring.end(''); this.close(); })];
-      if (fighting) row.unshift(this.button('Just watch', () => ring.send({ t: 'down' })));
-      else if (seats.includes(null)) row.unshift(this.button('Step in', () => ring.send({ t: 'up' }), true));
-      const what = (x) => (!x.on ? 'away' : seats.includes(x.id) ? 'ready to fight' : 'watching');
-      const news = fighting ? 'Waiting for someone to step in.' : seats.every((s) => s === null) ? 'Two places are open.' : 'A place is open. First to step in has it.';
-      this.panel('Who is next?', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'next', textContent: news }),
-        el('ul', { className: 'here' }, ...people.map((x) => el('li', { style: `border-color:#${LIVERIES[x.livery].tint.toString(16)}` },
-          `${x.name}${x.id === you ? ' (you)' : ''} `, el('small', { textContent: what(x) })))),
-        el('div', { className: 'row' }, ...row));
-    }
-    this.cupShown = key;
+  /** In an open room with no fight on: the link, who is here, and the way out. Only when it is asked for. */
+  waiting(ring) {
+    const { state, code } = ring, { people, seats, you } = state, others = people.filter((x) => x.id !== you), close = () => this.close();
+    this.escape = close;
+    const act = (text, t, main) => this.button(text, () => { ring.send({ t }); close(); }, main);
+    const step = ring.placed ? (others.length ? [act('Just watch', 'down')] : []) : [act('Step in', 'up', true)];
+    this.panel(others.length ? 'In this room' : 'Nobody here yet', el('p', { className: codeClass(code), textContent: code }), el('p', { textContent: `${serverUrl()}/?room=${code}` }),
+      ...(others.length ? [el('ul', { className: 'here' }, ...people.map((x) => el('li', { style: `border-color:#${LIVERIES[x.livery].tint.toString(16)}` },
+        `${x.name}${x.id === you ? ' (you)' : ''} `, el('small', { textContent: !x.on ? 'away' : seats.includes(x.id) ? 'ready to fight' : 'watching' }))))] : []),
+      el('div', { className: 'row' }, this.copyButton(`${serverUrl()}/?room=${code}`), ...step),
+      el('div', { className: 'row' }, this.button('Keep practicing', close, !step.length || ring.placed), this.button('Leave', () => { ring.end(''); close(); })));
   }
 
-  waiting(code, note = '', state = {}) {
-    const link = `${serverUrl()}/?room=${code}`;
-    const copy = this.copyButton(link);
-    copy.className = 'main';
-    const quit = () => { this.cancel(''); this.menu(); }, yard = this.scene.online?.kind === 'yard';
-    this.escape = yard ? () => this.close() : quit;
-    const practise = this.button(yard ? 'Keep practicing' : 'Practice', () => (yard ? this.close() : this.pending?.practise()));
-    this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: codeClass(code), textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: `First to three rounds.${sky(state)} Practice on the straw dummy until they come.` }),
-      el('div', { className: 'row' }, copy, practise, this.button(yard ? 'Leave' : 'Cancel', quit)));
+  /** The way to ask somebody in, for as long as there is nobody to fight. It is beside the game and never in front of it. */
+  asking(ring) {
+    const show = ring?.kind === 'yard' && !this.isOpen && !this.scene.talker?.isOpen;
+    if (show === this.asks) return;
+    this.asks = show;
+    this.invite.style.display = show ? '' : 'none';
+  }
+
+  async ask() {
+    const { online } = this.scene, link = `${serverUrl()}/?room=${online?.code}`;
+    this.invite.blur();
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title: 'Heart of Honor', text: 'I challenge you!', url: link }); } catch { /* they thought better of it */ } return; }
+    let said = 'Link copied!';
+    try { await navigator.clipboard.writeText(link); } catch { this.waiting(online); return; }
+    this.invite.textContent = said;
+    setTimeout(() => { this.invite.textContent = INVITE; }, 1800);
   }
 
   leaving() {
     const { online } = this.scene;
     if (this.isOpen || !online) return;
-    if (online.kind === 'yard') return this.waiting(online.state.code, '', online.state);
+    if (online.kind === 'yard') return this.waiting(online);
     this.escape = () => this.close();
     const cup = online instanceof Cup, watching = online.kind === 'watch', link = `${serverUrl()}/?room=${online.code}`;
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
@@ -435,5 +456,5 @@ export class Lobby {
       el('div', { className: 'row' }, this.button(this.scene.chatty ? 'Mute the others' : 'Hear the others', () => { this.scene.toggleChat(); this.close(); })));
   }
 
-  ended(reason) { this.pending = null; this.ticket = null; if (reason) this.menu(reason); }
+  ended(reason) { this.release?.(); this.pending = null; this.ticket = null; if (reason) this.menu(reason); }
 }

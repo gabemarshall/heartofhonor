@@ -81,15 +81,15 @@ export class Ring {
     let x = this.members.find((y) => y.token === token);
     if (!x) {
       if (this.members.length >= MOST) return null;
-      const watched = this.members.some((y) => this.seatOf(y) < 0);
       x = { id: this.nextId++, token, name: knightName(name, this.members.map((y) => y.name)), livery: claim(livery, this.members.map((y) => y.livery)) };
       this.members.push(x);
-      if (!this.live && !watched) this.sit(x); // the first two are here to fight. With others waiting, nobody walks past them.
     }
     clearTimeout(x.timer);
     const old = x.sock;
     x.sock = sock;
     if (old) try { old.close(4000, 'replaced'); } catch { /* gone */ }
+    // Whoever comes in is here to fight, if there is a place. Nobody walks past those already waiting for one, but some would rather watch (`aside`).
+    if (!this.live && !x.aside && !this.members.some((y) => y !== x && y.sock && !y.aside && this.seatOf(y) < 0)) this.sit(x);
     this.begin(true);
     if (!this.live || this.won !== null) this.soon(TURN.late); // the one they were waiting for may be back
     this.tellAll();
@@ -173,8 +173,9 @@ export class Ring {
       case 'p': return this.live && rival?.sock ? this.send(rival, data) : this.send(x, { t: 'q', c: m.c });
       case 'q': return this.send(rival, data);
       case 'up':
+        x.aside = false;
         if (seat < 0 && !this.line.includes(x.id)) {
-          if (!this.live && !this.next && this.seats.includes(null)) { this.sit(x); this.begin(); }
+          if (!this.live && !this.next && this.seats.includes(null)) { this.sit(x); this.begin(true); }
           else {
             this.line.push(x.id);
             if (this.won !== null) this.soon(TURN.late);
@@ -182,7 +183,7 @@ export class Ring {
         }
         return this.tellAll();
       case 'pass': this.line = this.line.filter((id) => id !== x.id); return this.tellAll();
-      case 'down': if (seat >= 0) { this.vacate(seat, `${x.name} steps down.`); this.tellAll(); } return;
+      case 'down': if (seat >= 0) { x.aside = true; this.vacate(seat, `${x.name} steps down.`); this.tellAll(); } return;
       case 'say': case 'typing': {
         const out = hears(x, m);
         if (out) this.members.forEach((y) => y !== x && this.send(y, { ...out, from: x.id }));
@@ -217,9 +218,13 @@ export class Ring {
     this.members.forEach((y) => y !== x && this.send(y, text));
   }
 
+  /** With no fight on, a place is only for somebody who is here. */
+  air() { if (!this.live) this.seats = this.seats.map((id) => (this.member(id)?.sock ? id : null)); }
+
   vacate(seat, note) {
     this.seats[seat] = null;
     this.live = false;
+    this.air();
     this.won = null;
     this.note = note;
     this.hush();
@@ -231,6 +236,7 @@ export class Ring {
     if (!x) return;
     x.sock = null;
     x.timer = setTimeout(() => this.leave(x), this.live && this.seatOf(x) >= 0 ? GRACE.fight : GRACE.idle);
+    this.air();
     this.tellAll();
   }
 

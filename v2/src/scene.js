@@ -2072,11 +2072,11 @@ export class DuelScene extends Phaser.Scene {
       const at = Math.round(Phaser.Math.Clamp(x - this.view.scroll, half, W - half));
       // What people say goes above whatever is already being said there.
       if (s.real && t >= 0) {
-        for (let i = 0; i < 9 && said.some((o) => Math.abs(o.at - at) < o.half + half && Math.abs(o.y - y) < 10); i++) y -= 5;
+        for (let i = 0; i < 12 && said.some((o) => Math.abs(o.at - at) < o.half + half && o.y - y < 10 && y - o.y < (o.tall ?? 10)); i++) y -= 5;
         said.push({ at, y, half });
       } else {
         y -= Math.max(0, t) / 14;
-        if (on?.lift && t >= 0) said.push({ at, y, half }); // people talk over the marshal, but not on top of him
+        if (on?.lift && t >= 0) said.push({ at, y, half, tall: text.text.includes('\n') ? 20 : 10 }); // people talk over the marshal, but not on top of him
       }
       // Spectators talking are dimmed for the two who have a fight to watch, and for nobody else.
       const dim = s.real && by && this.online && this.online.seat !== null ? 0.5 : 1;

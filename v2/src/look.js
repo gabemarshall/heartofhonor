@@ -12,7 +12,7 @@ const CSS = `
 @font-face{font-family:'Heart of Honor';src:url(${FONT}) format('woff2');font-display:block}
 :root{--u:2px;--n:polygon(var(--u) 0,calc(100% - var(--u)) 0,calc(100% - var(--u)) var(--u),100% var(--u),100% calc(100% - var(--u)),calc(100% - var(--u)) calc(100% - var(--u)),calc(100% - var(--u)) 100%,var(--u) 100%,var(--u) calc(100% - var(--u)),0 calc(100% - var(--u)),0 var(--u),var(--u) var(--u));
   --heart:${svg(HEART, '#ff3b3b')}}
-#lobby,#chat,#cheer,#netstatus,#home,#turn,#touch{-webkit-font-smoothing:none;font-synthesis:none;font-weight:400;text-rendering:optimizeSpeed}
+#lobby,#chat,#cheer,#netstatus,#invite,#home,#turn,#touch{-webkit-font-smoothing:none;font-synthesis:none;font-weight:400;text-rendering:optimizeSpeed}
 @keyframes heartbeat{0%,17%{transform:scale(1.3)}18%,100%{transform:none}}`;
 
 /** As large as the panels have room to be: two of the screen's pixels to one of ours, and more on a large screen. */

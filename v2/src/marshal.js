@@ -87,6 +87,9 @@ export class Marshal {
   /** Already standing between them, to say who they are. */
   call() { Object.assign(this, { act: 'call', t: 0, side: null, placed: false, fresh: false }); }
 
+  /** By the side of the field, at `x`, with something to say to whoever is alone there. */
+  attend(x) { Object.assign(this, { act: 'call', t: 0, side: null, placed: true, fresh: false, x: Math.round(x) }); }
+
   /** A word about one of them: 0 on the left, 1 on the right. */
   name(side) { if (this.act === 'call') Object.assign(this, { side, t: 0 }); }
 

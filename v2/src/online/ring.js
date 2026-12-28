@@ -4,6 +4,7 @@ import { Table } from './table.js';
 import { FAREWELL, KEPT } from './halt.js';
 import { Arrival } from './arrival.js';
 import { LIVERIES } from '../livery.js';
+import { ASIDE, STILL, WAITING, pick } from '../banter.js';
 
 const NTH = ['next', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const LINGER = 3500; // time to enjoy the ending before the room comes up
@@ -49,42 +50,68 @@ export class Ring extends Table {
       }
       return;
     }
-    if (this.kind === 'yard') {
-      if (state.people.length === 1) return;
-      this.vacate();
-    }
-    if (this.kind) {
-      if (this.over ? this.state.next || performance.now() < this.until : this.parting()) return;
-      this.vacate();
-    }
-    this.ui.ring(this, state);
+    if (this.kind === 'yard') { this.mingle(); return; }
+    if (this.kind && (this.over ? state.next || performance.now() < this.until : this.parting())) return;
+    this.practise();
   }
 
-  /** Back to the title screen, with the room still open behind it. */
-  vacate() {
-    this.kind = null;
-    this.scene.talker.close();
-    this.scene.online = null;
-    this.scene.sub.setTint(0xffffff);
-    this.scene.toTitle();
-    this.ui.status('');
-  }
+  // ---- with nobody to fight ----
 
-  // ---- practice ----
+  /** Whether they have a place on the field. Somebody without one may take it, with Enter or a button. */
+  get placed() { return this.state.seats.includes(this.state.you); }
+  get mayStep() { return this.kind === 'yard' && !this.placed; }
 
-  /** Something to do until somebody comes: the yard, and a straw dummy where they will stand. */
+  /** Something to do until there is a fight: the yard, and a straw dummy where the other will stand. Everybody has their own, with the others looking on. */
   practise() {
-    if (this.kind || this.ended || this.state.people.length > 1) return;
+    if (this.ended) return;
     const { scene, state } = this, me = this.person(state.you);
     this.seat = Math.max(0, state.seats.indexOf(state.you));
     this.kind = 'yard';
+    this.left = false;
+    this.arrival = null;
     this.names = this.seat ? ['', me.name] : [me.name, ''];
     this.wounds = state.wounds;
     this.stage(this.match);
     this.session = null; // there is nobody to agree with
     this.blank();
-    scene.dress([me.livery, me.livery], this.names);
+    scene.dress([me.livery, me.livery], this.names, this.street());
     scene.setYard(this.seat);
+    scene.big.setText('');
+    this.coins();
+    this.was = this.placed;
+    // What has just happened, if it was somebody else's doing, and then he comes over.
+    const news = state.note && !state.note.startsWith(`${me.name} `) ? state.note : '';
+    scene.sub.setText(news).setTint(0xe8c9a0);
+    this.stays = 0;
+    this.back = news ? 170 : 1;
+    this.met = false;
+  }
+
+  /** Others come and go while they are at it. */
+  mingle() {
+    const seat = this.state.seats.indexOf(this.state.you);
+    if (seat >= 0 && seat !== this.seat) { this.practise(); return; } // on the other side now
+    this.scene.crowd.seat(this.street(), true);
+    if (this.was && !this.placed && this.met) this.host(ASIDE);
+    this.was = this.placed;
+  }
+
+  /** The marshal, by the dummy, with one of `lines` to say. */
+  host(lines) {
+    const { scene } = this, { dummy } = scene.duel, line = pick(lines, Math.random()), tall = line.includes('\n');
+    scene.marshal.attend(dummy.x - dummy.dir * 24);
+    scene.speech.forEach((s) => { if (s.on) s.t = 9999; });
+    scene.say(line, { on: { get x() { return scene.marshal.x; }, lift: tall ? 14 : 4 }, wait: 40, lasts: tall ? 330 : 190 });
+    Object.assign(this, { stays: tall ? 420 : 280, back: 2700 + Math.random() * 1500 });
+  }
+
+  /** ...who has other things to see to, and looks in again now and then. */
+  look(ticks) {
+    if (this.stays > 0 && (this.stays -= ticks) <= 0) this.scene.marshal.leave();
+    if ((this.back -= ticks) > 0) return;
+    this.scene.sub.setText('');
+    this.host(!this.placed ? ASIDE : this.met ? STILL : WAITING);
+    this.met = true;
   }
 
   drill(dt) {
@@ -95,6 +122,7 @@ export class Ring extends Table {
       if (scene.duel.freeze === 0) drawn++;
       for (const e of scene.duel.drill(this.buttons())) scene.react(e);
     }
+    this.look(Math.min(dt, 100) / TICK);
     return drawn;
   }
 
@@ -145,6 +173,7 @@ export class Ring extends Table {
     this.seat = seat < 0 ? null : seat;
     this.kind = seat < 0 ? 'watch' : 'duel';
     this.stage(state.m);
+    this.scene.speech.forEach((s) => { if (s.on) s.t = 9999; }); // whatever the marshal was saying by the dummy
     this.blank();
     this.scene.dress(pair.map((x) => x.livery), this.names, this.street());
     this.greet();
@@ -158,7 +187,7 @@ export class Ring extends Table {
     const { scene, seat } = this;
     this.arrival = null;
     if (!yard) scene.dummy.dismiss();
-    if (!this.state.fresh || this.kind !== 'duel') return;
+    if (!this.state.fresh || this.kind !== 'duel') { scene.dummy.dismiss(); return; }
     const { you } = this.state, host = this.state.people[0].id === you;
     this.arrival = new Arrival(seat, host ? (yard?.fighters[seat] ?? scene.duel.fighters[seat]).x : null);
     scene.duel = this.arrival.duel;
@@ -189,7 +218,7 @@ export class Ring extends Table {
 
   /** Put a coin down to be next, or take it back. */
   coin() { this.send({ t: this.inLine < 0 ? 'up' : 'pass' }); }
-  pressed(keys) { if (this.kind === 'watch' && keys.has('start')) this.coin(); }
+  pressed(keys) { if ((this.kind === 'watch' || this.mayStep) && keys.has('start')) this.coin(); }
 
   /** Once a fight is decided: how many that makes. */
   boast() {
@@ -199,7 +228,8 @@ export class Ring extends Table {
 
   /** What the street wears, spot by spot. Nobody shuffles along when somebody else comes or goes. */
   street() {
-    const here = this.state.people.filter((x) => !this.state.seats.includes(x.id)).map((x) => x.id);
+    const field = this.kind === 'yard' ? [this.state.you] : this.state.seats;
+    const here = this.state.people.filter((x) => !field.includes(x.id) && (x.on || this.kind !== 'yard')).map((x) => x.id);
     this.spots = this.spots.map((id) => (here.includes(id) ? id : null));
     for (const id of here) {
       if (this.spots.includes(id)) continue;
@@ -211,7 +241,7 @@ export class Ring extends Table {
 
   whereIs(id) {
     if (!this.kind) return null;
-    const side = this.state.seats.indexOf(id);
+    const side = this.kind === 'yard' ? (id === this.state.you ? this.seat : -1) : this.state.seats.indexOf(id);
     if (side >= 0) return { side };
     const by = this.scene.crowd.people[this.spots.indexOf(id)];
     return by ? { by } : null;
@@ -250,7 +280,10 @@ export class Ring extends Table {
 
   statusText() {
     if (this.lostAt != null) return 'Connection lost. Reconnecting...';
-    if (this.kind === 'yard') return `Room ${this.state.code} · ${this.scene.controls.device === 'keys' ? 'Esc for the link' : 'Waiting for a challenger'}`;
+    if (this.kind === 'yard') {
+      const keys = this.scene.controls.device === 'keys', company = this.state.people.filter((x) => x.on).length > 1;
+      return `Room ${this.code} · ${this.placed ? 'Waiting for a challenger' : keys ? 'Enter to step in' : 'A place is open'}${company ? this.hint : ''}`;
+    }
     if (!this.live) return this.state.note;
     const out = this.missing();
     if (out) return this.absence(out, KEPT);

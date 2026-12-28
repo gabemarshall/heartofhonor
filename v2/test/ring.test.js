@@ -185,7 +185,7 @@ test('one report of a win is enough if the other never comes, and an old one cou
   assert.deepEqual([room.m, room.won], [2, null]);
 });
 
-test('a fight that starts because somebody came is marked as such; a rematch or the next in line is not', () => {
+test('a fight that starts because somebody came or stepped in is marked as such; a rematch is not', () => {
   const [room, [a, b]] = crowd(2);
   assert.ok(a.state.fresh && b.state.fresh);
   a.say({ t: 'again', m: 1 }); b.say({ t: 'again', m: 1 });
@@ -196,7 +196,7 @@ test('a fight that starts because somebody came is marked as such; a rematch or 
   const d = person(room, 'D');
   c.say({ t: 'bye' });
   d.say({ t: 'up' });
-  assert.deepEqual([room.m, room.live, a.state.fresh], [4, true, false]);
+  assert.deepEqual([room.m, room.live, a.state.fresh], [4, true, true]);
 });
 
 test('a room that everybody has left can be gone back to, by whichever version of the game', () => {
@@ -210,4 +210,17 @@ test('a room that everybody has left can be gone back to, by whichever version o
   const back = sock();
   assert.ok(admit(room, back, query('a', 'new')));
   assert.deepEqual([back.got[0].people.length, back.got[0].note, back.got[0].live], [1, '', false]);
+});
+
+test('with no fight on, nobody who has gone away keeps a place, and whoever comes in has it', () => {
+  const room = open(), a = person(room, 'A');
+  a.drop();
+  const b = person(room, 'B');
+  assert.deepEqual([room.seats, room.live], [[b.id, null], false]);
+  a.come();
+  assert.ok(room.live && room.seats.includes(a.id), 'and they are back in time to fight');
+  b.say({ t: 'down' });
+  assert.ok(!room.live);
+  const c = person(room, 'C');
+  assert.deepEqual([room.live, room.seats.includes(c.id), room.seats.includes(b.id)], [true, true, false], 'whoever would rather watch is not waiting for a place');
 });
