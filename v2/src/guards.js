@@ -1,7 +1,7 @@
 // Two of the King's guards, back too late to save the tax cart: see src/wagon.js. One would have it out with whoever did this. The other has heard who that is.
 // Nobody fights. They are drawn here, and only when they are wanted.
 const IRON = ['#2e323e', '#5a606c', '#8a93a0', '#c0c8d2'], RED = ['#5e1428', '#8a1e34', '#b02c42'], GOLD = '#d8a83c', SKIN = '#b98a72', DARK = '#24162b';
-const FW = 32, FH = 40, TALL = 28;
+const FW = 32, FH = 40, TALL = 25; // built like the knights: a slight man in a big coat
 const [WALK, , , , STAND, LEVEL, STAY, REFUSE, ASIDE] = Array(9).keys(); // WALK is four frames
 const PACE = 1.25;
 const TINT = 0xf0e6ec;
@@ -13,33 +13,33 @@ function paint(scene, key, old) {
   const c = canvas.getContext('2d');
   const box = (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
   for (let f = 0; f < 9; f++) {
-    const step = f < 4 ? f : -1, up = step === 1 || step === 3 ? 1 : 0, foot = FH - up, x = f * FW + 12, top = foot - TALL, neck = top + 9, belt = foot - 11;
+    const step = f < 4 ? f : -1, up = step === 1 || step === 3 ? 1 : 0, foot = FH - up, x = f * FW + 13, top = foot - TALL, neck = top + 7, belt = foot - 10;
     const stride = step < 0 ? 0 : [4, 1, -4, -1][step];
     // boots and mail
-    for (const [at, way, shade] of [[x + 4, -1, IRON[0]], [x + 1, 1, IRON[1]]]) for (let y = belt + 3; y < foot; y++) {
-      const q = (y - belt) / 11, px = at + stride * way * 0.7 * q;
+    for (const [at, way, shade] of [[x + 3, -1, IRON[0]], [x, 1, IRON[1]]]) for (let y = belt + 3; y < foot; y++) {
+      const q = (y - belt) / 10, px = at + stride * way * 0.7 * q;
       box(y > foot - 4 ? DARK : shade, px, y, 2, 1);
       if (y === foot - 1) box(DARK, px, y, 3, 1);
     }
     // the far arm, with a torch in it if he has one
-    if (old) { box(IRON[0], x - 1, neck + 1, 2, 3); box(IRON[0], x - 2, neck - 1, 2, 3); box(SKIN, x - 2, neck - 2, 2, 1); box('#5d4030', x - 2, neck - 8, 1, 9); box('#3b2329', x - 3, neck - 9, 3, 2); }
+    if (old) { box(IRON[0], x - 1, neck + 1, 1, 3); box(IRON[0], x - 2, neck - 1, 1, 3); box(SKIN, x - 2, neck - 2); box('#5d4030', x - 2, neck - 8, 1, 9); box('#3b2329', x - 3, neck - 9, 3, 2); }
     // the King's coat
-    box(RED[1], x, neck, 7, 11); box(RED[2], x + 3, neck, 3, 11); box(RED[0], x, neck, 1, 11);
-    for (let y = belt; y < belt + 6; y++) { const sway = Math.round(stride * 0.25 * (y - belt) / 6); box(RED[1], x - 1 + sway, y, 9, 1); box(RED[2], x + 3 + sway, y, 3, 1); if (y === belt + 5) box(GOLD, x - 1 + sway, y, 9, 1); }
-    box(DARK, x, belt - 1, 7, 1); box(GOLD, x + 4, belt - 1);
-    box(GOLD, x + 2, neck + 3, 1, 3); box(GOLD, x + 4, neck + 3, 1, 3); box(GOLD, x + 2, neck + 5, 3, 1); box(GOLD, x + 3, neck + 2); // a crown
+    box(RED[1], x, neck, 5, 9); box(RED[2], x + 2, neck, 2, 9); box(RED[0], x, neck, 1, 9);
+    for (let y = belt; y < belt + 5; y++) { const sway = Math.round(stride * 0.25 * (y - belt) / 5); box(RED[1], x - 1 + sway, y, 7, 1); box(RED[2], x + 2 + sway, y, 2, 1); if (y === belt + 4) box(GOLD, x - 1 + sway, y, 7, 1); }
+    box(DARK, x, belt - 1, 5, 1); box(GOLD, x + 3, belt - 1);
+    box(GOLD, x + 1, neck + 2, 1, 2); box(GOLD, x + 3, neck + 2, 1, 2); box(GOLD, x + 1, neck + 4, 3, 1); // a crown
     // head: a kettle hat over mail
     const back = f === ASIDE || f === REFUSE, hx = x + 1;
-    box(IRON[1], hx, top + 3, 5, 7); box(IRON[0], hx, top + 8, 5, 2);
-    box(SKIN, back ? hx : hx + 1, top + 4, 4, 4); box(DARK, back ? hx + 1 : hx + 3, top + 5);
-    if (old) { box('#a8a0a4', back ? hx : hx + 1, top + 7, 4, 2); box('#c8c0c4', back ? hx : hx + 3, top + 7, 2, 1); }
-    box(IRON[2], hx, top, 5, 3); box(IRON[3], hx + 1, top, 2, 2); box(IRON[1], hx - 2, top + 3, 9, 1); box(IRON[3], hx - 1, top + 3, 4, 1);
+    box(IRON[1], hx - 1, top + 2, 4, 5); box(IRON[0], hx - 1, top + 6, 4, 1);
+    box(SKIN, back ? hx - 1 : hx, top + 3, 3, 3); box(DARK, back ? hx - 1 : hx + 2, top + 4);
+    if (old) { box('#a8a0a4', back ? hx - 1 : hx, top + 5, 3, 2); box('#c8c0c4', back ? hx - 1 : hx + 2, top + 5, 1, 1); }
+    box(IRON[2], hx - 1, top, 4, 2); box(IRON[3], hx, top, 2, 1); box(IRON[1], hx - 3, top + 2, 8, 1); box(IRON[3], hx - 1, top + 2, 3, 1);
     // the near arm
-    const arm = (points) => points.forEach(([ax, ay], i) => box(i === points.length - 1 ? SKIN : i % 2 ? IRON[1] : IRON[2], x + ax, neck + ay, 2, 2));
-    if (f === LEVEL) arm([[3, 1], [4, 3], [6, 4], [8, 4], [9, 4]]);
-    else if (f === STAY || f === REFUSE) arm([[4, 1], [6, 1], [8, 1], [10, 1], [12, 1]]); // a hand on the other's shoulder
-    else if (old) arm([[4, 1], [5, 3], [5, 5], [5 + stride * 0.3, 7]]);
-    else arm([[4, 1], [5, 3], [7, 4], [8, 3]]);
+    const arm = (points) => points.forEach(([ax, ay], i) => { const hand = i === points.length - 1; box(hand ? SKIN : i % 2 ? IRON[1] : IRON[2], x + ax, neck + ay, hand ? 1 : 2, hand ? 1 : 2); });
+    if (f === LEVEL) arm([[2, 1], [3, 2], [5, 3], [7, 3], [9, 4]]);
+    else if (f === STAY || f === REFUSE) arm([[3, 1], [5, 1], [7, 1], [9, 1], [11, 1], [13, 1]]); // a hand on the other's shoulder
+    else if (old) arm([[3, 1], [3, 3], [3, 5], [4 + stride * 0.3, 7]]);
+    else arm([[3, 1], [4, 2], [6, 3], [8, 3]]);
   }
   scene.textures.addSpriteSheet(key, canvas, { frameWidth: FW, frameHeight: FH });
 }

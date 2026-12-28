@@ -4,9 +4,9 @@
 
 const DYE = { H: '#3a2a4a', h: '#4d3a60', f: '#f7c28c', e: '#2a1a20', b: '#e6e2ea', p: '#e9e2c8', q: '#c4b892', g: '#d9a02e', r: '#a8322a', k: '#2a1c22', s: '#6b4a34' };
 const BODY = [
-  '...HHHH....', '..HHHHHH...', '.hhhhhhhh..', '...fffe....', '...fffff...', '...bbbb....', '....bbb....',
-  '..prrrrp...', '.pprggrpp..', '.pprggrpp..', '.pprrrrpp..', '.ppprrppp..', '..pprrpp...', '..kkggkk...',
-  '..pprrpp...', '..pprrpp...', '..pprrpp...', '..qprrpq...', '..qqrrqq...', '..qqrrqq...', '...qqqq....',
+  '...HHH.....', '..HHHHH....', '.hhhhhhh...', '...ffe.....', '...ffff....', '...bbb.....', '....bb.....',
+  '..prrrp....', '.pprgrpp...', '.pprgrpp...', '.pprrrpp...', '.ppprppp...', '..pprpp....', '..kkgkk....',
+  '..pprpp....', '..pprpp....', '..pprpp....', '..qprpq....', '..qqrqq....', '..qqrqq....', '...qqq.....',
 ];
 const LEGS = [
   ['...k..k....', '...k..k....', '...k..k....', '...ss.ss...'],
@@ -47,7 +47,7 @@ function paint(scene) {
     [...BODY, ...LEGS[legs]].forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && dot(x, y, ch)));
     const shaft = line(...staff.map(([x, y]) => [x, y + from]));
     shaft.forEach(([x, y], i) => dot(x, y, i < 3 ? 'g' : 's'));
-    arm([8, from], [right[0], right[1] + from]);
+    arm([7, from], [right[0], right[1] + from]);
     if (name === 'look') dot(left[0], left[1] + from, 'f');
     tex.add(k, 0, k * W, 0, W, H);
   });

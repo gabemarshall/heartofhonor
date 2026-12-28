@@ -1,7 +1,7 @@
 // The people along the King's road. They watch the tax cart being smashed (src/wagon.js), and when it is over they are across the fence after
 // what was theirs. How they take it is up to how much of it there is. `looks` are those of the onlookers in village.js; these are the frames
 // for when they are busy, drawn only when they are wanted.
-import { LOOKS, SKIN, STREET } from './village.js';
+import { LOOKS, SKIN, STREET, drawHead } from './village.js';
 import { pick } from './banter.js';
 
 const DARK = '#24162b', FW = 26, FH = 34;
@@ -28,26 +28,20 @@ function paint(scene, key, k) {
   const box = (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
   for (let f = 0; f < 13; f++) {
     const running = f < 4 || f >= CARRY, step = running ? (f < 4 ? f : f - CARRY) : 0, up = running && step % 2 ? 1 : f === JUMP ? 3 : 0;
-    const foot = FH - up, left = f * FW + Math.floor((FW - k.wide) / 2), waist = foot - Math.round(k.tall * 0.38), neck = foot - k.tall + 5;
+    const foot = FH - up, left = f * FW + Math.floor((FW - k.wide) / 2), waist = foot - Math.round(k.tall * 0.38), neck = foot - k.tall + 4;
     const stride = running ? [4, 1, -4, -1][step] : 0;
     // legs, or a skirt that swings
     if (k.robe) {
       for (let y = waist; y < foot - 1; y++) { const q = (y - waist) / (foot - waist), swing = Math.round(stride * 0.5 * q); box(k.top, left - 1 + Math.min(0, swing), y, k.wide + 2 + Math.abs(swing), 1); }
       box(DARK, left + 1 + stride * 0.7, foot - 1, 2); box(DARK, left + k.wide - 3 - stride * 0.7, foot - 1, 2);
     } else for (const [at, way] of [[left, -1], [left + k.wide - 2, 1]]) for (let y = waist + 1; y < foot; y++) { const q = (y - waist) / (foot - waist); box(k.legs, at + stride * way * 0.6 * q + (running ? -way * (k.wide / 2 - 1) * (1 - q) * 0.6 : 0), y, 2, 1); }
-    const head = (hx, hy) => {
-      box(SKIN, hx, hy + 1, 4, 4); box(DARK, hx + 2, hy + 3);
-      if (k.hair) { box(k.hair, hx, hy, 4, 2); box(k.hair, hx - 1, hy + 1, 1, 3); }
-      if (k.hat === 'hood') { box(k.top, hx - 1, hy - 1, 6, 2); box(k.top, hx - 1, hy, 2, 5); }
-      else if (k.hat === 'scarf') { box(k.scarf, hx - 1, hy, 5, 2); box(k.scarf, hx - 1, hy + 2, 1, 3); }
-      else if (k.hat) { box(k.hat, hx - 2, hy + 1, 8, 1); box(k.hat, hx, hy - 1, 4, 2); }
-    };
+    const head = (x, y) => drawHead(box, k, x, y);
     const long = waist - neck;
     if (f === STOOP || f === REACH) { // bent double over it
       const low = f === REACH ? 2 : 0;
-      for (let i = 0; i < long + 1; i++) box(i % 5 === 4 && k.apron ? k.apron : k.top, left + 1 + i, waist - 4 + Math.round(i * 0.35) + low, 1, 5);
+      for (let i = 0; i < long + 1; i++) box(i % 5 === 4 && k.apron ? k.apron : k.top, left + 1 + i, waist - 4 + Math.round(i * 0.35) + low, 1, 4);
       box('#00000044', left + 1, waist + low, long, 1);
-      head(left + long + 1, waist - 3 + low);
+      head(left + long + 1, waist - 2 + low);
       const hand = f === REACH ? foot - 2 : foot - 5;
       box(k.top, left + long - 1, waist + low, 1, Math.max(1, hand - waist - low)); box(SKIN, left + long - 1, hand, 2, 1);
       box(k.top, left + long - 3, waist + low, 1, Math.max(1, hand - waist - low - 1)); box(SKIN, left + long - 3, hand - 1, 1, 1);
@@ -56,9 +50,9 @@ function paint(scene, key, k) {
     const lean = running ? 1 : 0;
     box(k.top, left + lean, neck, k.wide, long + 1);
     box('#00000044', left + lean + k.wide - 1, neck, 1, long);
-    if (k.apron) box(k.apron, left + lean + 1, neck + 3, k.wide - 3, waist - neck);
+    if (k.apron) box(k.apron, left + lean + 1, neck + 2, k.wide - 2, waist - neck);
     box(DARK, left + (lean >> 1), waist, k.wide, 1);
-    head(left + Math.floor((k.wide - 4) / 2) + lean * 2, foot - k.tall + (f === SULK ? 1 : 0));
+    head(left + Math.floor((k.wide - 3) / 2) + lean * 2, foot - k.tall + (f === SULK ? 1 : 0));
     const arm = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) box(k.top, x + dx * i, y + dy * i, 1, dy ? 1 : 2); box(SKIN, x + dx * n, y + dy * n, 1, 1); };
     if (f >= CARRY || f === JUMP) { arm(left - 1, neck, -0.3, -1, 5); arm(left + k.wide + lean, neck, 0.3, -1, 5); }
     else if (f === HOLD) { arm(left - 1, neck + 1, 0, 1, 5); arm(left + k.wide, neck, 0.4, -1, 5); box('#f0c850', left + k.wide + 2, neck - 7, 2, 2); box('#fff0a8', left + k.wide + 2, neck - 7); }

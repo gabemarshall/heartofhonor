@@ -30,15 +30,16 @@ const FOLK = [
   // the row behind, which only fills up when somebody has brought a crowd
   ...[24, 47, 119, 139, 161, 183, 207, 281, 297, -56, 354].map((x, i) => ({ x, look: 'maid', zeal: 0.4 + (i * 0.37) % 0.6, behind: true })),
 ];
+// Built like the knights, who are slight and have small heads, or these would look like giants beside them.
 export const LOOKS = {
-  smith: { tall: 21, wide: 7, top: '#6b4a3c', apron: '#3d2a2a', legs: '#2a1c28', hat: null, hair: '#2b1a1c' },
-  farmer: { tall: 20, wide: 6, top: '#56603f', legs: '#352433', hat: '#8a6b42' },
-  hood: { tall: 20, wide: 6, top: '#4d3a5e', robe: true, hat: 'hood' },
-  elder: { tall: 18, wide: 6, top: '#5a4a48', robe: true, hair: '#a89aa0', stick: true },
-  maid: { tall: 19, wide: 6, top: '#7a3f48', robe: true, apron: '#a08a88', hat: 'scarf', scarf: '#9a8a94' },
-  maid2: { tall: 19, wide: 6, top: '#3f5a68', robe: true, apron: '#8c7f86', hair: '#6b3b26' },
-  child: { tall: 14, wide: 5, top: '#7d5a34', legs: '#352433', hair: '#7a5a30' },
-  child2: { tall: 13, wide: 5, top: '#4b6350', legs: '#352433', hair: '#3a221e' },
+  smith: { tall: 19, wide: 6, top: '#6b4a3c', apron: '#3d2a2a', legs: '#2a1c28', hat: null, hair: '#2b1a1c' },
+  farmer: { tall: 18, wide: 5, top: '#56603f', legs: '#352433', hat: '#8a6b42' },
+  hood: { tall: 18, wide: 4, top: '#4d3a5e', robe: true, hat: 'hood' },
+  elder: { tall: 16, wide: 4, top: '#5a4a48', robe: true, hair: '#a89aa0', stick: true },
+  maid: { tall: 17, wide: 4, top: '#7a3f48', robe: true, apron: '#a08a88', hat: 'scarf', scarf: '#9a8a94' },
+  maid2: { tall: 17, wide: 4, top: '#3f5a68', robe: true, apron: '#8c7f86', hair: '#6b3b26' },
+  child: { tall: 12, wide: 4, top: '#7d5a34', legs: '#352433', hair: '#7a5a30' },
+  child2: { tall: 11, wide: 4, top: '#4b6350', legs: '#352433', hair: '#3a221e' },
 };
 export const SKIN = '#b98a72';
 const TORCHES = [-68, 78, 242, 400];
@@ -49,6 +50,16 @@ const FH = 32;
 const [REST, BREATHE, GLANCE, HANDS, SHOUT] = [0, 1, 2, 3, 4];
 
 const tools = (c) => (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
+
+/** A head, facing right or, if `away`, looking aside. Its left edge and its top. */
+export function drawHead(box, k, x, y, away = false) {
+  box(SKIN, x, y + 1, 3, 3);
+  if (!away) box(DARK, x + 2, y + 2);
+  if (k.hair) { box(k.hair, x, y, 3, 1); box(k.hair, x - (away ? 0 : 1), y + 1, 1, 2); }
+  if (k.hat === 'hood') { box(k.top, x - 1, y - 1, 4, 2); box(k.top, x - 1, y + 1, 1, 3); }
+  else if (k.hat === 'scarf') { box(k.scarf, x - 1, y, 4, 1); box(k.scarf, x - 1, y + 1, 1, 3); }
+  else if (k.hat) { box(k.hat, x - 2, y, 7, 1); box(k.hat, x, y - 1, 3, 1); }
+}
 
 /** One villager, five frames: at rest, breathing, glancing aside, hands up, hands high. */
 function drawFolk(scene, key, k) {
@@ -62,7 +73,7 @@ function drawFolk(scene, key, k) {
     const feet = FH - hop;
     const left = f * FW + Math.floor((FW - k.wide) / 2);
     const top = feet - k.tall;
-    const neck = top + 5 + low;
+    const neck = top + 4 + low;
     const waist = feet - Math.round(k.tall * 0.38);
     // legs or skirts
     if (k.robe) {
@@ -74,17 +85,12 @@ function drawFolk(scene, key, k) {
       box(k.legs, left + k.wide - 2, waist + 1, 2, feet - waist - 1);
     }
     box('#00000044', left + k.wide - 1, neck, 1, feet - neck);
-    if (k.apron) box(k.apron, left + 1, neck + 3, k.wide - 3, waist - neck + 1);
+    if (k.apron) box(k.apron, left + 1, neck + 2, k.wide - 2, waist - neck + 1);
     box(DARK, left, waist, k.wide, 1);
     // head
-    const hx = left + Math.floor((k.wide - 4) / 2) + (f === GLANCE ? -1 : 0);
+    const hx = left + Math.floor((k.wide - 3) / 2) + (f === GLANCE ? -1 : 0);
     const hy = top + low;
-    box(SKIN, hx, hy + 1, 4, 4);
-    if (f !== GLANCE) box(DARK, hx + 2, hy + 3);
-    if (k.hair) { box(k.hair, hx, hy, 4, 2); box(k.hair, hx - (f === GLANCE ? 0 : 1), hy + 1, 1, 3); }
-    if (k.hat === 'hood') { box(k.top, hx - 1, hy - 1, 6, 2); box(k.top, hx - 1, hy, 2, 5); box(k.top, hx + 1, hy - 2, 3, 1); }
-    else if (k.hat === 'scarf') { box(k.scarf, hx - 1, hy, 5, 2); box(k.scarf, hx - 1, hy + 2, 1, 3); }
-    else if (k.hat) { box(k.hat, hx - 2, hy + 1, 8, 1); box(k.hat, hx, hy - 1, 4, 2); }
+    drawHead(box, k, hx, hy, f === GLANCE);
     // arms
     const sleeve = k.top;
     if (f >= HANDS) {
@@ -426,7 +432,7 @@ export class Village {
       const shown = p.here && p.dyed && p.sprite.visible && p !== this.held;
       p.flag.forEach((o) => o.setVisible(shown));
       if (!shown) continue;
-      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], neck = p.y - tall + 5 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
+      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], neck = p.y - tall + 4 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
       const back = p.sprite.flipX !== (p.look === 'elder'); // whose other hand is for the stick
       const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / (this.blow > 0.9 ? 3.5 : 7) + p.phase) > 0 ? 1 : 0;
       p.flag[0].setPosition(x, y);
