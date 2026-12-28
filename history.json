@@ -1006,5 +1006,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "dd2f5b2125ab6287b95fd12c0c4df18f9376efd9",
+  "date": "2026-12-28",
+  "title": "An invite link goes straight into the room, where the marshal and a straw dummy keep you company until there is a fight",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.690041,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.75,
+   "plain": 1.116,
+   "street": 1.185,
+   "snow": 1.331,
+   "rain": 1.215,
+   "thunderstorm": 1.31,
+   "fog": 1.101,
+   "city": 1.27,
+   "throne": 1.135
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
