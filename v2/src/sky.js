@@ -108,7 +108,7 @@ export class Sky {
     if (this.realm?.indoors) { this.halo.setVisible(false); this.clouds.forEach(({ img }) => img.setVisible(false)); return; }
     if (Math.abs(seconds - this.at) < 0.07) return; // they barely move three or four pixels in one
     this.at = seconds;
-    this.moon = moonlight(seconds);
+    this.moon = this.realm?.day ? 0.9 + 0.1 * moonlight(seconds) : moonlight(seconds); // by day it is the sun, and a cloud only takes the edge off it
     this.halo.setAlpha(0.15 + 0.85 * this.moon);
     for (const { cloud, img } of this.clouds) {
       const x = Math.round(leftEdge(cloud, seconds));

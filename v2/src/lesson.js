@@ -26,7 +26,7 @@ export class Lesson extends Duel {
   constructor(luck = Math.random) {
     super({ wounds: true });
     Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, steered: false, late: 0, next: null, tell: 0, bout: 0, free: false, opened: false });
-    Object.assign(this.master, { bare: true, flung: true }); // they never bother with a helmet
+    this.fighters.forEach((f) => Object.assign(f, { bare: true, flung: true })); // nobody needs a helmet for this: the pupil's is on the fence
     this.setPhase('fight');
   }
 

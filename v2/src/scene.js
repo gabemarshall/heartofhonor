@@ -22,6 +22,8 @@ import { Light } from './light.js';
 import { Sky } from './sky.js';
 import { REALMS, placeName } from './realms/realms.js';
 import { ARENAS, ORDER, pickArena } from './realms/list.js';
+import { YARD } from './realms/yard.js';
+import { Garden } from './garden.js';
 import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
@@ -76,6 +78,7 @@ const COLORS = [...LIVERIES, wearer(KING), wearer(MASTER)].map((l) => l.tint);
 
 // Who there is to practise on. All but the first are levels in bots.js.
 const CHIPS = ['#e6cf9c', '#c89a5e', '#a87c48'];
+const ELSEWHERE = { road: ROAD, yard: YARD }; // places nobody can choose: between two realms, and where the old master lives
 const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard'];
 const HERALD = 2600; // ms a challenger is announced for
 // What to say each has to play with, by its number in seats.js.
@@ -267,8 +270,10 @@ export class DuelScene extends Phaser.Scene {
       this.village = new Village(this, GROUND);
       this.crowd = new Crowd(this, GROUND);
       this.village.addRail(this, GROUND);
+      this.garden = realm?.lonely ? new Garden(this, GROUND) : null;
+      if (realm?.lonely) this.village.cast([]);
     }));
-    put('walls', () => { sconces = buildWalls(this, GROUND, realm?.wall).map(({ x, y }) => this.village.addTorch(this, x, y)); });
+    put('walls', () => { sconces = buildWalls(this, GROUND, realm?.wall).filter(() => !realm?.day).map(({ x, y }) => this.village.addTorch(this, x, y)); });
     const { town, far } = this.view.planes;
     this.lamps = [
       ...this.village.torches.map((t) => (sconces.includes(t) ? t : Object.assign(t, { plane: town }))),
@@ -277,11 +282,11 @@ export class DuelScene extends Phaser.Scene {
     ];
   }
 
-  /** Go and fight somewhere else: one of ARENAS, but not random. Or 'road', between two of them. */
+  /** Go and fight somewhere else: one of ARENAS, but not random. Or one of ELSEWHERE. */
   setArena(key = 'village') {
-    if (key === this.arena || !(Object.hasOwn(REALMS, key) || key === 'village' || key === 'road')) return;
+    if (key === this.arena || !(Object.hasOwn(REALMS, key) || key === 'village' || Object.hasOwn(ELSEWHERE, key))) return;
     this.arena = key;
-    this.realm = key === 'road' ? ROAD : REALMS[key] ?? null;
+    this.realm = ELSEWHERE[key] ?? REALMS[key] ?? null;
     const { children, textures } = this;
     this.speech.forEach((line) => { line.t = 9999; }); // whoever said it is not here
     this.throwers.clear();
@@ -511,10 +516,10 @@ export class DuelScene extends Phaser.Scene {
   /** What they have asked for in the practice menu: the dummy, or a computer knight in a temper of its own. */
   startSparring() {
     this.trial = this.beaten = this.rival = null;
+    if (this.mastered) { this.startLesson(); return; }
     this.setArena(pickArena(this.venue));
     const weather = pickWeather(this.forecast);
     if (!this.sparrer) { this.weather.set(weather); this.startPractice(); return; }
-    if (this.sparrer === SPARRERS.length) { this.weather.set(weather); this.startLesson(); return; }
     const { GetRandom } = Phaser.Utils.Array, style = GetRandom(Object.keys(LEANS));
     this.spar = { style, lean: GetRandom(LEANS[style]), skill: SPARRERS[this.sparrer].toLowerCase() };
     this.controls.seats.solo(performance.now());
@@ -583,14 +588,19 @@ export class DuelScene extends Phaser.Scene {
   /** Whom there is to practise against. The last of them is not for everybody yet: see secret.js. */
   get sparrers() { return has('master') ? [...SPARRERS, 'Old Master'] : SPARRERS; }
 
-  /** With the old master, and wooden sticks. */
+  /** Whether that is who they have chosen. */
+  get mastered() { return this.sparrer === SPARRERS.length && has('master'); }
+
+  /** With the old master, and wooden sticks, where he lives. There is nobody to watch, and no music. */
   startLesson() {
+    this.setArena('yard');
+    this.weather.set('none');
+    this.music?.stop();
     this.mode = 'play';
     this.bot = this.tape = null;
     this.dress([0, MASTER]);
     this.ground.clear();
     this.knights.forEach((k) => { k.reset(); k.spear.setTexture('stick'); });
-    this.playMusic('battle');
     this.sfx.start();
     this.duel = new Lesson();
     this.show();
@@ -926,13 +936,13 @@ export class DuelScene extends Phaser.Scene {
     }),
     practice: () => ({
       y: 72,
-      at: 3, // so choosing twice starts
+      at: this.mastered ? 1 : 3, // so choosing twice starts
       back: () => this.leavePractice(),
       items: [
-        { text: () => `Opponent  < ${this.sparrers[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, this.sparrers.length); this.remember(true); } },
-        { text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
-        { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) },
-        { text: 'Fight!', go: () => this.startSparring() },
+        { text: () => `Opponent  < ${this.sparrers[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, this.sparrers.length); this.remember(true); this.openPractice(0); } },
+        ...(this.mastered ? [] : [{ text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
+        { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) }]),
+        { text: this.mastered ? 'Begin' : 'Fight!', go: () => this.startSparring() },
         { text: 'Back', go: () => this.leavePractice() },
       ],
     }),
@@ -1064,19 +1074,25 @@ export class DuelScene extends Phaser.Scene {
     this.showHelp();
   }
 
-  openPractice() {
+  /** `at`: the line to be on. */
+  openPractice(at) {
     this.openMenu('practice');
+    if (at !== undefined) this.menu.menu.at = at;
     this.preview();
   }
 
   /** The place and the weather they have chosen, behind the menu. There is nothing to show for random. */
   preview() {
     if (this.page !== 'practice') return;
+    const him = this.worn[1] === MASTER;
+    if (this.mastered !== him) { this.dress(this.mastered ? [0, MASTER] : undefined); this.knights.forEach((k) => k.celebrate(true)); }
+    if (this.mastered) { this.setArena('yard'); this.weather.set('none'); return; }
     this.setArena(this.venue === 'random' ? 'village' : this.venue);
     this.weather.set(this.forecast);
   }
 
   leavePractice() {
+    if (this.worn[1] === MASTER) { this.dress(); this.knights.forEach((k) => k.celebrate(true)); }
     this.setArena();
     this.weather.set();
     this.openAt('main', 'Practice');
@@ -1088,7 +1104,7 @@ export class DuelScene extends Phaser.Scene {
   get yard() { return !!(this.duel.practice || this.duel.lesson); }
 
   quitPractice() {
-    this.toTitle('main', this.venue === 'random' ? 'village' : this.venue);
+    this.toTitle('main', this.mastered ? 'yard' : this.venue === 'random' ? 'village' : this.venue);
     this.openPractice();
   }
 
@@ -1385,6 +1401,7 @@ export class DuelScene extends Phaser.Scene {
     const { scroll, planes: { town } } = this.view;
     const at = (red.x + blue.x) / 2 - town.x; // where on the street the onlookers see the fight
     this.dummy.draw(ticks);
+    this.garden?.draw(ticks, !!this.duel.lesson);
     this.wagon?.draw(ticks);
     if (this.crier.duel !== this.duel && this.duel.heralded && this.duel.calling) this.introduce();
     this.crier.tick(this.duel);
@@ -1619,6 +1636,7 @@ export class DuelScene extends Phaser.Scene {
   strike(sparks, x, y) {
     if (this.duel.lesson) { // wood gives none, but it splinters, and shivers in the hand
       const hard = sparks / 34;
+      this.garden?.startle(hard < 1 ? 0.12 : 0.8);
       this.chips.explode(Math.round(9 * hard * hard), x, y);
       this.ground.splash(x, Math.round(3 * hard * hard), 18, CHIPS);
       this.knights.forEach((k) => k.jar(hard));
@@ -1828,7 +1846,7 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(80, 0.004);
         break;
       case 'master':
-        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95, ...(e.glad && { color: 0xffd84a }) });
+        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95, color: e.glad ? 0xffe25a : 0xffffff });
         break;
       case 'wound':
         this.blood.explode(12, e.x, spotY);

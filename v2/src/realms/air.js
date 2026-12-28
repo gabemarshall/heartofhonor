@@ -12,6 +12,7 @@ const KINDS = {
   flurry: { n: 50, dye: [0xffffff, 0xd4e0f8], vx: [-0.6, -0.2], vy: [0.2, 0.5], sway: 6 },
   spray: { n: 22, dye: [0xe8fff8, 0xa8dcd4], vx: [-0.5, -0.2], vy: [-0.08, 0.1], sway: 5, low: 90 },
   dust: { n: 26, dye: [0xc89870, 0x8a6a58], vx: [-0.4, -0.1], vy: [-0.06, 0.1], sway: 6, low: 60 },
+  seeds: { n: 15, dye: [0xffffff, 0xf4f0dc], vx: [-0.32, -0.1], vy: [-0.05, 0.07], sway: 9, low: 40 }, // off the thistles
   motes: { n: 26, dye: [0xffe8b0, 0xe8d0a0], vx: [-0.08, 0.08], vy: [-0.1, 0.05], sway: 8, blink: true, glow: true },
 };
 const among = ([a, b]) => a + Math.random() * (b - a), wrap = (x, n) => ((x % n) + n) % n;

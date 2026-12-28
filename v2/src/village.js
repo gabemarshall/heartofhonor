@@ -282,7 +282,7 @@ export class Village {
 
     FLAMES.forEach((rows, i) => scene.stamp(`flame_${i}`, rows));
     this.torches = [];
-    TORCHES.forEach((x) => {
+    if (!realm?.day) TORCHES.forEach((x) => {
       scene.add.rectangle(x, groundY - 4, 2, 27, 0x38242e).setOrigin(0.5, 1);
       this.addTorch(scene, x, groundY - 30);
     });
@@ -341,6 +341,7 @@ export class Village {
   /** Who has come, place by place: people as in following.js, or as kept with a saved fight, with null where there is nobody. Null for the usual
    *  onlookers. `theirs` and `lords`: the colours of the two in the fight. `land`: whose arms the banner has, if it comes to that: a key in ARMS. */
   cast(people, { theirs, lords, land = null } = {}) {
+    if (this.scene.realm?.lonely) people = []; // nobody comes here
     this.dyes = { theirs, lords };
     this.land = Object.hasOwn(ARMS, land ?? '') ? land : null;
     this.held = null;
