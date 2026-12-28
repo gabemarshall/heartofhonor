@@ -79,6 +79,10 @@ export async function duelFrom(code) {
 
 // ---- the shelf ----
 
+/** Whether players are offered to save a fight: on the menu after a match, and online by K or a button. People took it for saving how far they had got, so
+ *  it is out of sight until there is a better place for it. Everything behind it still works, and whoever has saved fights still has them under More. */
+export const OFFERED = false;
+
 export class Shelf {
   /** `current`: { id, code } of the rules being played now. `box` is localStorage, or anything like it. */
   constructor(current, box) {

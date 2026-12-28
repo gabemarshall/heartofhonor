@@ -193,7 +193,7 @@ again straight away, so there is always a way through.
 minute, saved to Downloads when it ends; keep the tab in front). Enter or Esc stops it.
 Pressing 8 plays a shorter reel of the newest moves and three full fights, for people who already know the game.
 
-**Saving a fight:** after any match, *Save this fight* is on the menu; online it is K, or the button on a phone. *Saved Fights* then appears on
+**Saving a fight:** (not offered at the moment: `OFFERED` in `src/saved.js` brings it back) after any match, *Save this fight* is on the menu; online it is K, or the button on a phone. *Saved Fights* then appears on
 the *More* menu, to watch one again (Esc stops), make a video of it (a computer saves the file; a phone asks whether to send it or save it, and will do so for part of a fight if it is stopped early; it takes as long as the fight did), or delete it. They stay on that device and in that browser: nothing
 is sent anywhere, and clearing the browser's data clears them. Safari may also clear them if the game is not opened for a week, unless it is on the Home Screen.
 

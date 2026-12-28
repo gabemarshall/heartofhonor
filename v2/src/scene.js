@@ -44,7 +44,7 @@ import { addCheer } from './online/cheer.js';
 import { Chat } from './online/chat.js';
 import { LIFT, canFill } from './phone.js';
 import { decode, encode } from './online/rollback.js';
-import { Replay, Shelf, makeFight } from './saved.js';
+import { OFFERED, Replay, Shelf, makeFight } from './saved.js';
 import { RULES } from './rules.js';
 
 const GROUND = 150;
@@ -761,7 +761,7 @@ export class DuelScene extends Phaser.Scene {
     });
   }
 
-  get keepable() { return !!this.last && !this.wagon && this.mode === 'match' && !this.act; }
+  get keepable() { return OFFERED && !!this.last && !this.wagon && this.mode === 'match' && !this.act; }
   get keepLabel() { return this.last?.kept ? 'SAVED' : this.last?.full ? 'FULL' : 'SAVE'; }
 
   keep() {
@@ -1000,7 +1000,7 @@ export class DuelScene extends Phaser.Scene {
           : this.beaten ? { text: 'Onward', go: () => (this.beaten.end ? this.crown(this.beaten.end) : this.travel(this.beaten.key)) }
             : this.spar ? { text: 'Again', go: () => this.startSparring() } 
               : this.fell ? { text: 'So be it', go: () => this.fall() } : { text: 'Fight Again', go: () => this.startMatch() }) },
-        ...(this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
+        ...(OFFERED && this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
         { across: true, ...(this.trial && !this.beaten && !this.fell ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() }
           : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.backToStory() }
             : this.practising ? { text: this.touching ? 'Practice' : 'Back to Practice', go: () => this.quitPractice() } : { text: this.touching ? 'Menu' : 'Main Menu', go: () => this.toTitle() }) },

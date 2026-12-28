@@ -107,3 +107,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 - The marshal announces both knights, and they stand still while he does (`src/crier.js`). Perhaps they could move, and strike. Only a blow landed before he has finished
   should count as dishonourable, not a step forward, and the other must be able to defend himself. Nobody says so: the street gasps, and remembers (a deed in `DEEDS`).
+
+**Somewhere better for saving a fight**
+
+- It is hidden for now (`OFFERED` in `src/saved.js`). On a phone the button only said "Save", and people took it for saving how far they had got.
