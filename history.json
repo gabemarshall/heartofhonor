@@ -934,5 +934,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "12a5fd730819deeb9d86d2cf669dfa99672a7de4",
+  "date": "2026-12-28",
+  "title": "When a hiccup stops an online fight the marshal steps in for a moment, and sends both back to it at the same instant",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.684367,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.598,
+   "plain": 0.832,
+   "street": 0.904,
+   "snow": 1.031,
+   "rain": 0.929,
+   "thunderstorm": 1.023,
+   "fog": 0.856,
+   "city": 0.986,
+   "throne": 0.89
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
