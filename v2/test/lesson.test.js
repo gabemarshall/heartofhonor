@@ -12,18 +12,18 @@ const pupil = (early, ticks = 3600, seed = 5) => {
   const l = new Lesson(lucky(seed)), seen = [];
   let last = -99;
   for (let i = 0; i < ticks; i++) {
-    const { pupil: p, master: m } = l, inp = {};
-    if (p.state === 'guard' && m.state === 'guard' && !l.freeze && !l.lead && i - last > 30) { inp.attack = 1; last = i; inp[['up', 'down', 'none'][i % 3]] = true; }
+    const { pupil: p, master: m } = l, inp = {}, drill = !l.bout;
+    if (p.state === 'guard' && m.state === 'guard' && !l.freeze && !l.bout && i - last > 30) { inp.attack = 1; last = i; inp[['up', 'down', 'none'][i % 3]] = true; }
     if (p.state === 'stagger' && m.state === 'windup' && early !== null && m.len - m.t === early && p.foil === null) inp.attack = 1;
-    seen.push(...l.step(inp).map((e) => ({ ...e, i, stage: l.stage })));
+    seen.push(...l.step(inp).map((e) => ({ ...e, i, stage: l.stage, drill })));
   }
   return { l, seen, count: (type, who) => seen.filter((e) => e.type === type && (who === undefined || e.who === who)).length };
 };
 
 test('every thrust that would have landed is parried, and every parry answered', () => {
   for (const seed of [1, 2, 3]) {
-    const { count } = pupil(2, 7200, seed);
-    assert.ok(count('parry', 1) > 60);
+    const seen = pupil(2, 7200, seed).seen.filter((e) => e.drill), count = (type, who) => seen.filter((e) => e.type === type && e.who === who).length;
+    assert.ok(count('parry', 1) > 20);
     assert.equal(count('tap', 1) + count('block', 1), 0);
     assert.ok(count('parry', 1) - count('foil', 0) <= 1, 'and in time, every one is turned');
   }
@@ -53,10 +53,32 @@ test('it gets harder as it is learnt, and easier again for whoever is lost', () 
 });
 
 test('getting it right is praised, every time at first, and nothing else is', () => {
-  const { seen } = pupil(2), said = seen.filter((e) => e.type === 'master'), foils = seen.filter((e) => e.type === 'foil' && e.who === 0);
+  const { seen } = pupil(2, 9000), said = seen.filter((e) => e.type === 'master'), foils = seen.filter((e) => e.type === 'foil' && e.who === 0);
   for (const f of foils.slice(0, 3)) assert.ok(said.some((e) => e.i === f.i && e.glad));
   assert.ok(said.some((e) => e.what === 'run'));
   assert.ok(pupil(12).seen.every((e) => !e.glad));
+});
+
+test('after a counter is turned they fight like anybody, without parrying the first thrust, and then go back to the lesson', () => {
+  const ends = {}, after = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const l = new Lesson(lucky(seed * 37));
+    let began = null;
+    for (let i = 0; i < 1500; i++) {
+      const { pupil: p, master: m } = l, inp = {}, was = l.bout;
+      if (l.bout) { if (p.state === 'guard' && l.free) inp.attack = 1; } else if (p.state === 'guard' && m.state === 'guard' && !l.freeze && i % 40 === 0) inp.attack = 1;
+      if (p.state === 'stagger' && m.state === 'windup' && m.len - m.t === 2 && !was) inp.attack = 1;
+      const free = l.free;
+      for (const e of l.step(inp)) {
+        if (e.type === 'foil' && e.who === 0) began = i;
+        if (was && free) assert.ok(!(e.type === 'parry' && e.who === 1), 'the first is never parried');
+        if (e.type === 'master' && ['touched', 'caught', 'both', 'resume'].includes(e.what)) { ends[e.what] = (ends[e.what] ?? 0) + 1; after.push(i - began); assert.equal(l.bout, 0); }
+      }
+    }
+  }
+  const all = Object.values(ends).reduce((a, b) => a + b);
+  assert.ok(all > 250 && ends.touched > all * 0.5 && ends.caught > all * 0.05, JSON.stringify(ends));
+  assert.ok(Math.max(...after) < 560, `${Math.max(...after)}`);
 });
 
 test('they say what was wrong with it', () => {

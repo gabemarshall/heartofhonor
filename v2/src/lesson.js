@@ -1,19 +1,21 @@
 // A lesson with the old master: wooden sticks, and one thing to learn, which is to turn a counter aside (`foil` in combat.js). They parry whatever is thrust at
-// them and answer it at once, over and over, until it can be done without thinking. The rules and the timing are those of a real fight, so that what is
+// them and answer it at once, over and over, until it can be done without thinking. Each time it is, they fight as anybody would for a few seconds, so that what comes after
+// it can be learnt as well: nothing is won by it but an even chance. The rules and the timing are those of a real fight, so that what is
 // learnt here is true there; only nobody is hurt, nobody tires, and it never ends. It runs on one machine only, and few know of it: see secret.js.
 import { Duel, NO_INPUT, TUNE } from './combat.js';
+import { atLevel, makeBot } from './bots.js';
 
 const NEAR = 54, FAR = 58;     // how far off they stand: always within a thrust
 const STING = 34;              // smarting from a stick
 const PATIENCE = 420;          // ticks before they ask whether anything is going to happen
-const LEAD = 26;               // how long after a counter is turned they may come first, once they do
-/** What is worked on, in order: the heights they answer at, how much longer they may hold it back, and how often they come first instead of waiting. */
+const BOUT = 300;              // how long they fight like anybody else, once a counter has been turned
+/** What is worked on, in order: the heights they answer at, and how much longer they may hold it back. */
 export const STAGES = [
-  { at: [0], hold: 0, lead: 0 },
-  { at: [1], hold: 0, lead: 0 },
-  { at: [2], hold: 0, lead: 0 },
-  { at: [0, 1, 2], hold: 0, lead: 0 },
-  { at: [0, 1, 2], hold: 14, lead: 0.35 },
+  { at: [0], hold: 0 },
+  { at: [1], hold: 0 },
+  { at: [2], hold: 0 },
+  { at: [0, 1, 2], hold: 0 },
+  { at: [0, 1, 2], hold: 14 },
 ];
 const UP = 3, DOWN = 5;        // this many turned running and it gets harder, this many missed and it gets easier
 
@@ -23,7 +25,7 @@ export class Lesson extends Duel {
 
   constructor(luck = Math.random) {
     super({ wounds: true });
-    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, steered: false, late: 0, lead: 0, opened: false });
+    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, steered: false, late: 0, next: null, tell: 0, bout: 0, free: false, opened: false });
     Object.assign(this.master, { bare: true, flung: true }); // they never bother with a helmet
     this.setPhase('fight');
   }
@@ -41,7 +43,7 @@ export class Lesson extends Duel {
       // Up or down, as they would against any other thrust. But their stick has been knocked aside, and it does nothing.
       if ((input.up || input.down) && ['windup', 'strike'].includes(this.master.state)) this.steered = true;
     }
-    const out = super.step({ ...input, upHeld: false }, this.think());
+    const out = super.step({ ...input, upHeld: false }, { ...this.think(), upHeld: false });
     this.watch(input);
     return out;
   }
@@ -51,15 +53,8 @@ export class Lesson extends Duel {
   /** What the master has their hands do this tick. */
   think() {
     const { master: me, pupil, gap } = this, out = {};
-    const reach = TUNE.spearReach + TUNE.strikeReach, coming = ['windup', 'strike', 'leap'].includes(pupil.state);
-    if (pupil.state !== 'stagger' && pupil.state !== 'guard') this.lead = 0;
-
-    // Whoever turns the counter aside gets it back the same way: they are parried too, now and then, and know what to do about it.
-    if (me.state === 'stagger') {
-      const left = pupil.state === 'windup' ? pupil.len - pupil.t : 99;
-      if (me.foil === null && left <= 2) out.attack = 1;
-      return out;
-    }
+    const coming = ['windup', 'strike', 'leap'].includes(pupil.state);
+    if (this.bout > 0) return this.spar(coming);
     // Into the way of it at the last moment, whatever height it is at, which is what makes it a parry.
     if (coming && (me.state === 'guard')) {
       const left = pupil.state === 'windup' ? pupil.len - pupil.t : 0;
@@ -80,11 +75,20 @@ export class Lesson extends Duel {
       return out;
     }
     if (me.state !== 'guard') return out;
-    if (this.lead > 0 && --this.lead === 0 && gap <= reach) { out.attack = 1; return out; }
     if (gap > FAR) out.left = true;
     else if (gap < NEAR) out.right = true;
     // Resting, they hold it anywhere but where a thrust is likeliest to come, so that there is somewhere to come from.
     if (me.sinceMove > 40 && me.guard === pupil.guard && pupil.state === 'guard') out[me.guard === 0 ? 'up' : 'down'] = true;
+    return out;
+  }
+
+  /** Just another opponent, for as long as it lasts, except that they do nothing about the first thrust. */
+  spar(coming) {
+    const { master: me, pupil } = this, out = this.mind(this) ?? {};
+    if (!this.free) return out;
+    if (coming) return { ...out, up: false, down: false, dodge: false, sprint: 0 };
+    // Nor are they in the way of it, if they are given a moment.
+    if (me.state === 'guard' && me.guard === pupil.guard) return { ...out, up: me.guard === 0, down: me.guard > 0 };
     return out;
   }
 
@@ -107,6 +111,9 @@ export class Lesson extends Duel {
       if (input.attack) { this.late = 0; this.say('late'); }
       else if (this.late === 0) this.say(this.missed > 2 ? 'how' : 'again');
     }
+    const tapped = [0, 1].map((who) => this.events.find((e) => e.type === 'tap' && e.who === who));
+    if (this.bout > 0) { this.watchBout(tapped); return; }
+    if (this.tell > 0 && --this.tell === 0) { this.say(this.next, { glad: true }); this.next = null; }
     for (const e of [...this.events]) {
       if (e.type === 'windup' && e.who === 0) this.quiet = 0;
       if (e.type === 'parry' && e.who === 1) Object.assign(this, { plan: null, presses: 0, steered: false, late: 0 });
@@ -125,14 +132,28 @@ export class Lesson extends Duel {
     const { stage } = this, more = this.run % UP === 0 && stage < STAGES.length - 1;
     if (more) this.stage++;
     // Every one of the first few is worth a shout. In the middle of a long run the sticks do most of the talking.
-    if (more) this.say(`stage${this.stage}`, { glad: true }); else if (this.run < 4 || this.run % 3 === 0) this.say(this.run >= 6 ? 'run' : 'turned', { glad: true });
-    if (this.luck() < STAGES[this.stage].lead) this.lead = LEAD;
+    if (more) this.next = `stage${this.stage}`; // to be told once they are back at it
+    if (more || this.run < 4 || this.run % 3 === 0) this.say(this.run >= 6 ? 'run' : 'turned', { glad: true });
+    Object.assign(this, { bout: BOUT, free: true, mind: makeBot(1, 1 + Math.floor(this.luck() * 1e6), 'balanced', { ...atLevel('balanced', 'easy'), throws: 0 }) });
+  }
+
+  /** How it went, and back to the lesson: when somebody has been touched, or it has gone on long enough. */
+  watchBout([me, them]) {
+    const { pupil, master } = this;
+    this.quiet = 0;
+    if (pupil.state === 'strike' && pupil.spent) this.free = false; // they have had it, whatever came of it
+    if (pupil.state === 'recover') this.free = false;
+    if (this.bout > 1) this.bout--;
+    if (me || them) this.say(me && them ? 'both' : them ? 'touched' : 'caught', { glad: !!them });
+    else if (this.bout > 1 || pupil.state !== 'guard' || master.state !== 'guard') return;
+    else if (!this.next) this.say('resume');
+    Object.assign(this, { bout: 0, free: false, plan: null, tell: this.next ? (me || them ? 80 : 1) : 0 });
   }
 
   missedIt({ foil }) {
     this.run = 0;
     this.missed++;
-    if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.say(`back${this.stage}`); }
+    if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.next = null; this.tell = 0; this.say(`back${this.stage}`); }
     else if (this.presses > 2) this.say('mashed');
     else if (foil !== null) this.say('soon');
     else if (this.steered) this.say('steered');
@@ -144,6 +165,7 @@ export class Lesson extends Duel {
   /** They are too good to be caught flat: a stick in the way of a thrust has always just got there. */
   outcome(atk, def) {
     const out = super.outcome(atk, def);
+    if (this.bout > 0) return out === 'parry' && def === this.master && this.free ? 'block' : out;
     return out === 'block' && def === this.master && !atk.surge ? 'parry' : out;
   }
 
@@ -186,9 +208,12 @@ export const WORDS = {
   mashed: ['Once. Only once.', 'One thrust, not five.'],
   again: ['Again.', 'Once more.', 'Up. Again.'],
   how: ['Thrust into it, as it lands.', 'Meet it. The last instant.'],
-  turned: ["Yes! That's it!", 'There it is!', 'Ha! Perfect!', 'Beautiful!', 'Just like that!', 'Yes! Again!'],
+  turned: ["Yes! That's it!", 'There it is!', 'Ha! Perfect!', 'Beautiful!', 'Just like that!', 'Yes! Now, your move!', 'Good! Now what?'],
   run: ['Look at you!', 'Do not stop now!', 'You have it!', 'Ha ha! Magnificent!', 'I can hardly keep up!'],
   touched: ['Ha! You got me!', 'Oh! Sharp!', 'Well struck!'],
+  caught: ['And I was ready, too. Again.', 'That was even. I was quicker.', 'Never stop there. Again.'],
+  both: ['Ha! Both of us!', 'We are both dead. Again!'],
+  resume: ['All right. Once more.', "Let's try that again.", 'Good. From the top.'],
   // Going back a step it is the same height, but he says it kindly.
   back1: ['Back to the middle.', 'The middle again.'],
   back2: ['Only the high one, then.', 'Just high. Wait for it.'],
