@@ -862,5 +862,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "afd39f454b0573a0e2cd4ef0410533c8d3c20a97",
+  "date": "2026-12-28",
+  "title": "The old master gives his lessons at home: a garden in the hills by day, with nobody watching, no helmets and a few sparrows",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.68332,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.562,
+   "plain": 0.831,
+   "street": 0.871,
+   "snow": 1.014,
+   "rain": 0.956,
+   "thunderstorm": 0.999,
+   "fog": 0.849,
+   "city": 0.995,
+   "throne": 0.882
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
