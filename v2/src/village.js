@@ -13,6 +13,7 @@ const WALL = '#3a2640';
 const DARK = '#24162b';
 export const THATCH = ['#2f1d35', '#3b2539', '#4b3040'];
 const LIGHT = '#eaa850';
+const BEHIND = 3;                    // and how much further up the second row is
 
 // x, feet offset, look, and how excitable (0 to 1).
 const FOLK = [
@@ -26,6 +27,8 @@ const FOLK = [
   // and to the right
   { x: 346, look: 'elder', zeal: 0.2 }, { x: 361, look: 'maid', zeal: 0.7 }, { x: 386, look: 'child', zeal: 1 },
   { x: 424, look: 'smith', zeal: 0.6 }, { x: 440, look: 'maid2', zeal: 0.7 }, { x: 488, look: 'hood', zeal: 0.3 }, { x: 503, look: 'farmer', zeal: 0.8 }, { x: 518, look: 'child2', zeal: 0.9 },
+  // the row behind, which only fills up when somebody has brought a crowd
+  ...[24, 47, 119, 139, 161, 183, 207, 281, 297, -56, 354].map((x, i) => ({ x, look: 'maid', zeal: 0.4 + (i * 0.37) % 0.6, behind: true })),
 ];
 export const LOOKS = {
   smith: { tall: 21, wide: 7, top: '#6b4a3c', apron: '#3d2a2a', legs: '#2a1c28', hat: null, hair: '#2b1a1c' },
@@ -251,15 +254,17 @@ export class Village {
 
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
     this.hangings = Object.hasOwn(ARMS, scene.arena) ? this.hang(scene, groundY) : [];
-    this.folk = FOLK.map((f) => ({
-      ...f, y: groundY - STREET, act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
-      sprite: scene.add.sprite(f.x, groundY - STREET, `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(0xc9b6cc), was: f.look, person: null, here: true,
-    }));
-    // What they wear for whoever they have come to see: a scarf, and for the keenest a little flag. See `cast`.
-    this.folk.forEach((p) => {
-      const cloth = (w, h) => scene.add.rectangle(p.x, p.y, w, h, 0xffffff).setOrigin(0).setVisible(false);
-      Object.assign(p, { scarf: [cloth(1, 1), cloth(2, 4)], flag: [cloth(1, 13).setFillStyle(0x5d4030), cloth(6, 4), cloth(4, 1)] });
+    const stand = (f) => ({
+      ...f, y: groundY - STREET - (f.behind ? BEHIND : 0), act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
+      sprite: scene.add.sprite(f.x, groundY - STREET - (f.behind ? BEHIND : 0), `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(f.behind ? 0xa896b4 : 0xc9b6cc).setVisible(!f.behind), was: f.look, person: null, here: !f.behind,
     });
+    // The little flag they hold for whoever they have come to see. See `cast`.
+    const equip = (p) => {
+      const cloth = (w, h) => scene.add.rectangle(p.x, p.y, w, h, 0xffffff).setOrigin(0).setVisible(false);
+      return Object.assign(p, { flag: [cloth(1, 13).setFillStyle(0x5d4030), cloth(6, 4), cloth(4, 1)] });
+    };
+    const back = FOLK.filter((f) => f.behind).map((f) => equip(stand(f))); // drawn first, flags and all
+    this.folk = [...FOLK.filter((f) => !f.behind).map(stand).map(equip), ...back];
     this.scene = scene;
     this.banner = [scene.add.rectangle(0, 0, 1, 25, 0x5d4030), scene.add.image(0, 0, 'px')];
     this.banner.forEach((o) => o.setOrigin(0).setVisible(false));
@@ -337,23 +342,22 @@ export class Village {
     this.cap.forEach((c) => { c.deep = 0; });
     this.folk.forEach((p, i) => {
       const who = people?.[i] ?? null, look = who?.look ?? p.was;
-      Object.assign(p, { person: who, here: !people || !!who, look, wore: undefined, act: null });
+      Object.assign(p, { person: who, here: people ? !!who : !p.behind, look, wore: undefined, act: null });
       p.sprite.setTexture(`folk_${look}`, REST).setVisible(p.here);
       this.dress(p);
     });
     this.hoist();
   }
 
-  /** Puts on, or takes off, somebody's colours. */
+  /** Takes up, or puts down, somebody's flag. */
   dress(p) {
     const now = p.person ? p.person.wear !== undefined ? p.person.wear : wears(p.person) : null;
     if (now === p.wore) return;
-    const first = p.wore === undefined, dye = this.dyes?.[now] ?? null, keen = now === 'theirs' && p.person.regard > 0.62 && p.look !== 'elder';
+    const first = p.wore === undefined, dye = this.dyes?.[now] ?? null;
     p.wore = now;
-    if (!first) { p.act = HANDS; p.t = 0; } // tying it on
-    p.scarf.forEach((o) => { if (dye) o.setFillStyle(dye); });
+    if (!first) { p.act = HANDS; p.t = 0; }
     p.flag.slice(1).forEach((o) => { if (dye) o.setFillStyle(dye); });
-    Object.assign(p, { dyed: !!dye, keen });
+    p.dyed = !!dye;
     if (!first) this.hoist();
   }
 
@@ -415,19 +419,15 @@ export class Village {
     cloth.setPosition(x - LUFF, y).setFrame(strength * FRAMES + Math.floor(this.flap) % FRAMES).setTint(this.wet > 0.66 ? 0xa8a0b8 : this.wet > 0.33 ? 0xc8c0d0 : 0xe6dce8);
   }
 
-  /** Scarves, flags and the banner, wherever whoever has them is just now. */
+  /** Flags and the banner, wherever whoever has them is just now. */
   colours(ticks) {
     const { clock } = this;
     for (const p of this.folk) {
-      const shown = p.here && p.dyed && p.sprite.visible, flag = shown && p.keen && p !== this.held;
-      p.scarf.forEach((o) => o.setVisible(shown));
-      p.flag.forEach((o) => o.setVisible(flag));
+      const shown = p.here && p.dyed && p.sprite.visible && p !== this.held;
+      p.flag.forEach((o) => o.setVisible(shown));
       if (!shown) continue;
-      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], left = p.x - 9 + Math.floor((FW - wide) / 2), neck = p.y - tall + 5 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
-      const back = p.sprite.flipX, tail = back ? p.x + (p.x - left) - 3 : left + 1;
-      p.scarf[0].setSize(wide, 1).setPosition(back ? 2 * p.x - left - wide : left, neck);
-      p.scarf[1].setPosition(tail, neck + 1);
-      if (!flag) continue;
+      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], neck = p.y - tall + 5 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
+      const back = p.sprite.flipX !== (p.look === 'elder'); // whose other hand is for the stick
       const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / (this.blow > 0.9 ? 3.5 : 7) + p.phase) > 0 ? 1 : 0;
       p.flag[0].setPosition(x, y);
       p.flag[1].setPosition(back ? x - 6 : x + 1, y);

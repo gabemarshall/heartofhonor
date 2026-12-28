@@ -1885,11 +1885,12 @@ export class DuelScene extends Phaser.Scene {
     this.tweens.add({ targets: music, volume: 0.35, delay: 900, duration: 1300 });
   }
 
-  /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. */
-  say(str, { side, by, on, wait = 0, lasts = by ? 100 : 75 }) {
+  /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. `fan`: it is for whoever's flag
+   *  they have, and in that colour. */
+  say(str, { side, by, on, fan = false, wait = 0, lasts = by ? 100 : 75 }) {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
-    const text = this.text(0, 0, str, { color: by?.tint ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
+    const text = this.text(0, 0, str, { color: (fan ? this.colors[{ theirs: 0, lords: 1 }[by.wore]] : by?.tint) ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
     text.setCenterAlign(); // for the marshal, who sometimes needs two lines
     if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
     this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });
@@ -1931,15 +1932,17 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Now and then someone in the crowd has something to say. Only one at a time (or `most`), and not from behind the fight, unless
-   *  they are too angry to care: `clear` is how far from a fighter they must be. */
-  heckle(line, most = 1, clear = 62) {
+   *  they are too angry to care: `clear` is how far from a fighter they must be. `star`: whom it is in
+   *  praise of. Those with their flag say it if there are any, and those with the other one never do. */
+  heckle(line, most = 1, clear = 62, star = null) {
     if (this.speech.filter((s) => s.by).length >= most) return;
     const off = this.view.planes.town.x - this.view.scroll;
     // Online the knights in the street are people. Nobody puts words in their mouths.
     const seen = this.inSight(this.online ? [] : this.crowd.people.filter((p) => p.livery !== undefined))
       .filter((p) => !this.speech.some((s) => s.by && Math.abs(s.by.x - p.x) < 75) && this.duel.fighters.every((f) => Math.abs(f.x - this.view.scroll - p.x - off) > clear));
-    const words = seen.length ? line() : null;
-    if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(seen), wait: 14 });
+    const flag = ['theirs', 'lords'][star], fans = flag ? seen.filter((p) => p.wore === flag) : [];
+    const able = fans.length ? fans : flag ? seen.filter((p) => !p.wore) : seen, words = able.length ? line() : null;
+    if (words) this.say(words, { by: Phaser.Utils.Array.GetRandom(able), fan: fans.length > 0, wait: 14 });
   }
 
   /** Villagers (and `others`) in the picture. Knights do not throw vegetables. */
@@ -1973,7 +1976,7 @@ export class DuelScene extends Phaser.Scene {
       const [a, b] = this.duel.fighters;
       const star = Math.max(a.favor, b.favor) >= TUNE.favorLoved && a.favor !== b.favor ? Number(b.favor > a.favor) : null;
       const cheer = this.mood.cheer(ticks, star, this.called);
-      if (cheer) this.heckle(() => cheer);
+      if (cheer) this.heckle(() => cheer, 1, 62, star);
     }
     const said = [];
     this.speech = this.speech.filter((s) => {

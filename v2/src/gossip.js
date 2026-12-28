@@ -2,7 +2,7 @@
 // What they think is src/following.js, and how they look is src/village.js. None of it reaches the fight.
 import { ASKED, NEWCOMERS, TURNED, WEARS, speaks, wears } from './following.js';
 import { REALMS } from './realms/realms.js';
-import { pick } from './banter.js';
+import { LOVED, pick } from './banter.js';
 import { LIVERIES } from './livery.js';
 
 const FIRST = 385;            // ticks into a fight before anyone says anything: the marshal goes first
@@ -64,7 +64,7 @@ export class Gossip {
     const { company } = this;
     if (!this.on) return null;
     if (won) company.deed(wins[1] === 0 ? 'easily' : wins[0] - wins[1] === 1 ? 'close' : 'kill', wins[0] - wins[1] === 2 ? 0.4 : 1);
-    else if (spared) { company.deed('spared'); company.again = true; company.spoken.clear(); return null; }
+    else if (spared) { company.deed('spared'); company.forgive(); return null; }
     const kept = company.part(won), [first] = company.joined;
     if (first) this.soon.push({ in: 110, p: first, words: pick(NEWCOMERS, Math.random()) });
     return kept;
@@ -75,7 +75,7 @@ export class Gossip {
 
   say(p, words) {
     const by = words && this.spot(p);
-    if (by) this.scene.say(words, { by });
+    if (by) this.scene.say(words, { by, fan: true });
     return !!by;
   }
 
@@ -112,11 +112,13 @@ export class Gossip {
     if (!seen.length) return;
     // Whoever has come a long way has the most to say.
     const talkers = seen.flatMap((f) => (f.person.came ? [f, f, f] : [f])), one = talkers[Math.floor(Math.random() * talkers.length)];
-    const words = speaks(one.person, company, name);
+    // Whoever has a flag has come to shout for somebody.
+    const side = { theirs: 0, lords: 1 }[one.wore], shout = side !== undefined && Math.random() < 0.45;
+    const words = shout ? pick(LOVED, Math.random()).replace('@', scene.called[side]) : speaks(one.person, company, name);
     if (!words) return;
-    scene.say(words, { by: one });
+    scene.say(words, { by: one, fan: true });
     const other = seen.find((f) => f !== one && Math.abs(f.x - one.x) < NEAR && Math.abs(f.person.regard - one.person.regard) > 0.15);
-    if (!other || !one.person.saw || one.person.saw.at === company.key) return;
+    if (shout || !other || !one.person.saw || one.person.saw.at === company.key) return;
     this.soon.push({ in: 104, p: other.person, words: Math.random() < 0.7 ? pick(ASKED, Math.random()) : null, then: () => company.tell(one.person, other.person) });
   }
 }

@@ -34,8 +34,39 @@ test('nobody is for a stranger at first, and what they do decides how many there
   const [fine, plain, cruel] = [FINE, PLAIN, CRUEL].map((d) => SEEDS.map((s) => run(d, s, d === CRUEL ? 0 : 2)));
   for (const rows of [...fine, ...plain, ...cruel]) assert.ok(rows[0].fans <= 1);
   const [a, b, c] = [fine, plain, cruel].map((all) => all.reduce((n, r) => n + sum(r, 'fans'), 0));
-  assert.ok(a > b * 2 && b > c && c <= 2, `${a} ${b} ${c}`);
+  assert.ok(a > b * 1.2 && b > c * 5 && c <= 2, `${a} ${b} ${c}`);
   assert.ok(fine.reduce((n, r) => n + sum(r, 'here'), 0) > 1.6 * cruel.reduce((n, r) => n + sum(r, 'here'), 0), 'and a bad name keeps people at home');
+});
+
+test('every honest win brings more of them to the next fight, and a shameful one does not', () => {
+  for (let seed = 1; seed <= 60; seed++) for (const [deeds, honest] of [[PLAIN, true], [['kill', 'kill', 'kill'], true], [CRUEL, false]]) {
+    let folk = [], last = 0;
+    for (const [step, key] of road(0).entries()) {
+      const c = new Company({ seed, step, key, folk });
+      assert.ok(honest ? step === 0 || c.came.length > last || c.came.length >= 20 : c.fans.length === 0, `${seed} ${step}: ${last} to ${c.came.length}`);
+      last = c.came.length;
+      deeds.forEach((d) => c.deed(d));
+      assert.equal(c.honest, honest);
+      folk = c.part(true);
+    }
+  }
+  const c = new Company({ seed: 2, step: 1, key: 'blue' });
+  c.deed('cruel', 2);
+  c.forgive();
+  assert.ok(c.honest && c.again);
+  c.part(false);
+  assert.equal(c.joined.length, 0, 'and nobody follows whoever lost');
+});
+
+test('whoever fights at home always has a handful of their own there, whatever happens', () => {
+  for (const seed of SEEDS) for (const [step, key] of [[0, 'green'], [6, 'pink'], [10, 'king']]) {
+    const c = new Company({ seed, step, key, folk: befriend([], seed, 4), word: 1 }), lords = () => c.here.filter((p) => wears(p) === 'lords').length;
+    for (let i = 0; i < 6; i++) FINE.forEach((d) => c.deed(d));
+    assert.ok(lords() >= (key === 'king' ? 8 : 5), `${lords()}`);
+    assert.ok(c.part(true).every((p) => p.home !== key || !p.sworn));
+    assert.ok(c.joined.every((p) => !p.sworn));
+  }
+  assert.ok(new Company({ seed: 1, step: 2, key: 'road' }).here.every((p) => wears(p) !== 'lords'));
 });
 
 test('the more gold the people on the road get back, the more of them come along', () => {
@@ -62,15 +93,15 @@ test('at the end everyone who ever came along is there, and there is never too m
   let folk = [], word = 0;
   for (const [step, key] of road(0).entries()) {
     const c = new Company({ seed: 3, step, key, folk, word });
-    assert.ok(c.people.length === SPOTS && c.here.length >= 2 && c.came.length <= 16);
-    if (key === 'king') assert.equal(c.came.length, Math.min(16, folk.length));
+    assert.ok(c.people.length === SPOTS && c.here.length >= 2 && c.came.length <= 21);
+    if (key === 'king') assert.equal(c.came.length, Math.min(21, folk.length));
     FINE.forEach((d) => c.deed(d));
     folk = c.part(true);
     word = c.word;
-    assert.ok(folk.length <= 24 && folk.filter((p) => !p.away).length <= 10);
+    assert.ok(folk.length <= 36 && folk.filter((p) => !p.away).length <= 20);
     assert.equal(new Set(folk.map((p) => p.id)).size, folk.length);
   }
-  assert.ok(JSON.stringify(folk).length < 6000);
+  assert.ok(JSON.stringify(folk).length < 9000);
 });
 
 test('the journey keeps them, forgets them with the run, and is not upset by nonsense', () => {

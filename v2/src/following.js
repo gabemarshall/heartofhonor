@@ -6,12 +6,15 @@
 // Whoever is won over may come along to the next realm, tell the people there, and go home when they are tired or have seen enough.
 import { ORDER } from './realms/list.js';
 
-export const SPOTS = 22;       // as many as FOLK in village.js, the ones in the middle first
-const MIDDLE = 8;
-export const WEARS = 0.42;     // how well somebody thinks of the knight before they wear their colour
+export const SPOTS = 33;       // as many as FOLK in village.js: the ones in the middle first, then down the street, then the row behind them
+const MIDDLE = 8, FRONT = 22;
+export const WEARS = 0.42;     // how well somebody thinks of the knight before they take up their flag
 const LORDS = -0.2;            // and how badly, for whoever has a lord to cheer for instead
-const COMPANY = 10;            // most who will walk with them at once
-const KEPT = 24;               // and most who are remembered
+const COMPANY = 20;            // most who will walk with them at once
+const KEPT = 36;               // and most who are remembered
+// Whoever fights in their own realm has people of their own, who are there whatever happens and are not to be won over. Where they stand:
+const SWORN = [5, 7, 15, 12, 18], ROYAL = [...SWORN, 3, 16, 10];
+const SHAME = { cruel: 1, shy: 0.5, beg: 0.4, vain: 0.3 }, DISGRACE = 1; // how much of each it takes before a win is nothing to be proud of
 
 /** What people care about: a clean fight, courage, a fine show, somebody who will not lie down, and kindness. */
 export const CARES = ['clean', 'bold', 'show', 'grit', 'kind'];
@@ -58,15 +61,15 @@ export function born(rnd, home, look = LOOKS[Math.floor(rnd() * LOOKS.length)]) 
   return { look, home, cares: cares.map(round), roam: round(rnd() * (ROAMS[look] ?? 0.85)), loyal: round(rnd()), miles: 2 + Math.floor(rnd() * 5), regard: 0, saw: null, struck: 0 };
 }
 
-/** What they wear: 'theirs' for the knight's colour, 'lords' for that of whoever the knight has come to fight, or null. */
-export const wears = (p) => (p.regard >= WEARS ? 'theirs' : p.lord && p.loyal > 0.5 && p.regard <= LORDS ? 'lords' : null);
+/** Whose flag they have: 'theirs' for the knight's colour, 'lords' for that of whoever the knight has come to fight, or null. */
+export const wears = (p) => (p.sworn ? 'lords' : p.regard >= WEARS ? 'theirs' : p.lord && p.loyal > 0.7 && p.regard <= LORDS ? 'lords' : null);
 
 /** One of them sees a deed. `much`: how large it was. */
 export function sees(p, deed, at, much = 1) {
   const worth = DEEDS[deed].reduce((n, w, i) => n + w * p.cares[i], 0) * much;
   // Whoever is for the other one is slow to say anything good of it, and the better they think of somebody the less there is to add.
   const by = worth * WEIGHT * (worth > 0 ? (1 - (p.lord ? p.loyal * 0.8 : 0)) * (1 - Math.min(0.9, Math.max(0, p.regard) * 1.35)) : 1.1);
-  p.regard = clamp(p.regard + by);
+  p.regard = Math.min(clamp(p.regard + by), p.sworn ? LORDS - 0.05 : 1);
   if (Math.abs(by) >= p.struck * 0.9) Object.assign(p, { struck: Math.abs(by), saw: { deed, at, first: true } });
   return by;
 }
@@ -77,22 +80,26 @@ export class Company {
    *  there first. `last`: the realm before this one, if there is one. */
   constructor({ seed, step, key, folk = [], word = 0, last = null }) {
     const rnd = this.rnd = dice(seed, step, key), king = key === 'king';
-    Object.assign(this, { key, step, last, again: false, spoken: new Set() });
+    Object.assign(this, { key, step, last, again: false, spoken: new Set(), shame: 0 });
     // Those who have walked with them, and at the very end everyone who ever has.
-    this.came = folk.filter((p) => !p.away || king || (p.regard > 0.5 && rnd() < 0.12)).slice(0, king ? 16 : COMPANY).map((p) => ({ ...p, saw: p.saw && { ...p.saw }, cares: [...p.cares], away: false, came: true, lord: false }));
+    this.came = folk.filter((p) => !p.away || king || (p.regard > 0.5 && rnd() < 0.12)).slice(0, king ? SPOTS - ROYAL.length - 4 : COMPANY).map((p) => ({ ...p, saw: p.saw && { ...p.saw }, cares: [...p.cares], away: false, came: true, lord: false }));
     this.apart = folk.filter((p) => !this.came.some((q) => q.id === p.id));
     const warm = this.came.reduce((n, p) => n + p.regard, 0) / Math.max(6, this.came.length) * 0.5 + word * 0.6;
     // Hardly anybody comes out for a knight they have never heard of. A bad name keeps them at home as well, though never all of them.
     const known = key === 'road' ? 0.75 : Math.min(1, 0.5 + step * 0.07) * (warm < -0.12 ? Math.max(0.35, 1 + warm * 2.2) : 1);
     this.before = word;
     this.people = Array(SPOTS).fill(null);
-    const best = [2, 5, 3, 6, 1, 4, 7, 0, ...Array.from({ length: SPOTS - MIDDLE }, (_, i) => i + MIDDLE)];
+    const sworn = key === 'road' ? [] : king ? ROYAL : SWORN;
+    // Those who came stand where the fight will be, the first of them in front and the rest wherever there is room.
+    const best = [2, 3, 23, 6, 1, 26, 4, 22, 0, 24, 27, 25, 28, ...Array.from({ length: SPOTS - MIDDLE }, (_, i) => i + MIDDLE).filter((i) => i < FRONT || i > 28)].filter((i) => !sworn.includes(i));
     this.came.forEach((p, i) => { this.people[best[i]] = p; });
-    for (let i = 0; i < SPOTS; i++) {
-      const p = born(rnd, key), turn = rnd();
-      if (this.people[i] || (turn > known && i > 1)) continue;
+    for (let i = 0; i < FRONT; i++) {
+      const p = born(rnd, key), turn = rnd(), own = sworn.includes(i);
+      if (this.people[i] || (turn > known && i > 1 && !own)) continue;
+      if (own) Object.assign(p, { sworn: true, loyal: 1 });
       p.lord = key !== 'road';
       p.regard = clamp((rnd() - 0.4) * 0.24 + warm * 0.4 - (p.lord ? p.loyal * 0.42 : 0));
+      if (own) p.regard = Math.min(p.regard, LORDS - 0.1);
       if (last && rnd() < 0.5) p.heard = last;
       this.people[i] = p;
     }
@@ -103,7 +110,16 @@ export class Company {
   get fans() { return this.here.filter((p) => wears(p) === 'theirs'); }
 
   /** Something is done in front of them all. */
-  deed(name, much = 1) { for (const p of this.here) sees(p, name, this.key, much); }
+  deed(name, much = 1) {
+    this.shame += (SHAME[name] ?? 0) * much;
+    for (const p of this.here) sees(p, name, this.key, much);
+  }
+
+  /** Whether they have fought in a way that anybody could be proud of. */
+  get honest() { return this.shame < DISGRACE; }
+
+  /** They have been let off, and it is all to be fought again. */
+  forgive() { Object.assign(this, { again: true, shame: 0 }); this.spoken.clear(); }
 
   /** The knight plays to them. Once or twice in a match is good fun, and worth a very little. After that it begins to grate, and more each time. */
   shout(welcome = true) {
@@ -120,21 +136,30 @@ export class Company {
     if (from.saw && !to.heard && from.saw.at !== this.key) to.heard = from.saw.at;
   }
 
-  /** It is over, and they go their ways. Returns those who will know the knight again: `away` for the ones who have stopped following. */
+  /** It is over, and they go their ways. Returns those who will know the knight again: `away` for the ones who have stopped following.
+   *  An honest win always sends them on with more people than they came with: a few, or a few more than that if it was a fine one. */
   part(won = true) {
     const { rnd } = this, kept = [];
     this.joined = [];
+    const proud = won && this.honest;
+    if (proud) {
+      const some = this.here.filter((p) => !p.came && !p.sworn).sort((a, b) => b.regard - a.regard), leaving = this.came.filter((p) => p.miles <= 1 || p.regard < 0.27);
+      const glee = some.reduce((n, p) => n + p.regard - p.began, 0) / Math.max(1, some.length); // how far they have been won over
+      const more = leaving.length + (this.came.length ? 1 : 2) + Number(rnd() < 0.4 + glee) + Math.floor(glee * 6);
+      some.slice(0, more).forEach((p) => { p.joins = true; p.regard = Math.max(p.regard, WEARS + 0.04 + rnd() * 0.1); });
+      leaving.sort((a, b) => b.regard - a.regard).slice(0, Math.max(0, more - some.length)).forEach((p) => { p.miles = 2; p.regard = Math.max(p.regard, 0.3); }); // one more, then
+    }
     for (const p of this.here) {
       const { regard } = p, fond = regard >= WEARS;
       if (!p.came) {
-        if (!won || !fond || p.roam < 0.3 || rnd() > 0.35 + p.roam) continue;
+        if (!p.joins && (!won || !fond || p.sworn || p.roam < 0.3 || rnd() > 0.35 + p.roam)) continue;
         Object.assign(p, { id: `${this.step}${this.key}${this.people.indexOf(p)}`, step: this.step });
         this.joined.push(p);
         kept.push(p);
         continue;
       }
       if (won) p.miles--;
-      p.regard = round(regard * 0.94); // old deeds fade
+      p.regard = round(proud && fond ? Math.max(WEARS + 0.02, regard * 0.94) : regard * 0.94); // old deeds fade, but nobody puts down a flag after a day like that
       p.struck *= 0.8;                 // and make room for new ones
       if (p.miles <= 0 || p.regard < 0.25) p.away = true;
       kept.push(p);
@@ -204,7 +229,7 @@ export const LOYAL = ['Send them home, my lord!', 'Not in our realm!', 'This is 
 export const SINCE = ['I have followed you since @!', 'All the way from @, on foot!', 'With you since @!', 'I left @ for this!', 'Every fight since @!', '% realms I have walked for this!', 'Remember me? From @!', 'My feet hurt. Worth it!'];
 const MANY = [, , 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 export const NEWCOMERS = ['Wait for me!', 'I am coming with you!', 'Where to next?', 'Let me get my boots!', 'I never liked it here.'];
-export const TURNED = ['Hm. Not bad.', 'I was wrong about you.', 'Do you have a spare ribbon?', 'Well fought, stranger.'];
+export const TURNED = ['Hm. Not bad.', 'I was wrong about you.', 'Do you have a spare flag?', 'Well fought, stranger.'];
 export const ASKED = ['Were you there?', 'Is that so?', 'Truly?', 'Go on!', 'You never!'];
 export const AGAIN = ['Back again?', 'This time!', 'You can do it!', 'They are back!'];
 
