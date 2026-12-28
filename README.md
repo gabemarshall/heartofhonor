@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-28 | A knight who loses a match wagers something of their own to fight it again, and the marshal and the street speak of it | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | Saving a fight is out of sight for now, as people took it for saving how far they had got | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | Peasants, guards and the marshal are built to the same scale as the knights | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-27 | Every honest win brings more followers, the other knight always has their own, and both wave flags instead of wearing colors | 12.1 | 18.5 | 24.7 | 1.68 | 46 |

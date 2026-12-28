@@ -718,5 +718,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "7cd95082949c1346733d56a9f8b54fd736be4c91",
+  "date": "2026-12-28",
+  "title": "A knight who loses a match wagers something of their own to fight it again, and the marshal and the street speak of it",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.677182,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.719,
+   "plain": 1.117,
+   "street": 1.175,
+   "snow": 1.344,
+   "rain": 1.253,
+   "thunderstorm": 1.271,
+   "fog": 1.102,
+   "city": 1.276,
+   "throne": 1.166
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
