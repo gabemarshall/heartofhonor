@@ -66,6 +66,9 @@ export class Marshal {
 
   get here() { return this.act !== null; }
 
+  /** On his way to stop them, or doing it. */
+  get stopping() { return this.act === 'come' || this.act === 'stand'; }
+
   /** Run in and stop them. */
   halt() {
     if (this.act === 'come' || this.act === 'stand') return;

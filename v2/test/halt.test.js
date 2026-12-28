@@ -63,3 +63,25 @@ test('nobody is stopped once it is over, nor against a stand-in', () => {
     assert.deepEqual(heard, []);
   }
 });
+
+test('a hiccup that stops the fight brings the marshal in, and the hold itself is asked for as a button', () => {
+  const { o, halt, heard, run } = setup();
+  o.canHold = true;
+  o.starved = true; run(200); o.starved = false; run(100);
+  assert.deepEqual(heard, [], 'not for a blip');
+  o.starved = true; run(400);
+  assert.deepEqual(heard, ['in', 'Hold!']);
+  o.starved = false; run(20);
+  assert.ok(o.wantHold && !halt.pausing, 'and nobody waits on their own account, or the other side would have to wait for that');
+  halt.asked = 0; o.wantHold = false; run(1000);
+  assert.deepEqual(heard, ['in', 'Hold!'], 'the fight says when it goes on');
+  o.starved = true; run(1000); o.starved = false; run(1000);
+  assert.deepEqual([heard.length, o.wantHold], [2, false], 'and not over and over');
+});
+
+test('if there is no hold after all, he goes again', () => {
+  const { o, heard, run } = setup();
+  o.canHold = true;
+  o.starved = true; run(400); o.starved = false; run(1200);
+  assert.equal(heard.at(-1), 'out');
+});

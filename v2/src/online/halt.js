@@ -4,6 +4,8 @@ import { ABSENT, SLOW } from '../banter.js';
 
 export const KEPT = 15000;  // how long an open room keeps the place of a fighter who drops out (the server goes by this)
 const NOTICE = 400;         // ms before anybody reacts, so that a blip passes unremarked
+const QUICK = 250;          // ms of standing still before the marshal steps in, which is half a second and more after the last word from them...
+const REST = 15000;         // ...but not again for this long: on a bad connection he would never be off the field
 const SILENCE = 2500;       // ms without a word from someone still connected
 const BREATH = { back: 1900, slow: 700 }; // ms between "Fight on!" and the fight
 export const FAREWELL = 2400; // ms from a fighter leaving for good to the room coming up
@@ -19,6 +21,8 @@ export class Halt {
     this.still = this.lasted = this.wait = this.gone = 0;
     this.lines = [];
     this.times = 0;
+    this.asked = 0;      // ms left for the hold that has been asked for to begin
+    this.last = -REST;   // when he last had to step in
   }
 
   /** While this is true nobody moves, whoever's buttons have come in. */
@@ -33,14 +37,21 @@ export class Halt {
     if (this.gone > 0) { this.gone -= dt; return true; }
     const missing = online.missing(), away = missing || online.lostAt != null;
     this.still = online.starved && !away ? this.still + dt : 0; // counted afresh once they are back
-    const cause = away ? 'back' : this.still > SILENCE ? 'slow' : null;
+    const quick = online.canHold && performance.now() - this.last > REST, stuck = this.on && this.cause === 'slow' && online.starved;
+    const cause = away ? 'back' : stuck || this.still > (quick ? QUICK : SILENCE) ? 'slow' : null;
     if (cause) {
       this.lasted += dt;
-      if (!this.on && this.lasted > NOTICE) this.begin(cause, missing);
+      if (!this.on && this.lasted > (cause === 'slow' && quick ? 0 : NOTICE)) this.begin(cause, missing);
       if (this.on) this.speak();
       return this.on;
     }
     this.lasted = 0;
+    if (this.on && online.canHold) { // it goes on at the same instant for everybody: see `waits` in combat.js
+      this.on = false;
+      online.wantHold = true;
+      this.asked = 900;
+    }
+    if (this.asked > 0 && (this.asked -= dt) <= 0) scene.marshal.resume(); // there was one only just now, so there will not be another
     if (this.on) {
       this.on = false;
       this.wait = BREATH[this.cause];
@@ -56,6 +67,8 @@ export class Halt {
     const { scene } = this.online;
     this.on = true;
     this.cause = cause;
+    this.last = performance.now();
+    this.asked = 0;
     this.since = performance.now() - NOTICE;
     scene.marshal.halt();
     scene.sfx.hold();

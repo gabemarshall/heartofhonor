@@ -1841,6 +1841,17 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(130, lesson ? 0.005 : 0.008);
         this.slow = 140;
         break;
+      case 'hold': // online: see `waits` in combat.js
+        if (this.marshal.stopping) break;
+        this.marshal.halt();
+        this.sfx.hold();
+        this.say('Hold!', { on: this.marshal, lasts: 80 });
+        break;
+      case 'onward':
+        this.marshal.resume();
+        this.sfx.start();
+        this.say('Fight on!', { on: this.marshal, lasts: 80 });
+        break;
       case 'tap': // a stick across the ribs, and no harm done
         this.sfx.knock(0.7);
         this.sfx.thud(0.5);

@@ -106,7 +106,7 @@ export class Online {
     this.acc = this.lead = this.theirLead = this.stalled = 0;
     this.myHashes = new Map();
     this.theirHashes = new Map();
-    this.over = this.want = this.theyWant = false;
+    this.over = this.want = this.theyWant = this.wantHold = false;
     this.halt.reset();
     this.idled = 0;
     scene.marshal.dismiss();
@@ -157,7 +157,7 @@ export class Online {
     else this.pressed(keys);
     const drawn = this.over ? this.epilogue(dt, keys) : this.play(dt);
     if (scene.online !== this) return;
-    this.idled = this.halt.update(dt) ? this.idled + Math.min(dt, 100) / TICK : 0;
+    this.idled = this.halt.update(dt) || scene.duel.held > 0 ? this.idled + Math.min(dt, 100) / TICK : 0;
     const idle = Math.floor(this.idled);
     this.idled -= idle;
     this.draw(drawn, idle);
@@ -191,8 +191,9 @@ export class Online {
       if (!session.canAdvance) { this.acc = 0; session.stats.stalls++; this.stalled += dt; break; }
       this.acc -= TICK;
       this.stalled = 0;
-      if (scene.duel.freeze === 0) drawn++;
-      session.advance(this.buttons());
+      if (scene.duel.freeze === 0 && !scene.duel.held) drawn++;
+      session.advance({ ...this.buttons(), hold: this.wantHold });
+      this.wantHold = false;
     }
     this.flush();
     session.settle().forEach((e) => this.show(e));
@@ -206,11 +207,14 @@ export class Online {
     this.scene.slow = 0;
     if (e.type === 'fight') this.scene.sub.setText('').setTint(0xffffff);
     if (e.type === 'match') this.over = true;
+    if (e.type === 'hold') this.halt.asked = 0; // he has it from here
   }
 
   /** A fighter who is not there, or null: { name }. Rooms know. */
   missing() { return null; }
   get myName() { return this.names[this.seat] ?? 'someone'; }
+  /** Whether the marshal can be asked to stop the fight for a moment. Those watching have no say in it. */
+  get canHold() { return !!this.session && this.kind !== 'watch' && this.scene.duel.phase === 'fight'; }
   /** Whether the fight is waiting for buttons that have not come. */
   get starved() { return !!this.session && !this.session.canAdvance; }
 

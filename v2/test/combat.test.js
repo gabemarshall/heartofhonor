@@ -1623,3 +1623,17 @@ test('wounded with the helmet in their hands, they drop it', () => {
   assert.ok(has(ev, 'wound') && !has(ev, 'lob'));
   assert.ok(d.fighters[0].bare && d.helmets.length === 1 && d.helmets[0].state === 'still');
 });
+
+test('a hold stops both where they are and starts them again together, once in a while', () => {
+  const d = new Duel({ wounds: true }), names = [];
+  d.setPhase('fight');
+  d.fighters[0].x = d.fighters[1].x - 56;
+  d.step({ attack: 1 }); for (let i = 0; i < 6; i++) d.step();
+  const was = JSON.stringify(d.fighters);
+  names.push(...d.step({}, { hold: true }).map((e) => e.type));
+  for (let i = 0; i < TUNE.held - 1; i++) { assert.equal(JSON.stringify(d.fighters), was); names.push(...d.step({ attack: 1, left: true }, { right: true, dodge: true }).map((e) => e.type)); }
+  assert.deepEqual([names, d.held], [['hold', 'onward'], 1]);
+  d.step(); d.step();
+  assert.notEqual(JSON.stringify(d.fighters), was);
+  assert.ok(!d.step({ hold: true }).some((e) => e.type === 'hold'), 'not again so soon');
+});

@@ -4,18 +4,18 @@
 // their real buttons arrive and the guess was wrong, we go back to that tick
 // and replay up to now.
 
-export const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, DODGE = 16, UP_HELD = 32, ATTACK = 64, RUN_RIGHT = 256, RUN_LEFT = 512, CRY = 1024;
-export const MAX_INPUT = 2047; // ATTACK is a count and takes two bits. The server checks this too.
+export const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, DODGE = 16, UP_HELD = 32, ATTACK = 64, RUN_RIGHT = 256, RUN_LEFT = 512, CRY = 1024, HOLD = 2048;
+export const MAX_INPUT = 4095; // ATTACK is a count and takes two bits. The server checks this too.
 const HELD = LEFT | RIGHT | UP_HELD;
 
 export const encode = (b) =>
   (b.left ? LEFT : 0) | (b.right ? RIGHT : 0) | (b.up ? UP : 0) | (b.down ? DOWN : 0) |
-  (b.dodge ? DODGE : 0) | (b.cry ? CRY : 0) | (b.upHeld ? UP_HELD : 0) | (b.sprint > 0 ? RUN_RIGHT : b.sprint < 0 ? RUN_LEFT : 0) |
+  (b.dodge ? DODGE : 0) | (b.cry ? CRY : 0) | (b.hold ? HOLD : 0) | (b.upHeld ? UP_HELD : 0) | (b.sprint > 0 ? RUN_RIGHT : b.sprint < 0 ? RUN_LEFT : 0) |
   (Math.min(3, Number(b.attack ?? 0)) * ATTACK);
 
 export const decode = (n) => ({
   left: !!(n & LEFT), right: !!(n & RIGHT), up: !!(n & UP), down: !!(n & DOWN),
-  dodge: !!(n & DODGE), cry: !!(n & CRY), upHeld: !!(n & UP_HELD), attack: (n >> 6) & 3,
+  dodge: !!(n & DODGE), cry: !!(n & CRY), hold: !!(n & HOLD), upHeld: !!(n & UP_HELD), attack: (n >> 6) & 3,
   sprint: n & RUN_RIGHT ? 1 : n & RUN_LEFT ? -1 : 0,
 });
 
@@ -31,7 +31,7 @@ export function hashState(state) {
 }
 
 // Things that must never be shown on a guess and then taken back.
-const FINAL = new Set(['hit', 'bled', 'wound', 'glance', 'clonk', 'over', 'match', 'ready', 'fight', 'splat']);
+const FINAL = new Set(['hit', 'bled', 'wound', 'glance', 'clonk', 'over', 'match', 'ready', 'fight', 'splat', 'hold', 'onward']);
 
 /** How far the fight may run ahead of the other side's buttons, in ticks: three tenths of a second. Phones let their Wi-Fi doze for about that long now and
  *  then, and stopping for it stops everybody. A wrong guess that old may show as a small jump, which is less to notice than the whole fight standing still. */

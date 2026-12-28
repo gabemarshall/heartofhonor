@@ -208,6 +208,10 @@ export const TUNE = {
   peltKinds: 9,        // what is in the baskets: see VEG in scene.js
   splat: 48,           // standing there with cabbage in your visor
 
+  held: 130,           // how long the marshal has them wait...
+  heldOn: 40,          // ...and this long before the end he says so
+  heldRest: 300,       // and not again until this long afterwards
+
   buffer: 8,           // early presses are remembered this long
 
   bpmRest: 70,
@@ -364,6 +368,8 @@ export class Duel {
     this.phase = 'ready';   // ready -> fight -> over -> (ready | match)
     this.t = 0;
     this.freeze = 0;        // hit-stop
+    this.held = 0;          // ticks for which the marshal still has them stand where they are
+    this.heldCd = 0;        // ...and before he may be asked to again
     this.bind = null;       // { t, push } while spears are locked; push > 0 favours Red
     this.bindCd = 0;
     this.spears = [];       // thrown ones: { side, state: air fall lodged stuck flat, x, y, a (point down is +), at, ... }
@@ -387,6 +393,7 @@ export class Duel {
    *  long as up is; up/down/dodge/cry are true only on the tick pressed; attack is how many times it was pressed (true counts as one). */
   step(in0 = NO_INPUT, in1 = NO_INPUT) {
     this.events = [];
+    if (this.waits(in0.hold || in1.hold)) return this.events;
     const { calling } = this;
     const inputs = calling ? [in0, in1].map(({ up, down, attack, cry }) => ({ up, down, attack, cry })) : [in0, in1];
     const fs = this.fighters;
@@ -443,6 +450,22 @@ export class Duel {
       else if (this.phase === 'fight') this.resolveSpears();
     }
     return this.events;
+  }
+
+  /** Online, whoever has had to stop and wait for the other's buttons asks for a hold once they are back. It is a button like any other, so that it begins and ends
+   *  at the same instant for everybody: everything stays just as it was, nobody can do anything, and then they are sent back to it together. */
+  waits(asked) {
+    if (this.held === 0) {
+      if (this.heldCd > 0) this.heldCd--;
+      if (!asked || this.phase !== 'fight' || this.heldCd > 0) return false;
+      this.held = TUNE.held;
+      this.heldCd = TUNE.heldRest;
+      this.fighters.forEach((f) => { f.bufAttack = f.bufDodge = f.bufSprint = f.bufCry = 0; });
+      this.emit('hold');
+      return true;
+    }
+    if (--this.held === TUNE.heldOn) this.emit('onward');
+    return true;
   }
 
   // ---- one fighter ----

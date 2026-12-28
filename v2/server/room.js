@@ -2,7 +2,7 @@
 // Used by the Cloudflare Worker and by the local Node server. Neither runs the duel; the players do.
 
 const MAX_BYTES = 40000;
-export const MAX_INPUT = 2047; // as in src/online/rollback.js
+export const MAX_INPUT = 4095; // as in src/online/rollback.js
 const NAME = 10; // letters after the Sir; the lobby's box allows as many
 const RATE = 240, BURST = 480; // messages a second
 

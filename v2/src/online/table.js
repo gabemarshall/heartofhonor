@@ -55,7 +55,7 @@ export class Table extends Online {
 
   step() {
     const { duel } = this.scene, t = this.tick++;
-    const drawn = duel.freeze === 0 ? 1 : 0;
+    const drawn = duel.freeze === 0 && !duel.held ? 1 : 0;
     for (const e of duel.step(decode(this.feeds[0][t]), decode(this.feeds[1][t]))) this.show(e);
     return drawn;
   }
