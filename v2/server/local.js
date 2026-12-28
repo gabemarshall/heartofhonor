@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { KEEP, admit, isCode, newCode } from './room.js';
 import { Cup } from './cup.js';
 import { Ring } from './ring.js';
+import { HALL_KEEP, digest, hallName, isHall, mayBuild, newKey, said, shut } from './hall.js';
 
 const port = Number(process.env.PORT ?? 8787);
 const lag = Number(process.env.LAG ?? 0), jitter = Number(process.env.JITTER ?? 0); // ms each way, for testing
@@ -27,7 +28,23 @@ const server = http.createServer(async (req, res) => {
     lapse(room.kind === 'cup' ? 60000 : KEEP);
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code }));
   }
-  const asked = url.pathname.match(/^\/api\/room\/([A-Z]{4})$/)?.[1];
+  if (url.pathname.startsWith('/api/hall') && req.method === 'POST') { // as in worker/index.js, but for as long as this is running
+    const body = await said({ text: async () => { let all = ''; for await (const c of req) { all += c; if (all.length > 1000) break; } return all; } });
+    const closing = url.pathname.match(/^\/api\/hall\/([a-z0-9-]+)\/close$/)?.[1], hall = closing && rooms.get(closing);
+    if (closing) {
+      const done = !!hall?.lock && (await digest(body.key)) === hall.lock;
+      if (done) { shut(hall); rooms.delete(closing); }
+      return res.writeHead(done ? 200 : 403).end();
+    }
+    const code = hallName(body.name), key = newKey();
+    if (!(await mayBuild(body.word)) || !code) return res.writeHead(code ? 403 : 400).end();
+    let last;
+    const room = new Ring(code, true, () => { clearTimeout(last); last = setTimeout(() => room.empty && rooms.delete(code), Math.min(HALL_KEEP, 2 ** 31 - 1)).unref(); }, String(body.weather ?? 'none'), String(body.arena ?? 'village'));
+    room.lock = await digest(key);
+    rooms.set(code, room);
+    return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code, key }));
+  }
+  const asked = url.pathname.match(/^\/api\/room\/([A-Za-z0-9-]+)$/)?.[1];
   if (asked) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ kind: rooms.get(asked)?.kind ?? null }));
   const path = normalize(join(dist, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
   try {
@@ -41,7 +58,7 @@ const wss = new WebSocketServer({ server, maxPayload: 50000 });
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   const code = url.pathname.slice(4);
-  const room = isCode(code) && rooms.get(code);
+  const room = (isCode(code) || isHall(code)) && rooms.get(code);
   let sock = ws, due = 0;
   const queue = [];
   if (lag) sock = {

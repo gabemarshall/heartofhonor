@@ -4,11 +4,13 @@ import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, portrait } from '../livery.js';
 import { placeName } from '../realms/realms.js';
+import { has, wordFor } from '../secret.js';
 
 /** What the room was asked for, if it was anything. */
 const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Arena: ${placeName(venue)}.` : '') + (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
 
-const LAST = 'heart-of-honor-room', KEPT_FOR = 24 * 3600e3;
+const HALL = /^[a-z0-9]+(-[a-z0-9]+)*-[a-z]{4}$/; // as in server/hall.js
+const HALLS = 'heart-of-honor-halls', LAST = 'heart-of-honor-room', KEPT_FOR = 24 * 3600e3;
 
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
@@ -27,6 +29,8 @@ const CSS = `
 #lobby form:focus{outline:none}
 #lobby button:focus-visible,#lobby input:focus-visible{outline:2px solid #ffe9a0;outline-offset:2px}
 #lobby .code{font-size:44px;letter-spacing:.2em;color:#ffe9a0;margin:0 0 8px}
+#lobby .code.hall{font-size:24px;letter-spacing:.04em}
+#lobby input.hall{text-transform:none;letter-spacing:0;width:auto;flex:1;min-width:0}
 #lobby label{color:#e8c9a0;flex:1;display:flex;gap:10px;align-items:center}
 #lobby label input{flex:1;min-width:0;text-transform:none;letter-spacing:0}
 #lobby .fresh{margin:0 0 6px;font-size:14px}
@@ -69,6 +73,8 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
+const codeClass = (code) => (HALL.test(code) ? 'code hall' : 'code');
+
 export class Lobby {
   constructor(scene) {
     this.scene = scene;
@@ -98,16 +104,65 @@ export class Lobby {
   get last() {
     try {
       const { code, kind, token, at } = JSON.parse(localStorage.getItem(LAST)) ?? {};
-      return /^[A-Z]{4}$/.test(code) && typeof token === 'string' && Date.now() - at < KEPT_FOR ? { code, kind, token } : null;
+      return (/^[A-Z]{4}$/.test(code) || HALL.test(code)) && typeof token === 'string' && Date.now() - at < KEPT_FOR ? { code, kind, token } : null;
     } catch { return null; }
   }
   /** They are in this one now. */
   remember({ code, token }, kind) { try { localStorage.setItem(LAST, JSON.stringify({ code, kind, token, at: Date.now() })); } catch { /* private mode */ } }
 
+  /** The lasting rooms made on this device, with their keys: { code, key }. */
+  get halls() { try { const all = JSON.parse(localStorage.getItem(HALLS)) ?? []; return Array.isArray(all) ? all.filter((h) => HALL.test(h?.code) && typeof h.key === 'string') : []; } catch { return []; } }
+  set halls(all) { try { localStorage.setItem(HALLS, JSON.stringify(all)); } catch { /* private mode */ } }
+
+  /** Making one, and what there is to do with each. Not for everybody yet: see secret.js. */
+  hallMenu(problem = '') {
+    this.escape = () => this.menu();
+    const row = (...kids) => el('div', { className: 'row' }, ...kids), { halls } = this;
+    const name = el('input', { className: 'hall', maxLength: 16, placeholder: "Gabe's castle", autocomplete: 'off', spellcheck: false });
+    name.setAttribute('aria-label', 'Name of the room');
+    name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); this.build(name.value); } };
+    this.panel('Lasting rooms', ...(problem ? [el('p', { textContent: problem })] : []),
+      ...halls.flatMap(({ code, key }) => {
+        const gone = this.button('Delete', () => {
+          if (gone.textContent === 'Delete') { gone.textContent = 'Really?'; return; }
+          this.raze(code, key);
+        });
+        return [el('p', { className: 'code hall', textContent: code }), row(this.button('Open', () => this.join(code), true), this.copyButton(`${serverUrl()}/?room=${code}`), gone)];
+      }),
+      ...(has('hall') ? [el('p', { className: 'fresh', textContent: 'A new one, with the arena and weather you have chosen. Anybody with its link can come in, for as long as somebody does every month.' }), row(name, this.button('Make it', () => this.build(name.value)))] : []),
+      row(this.button('Back', () => this.menu())));
+  }
+
+  async build(name) {
+    if (!name.trim()) return this.hallMenu('Give it a name first.');
+    this.busy('Raising the walls...');
+    const ticket = this.ticket = {};
+    try {
+      const r = await fetch(`${serverUrl()}/api/hall`, { method: 'POST', body: JSON.stringify({ word: wordFor('hall'), name, weather: this.scene.forecast, arena: this.scene.venue }) });
+      if (!r.ok) throw new Error(r.status);
+      const { code, key } = await r.json();
+      this.halls = [...this.halls, { code, key }]; // whatever they have gone on to do, they have the key
+      if (this.ticket === ticket && this.isOpen) this.hallMenu();
+    } catch { if (this.ticket === ticket) this.hallMenu('That did not work. Try another name.'); }
+  }
+
+  /** Down it comes, for everybody. */
+  async raze(code, key) {
+    this.busy(`Deleting ${code}...`);
+    const ticket = this.ticket = {};
+    try {
+      const r = await fetch(`${serverUrl()}/api/hall/${code}/close`, { method: 'POST', body: JSON.stringify({ key }) });
+      const { kind } = r.ok ? {} : await (await fetch(`${serverUrl()}/api/room/${code}`)).json();
+      if (kind) throw new Error('still there');
+      this.halls = this.halls.filter((h) => h.code !== code);
+      if (this.ticket === ticket) this.hallMenu(`${code} is gone.`);
+    } catch { if (this.ticket === ticket) this.hallMenu('Could not delete it. Try again.'); }
+  }
+
   /** Offers the way back to it on `row`, once the server says it is still there. */
   async wayBack(row, code) {
     const { last } = this;
-    if (!last || code) return;
+    if (!last || code || this.halls.some((h) => h.code === last.code)) return;
     try {
       const { kind } = await (await fetch(`${serverUrl()}/api/room/${last.code}`)).json();
       if (kind !== last.kind || !row.isConnected) return;
@@ -174,7 +229,8 @@ export class Lobby {
   menu(problem = '', code = '') {
     this.escape = () => this.close();
     if (!serverUrl()) return this.panel('Play online', el('p', { textContent: 'This copy is a file on your computer. Open the game from its web address to play online.' }), el('div', { className: 'row' }, this.button('Back', () => this.close())));
-    const input = el('input', { maxLength: 4, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: code.slice(0, 4).toUpperCase() });
+    const hall = HALL.test(code.toLowerCase());
+    const input = el('input', { className: hall ? 'hall' : '', maxLength: 21, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: hall ? code.toLowerCase() : code.slice(0, 4).toUpperCase() });
     input.setAttribute('aria-label', 'Room code');
     const name = el('input', { maxLength: 10, placeholder: 'Your name', autocomplete: 'off', spellcheck: false, value: this.name });
     name.oninput = () => { this.name = name.value; };
@@ -199,7 +255,7 @@ export class Lobby {
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
       el('div', { className: 'sides' },
-        el('div', {}, back, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), el('p', { className: 'fresh', textContent: 'Or a new room:' }), row(arena, weather), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, back, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), el('p', { className: 'fresh', textContent: 'Or a new room:' }), row(arena, weather), row(create, cup), ...(has('hall') || this.halls.length ? [row(this.button('Lasting rooms', () => this.hallMenu()))] : []), row(this.button('Back', () => this.close()))),
         el('div', {}, shelf)));
     this.root.firstChild.classList.add('wide');
   }
@@ -228,8 +284,8 @@ export class Lobby {
   }
 
   async join(text) {
-    const code = text.trim().toUpperCase();
-    if (!/^[A-Z]{4}$/.test(code)) return this.menu('A room code is four letters.');
+    const typed = text.trim(), code = HALL.test(typed.toLowerCase()) ? typed.toLowerCase() : typed.toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code) && !HALL.test(code)) return this.menu('A room code is four letters.');
     this.busy(`Joining ${code}...`);
     const ticket = this.ticket = {};
     try {
@@ -347,9 +403,9 @@ export class Lobby {
     copy.className = 'main';
     const quit = () => { this.cancel(''); this.menu(); }, yard = this.scene.online?.kind === 'yard';
     this.escape = yard ? () => this.close() : quit;
-    const practise = this.button(yard ? 'Keep practising' : 'Practice', () => (yard ? this.close() : this.pending?.practise()));
-    this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: 'code', textContent: code }),
-      el('p', { textContent: link }), el('p', { textContent: `First to three rounds.${sky(state)} Practise on the straw dummy until they come.` }),
+    const practise = this.button(yard ? 'Keep practicing' : 'Practice', () => (yard ? this.close() : this.pending?.practise()));
+    this.panel('Waiting for a challenger', ...(note ? [el('p', { textContent: note })] : []), el('p', { className: codeClass(code), textContent: code }),
+      el('p', { textContent: link }), el('p', { textContent: `First to three rounds.${sky(state)} Practice on the straw dummy until they come.` }),
       el('div', { className: 'row' }, copy, practise, this.button(yard ? 'Leave' : 'Cancel', quit)));
   }
 
@@ -361,7 +417,7 @@ export class Lobby {
     const cup = online instanceof Cup, watching = online.kind === 'watch', link = `${serverUrl()}/?room=${online.code}`;
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
       el('p', { textContent: cup ? 'You forfeit, and a bot takes your place.' : watching ? 'You can come back with the same code.' : 'The fight does not pause.' }),
-      ...(cup ? [] : [el('p', { className: 'code', textContent: online.code }), el('div', { className: 'row' }, this.copyButton(link))]),
+      ...(cup ? [] : [el('p', { className: codeClass(online.code), textContent: online.code }), el('div', { className: 'row' }, this.copyButton(link))]),
       ...(watching && online.coin ? [el('div', { className: 'row' }, this.button(online.inLine < 0 ? 'Put a coin down to be next' : 'Take my coin back', () => { online.coin(); this.close(); }))] : []),
       ...(cup || watching ? [] : [el('div', { className: 'row' }, this.button('Give up my place and watch', () => { online.send({ t: 'down' }); this.close(); }))]),
       el('div', { className: 'row' }, this.button(watching ? 'Keep watching' : 'Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),

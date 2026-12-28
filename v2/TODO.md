@@ -27,6 +27,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 - **Notifications, matching, then an app,** in that order. Each step is of use without the next, and nearly all of it carries over.
   1. *Tell me when someone joins my room.* iPhones allow this for a web app on the Home Screen (iOS 16.4 on), once the player has tapped to
      allow it. No accounts: the server keeps that phone's push address with the room.
+     Lasting rooms (`server/hall.js`) are what it is for. Still to come for those: moving the key to another device, putting somebody out, and talking while nobody is fighting.
   2. *Play a stranger.* A queue on the server. The hard part is enough people being there at once, which is what step 1 is for.
   3. *Apps for iOS and Android,* once the rules have settled: the same game wrapped with Capacitor, with its files built in, plus push,
      haptics and invite links that open it. Apple turns away bare websites, so those extras matter; check its rules at the time.

@@ -3,15 +3,17 @@ import { DurableObject } from 'cloudflare:workers';
 import { KEEP, admit, isCode, newCode } from '../server/room.js';
 import { Cup } from '../server/cup.js';
 import { Ring } from '../server/ring.js';
+import { HALL_KEEP, digest, hallName, isHall, mayBuild, newKey, said, shut } from '../server/hall.js';
 
 export class DuelRoom extends DurableObject {
-  async open(code, wounds, kind, weather, arena) {
+  /** `lock`: for a hall, the hash of its key. */
+  async open(code, wounds, kind, weather, arena, lock = null) {
     if (await this.wake()) return false;
     if (kind === 'cup') {
       this.room = new Cup(code, wounds, () => { this.room = null; clearTimeout(this.unused); }, weather, arena);
       this.unused = setTimeout(() => { if (this.room?.empty) this.room = null; }, 60000);
     } else {
-      this.asked = { code, wounds, weather, arena };
+      this.asked = { code, wounds, weather, arena, ...(lock && { lock }) };
       this.room = this.ring();
       await this.keep();
     }
@@ -24,7 +26,8 @@ export class DuelRoom extends DurableObject {
   ring() { const { code, wounds, weather, arena } = this.asked; return new Ring(code, wounds, () => this.ctx.waitUntil(this.keep()), weather, arena); }
 
   async keep() {
-    const until = Date.now() + KEEP;
+    if (!this.asked) return; // it has been closed for good
+    const until = Date.now() + (this.asked.lock ? HALL_KEEP : KEEP);
     await this.ctx.storage.put('room', { ...this.asked, until });
     await this.ctx.storage.setAlarm(until);
   }
@@ -40,16 +43,27 @@ export class DuelRoom extends DurableObject {
     return this.room;
   }
 
+  /** For whoever has the key. False if this is not it. */
+  async close(key) {
+    await this.wake();
+    if (!this.asked?.lock || (await digest(key)) !== this.asked.lock) return false;
+    if (this.room) shut(this.room);
+    this.room = this.asked = null;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    return true;
+  }
+
   async alarm() {
     if (this.room && !this.room.empty) return this.keep();
-    this.room = null;
+    this.room = this.asked = null;
     await this.ctx.storage.deleteAll();
   }
 
   async kind() { return (await this.wake())?.kind ?? null; }
 
   async fetch(request) {
-    await this.wake();
+    if (await this.wake() && this.asked?.lock) await this.keep(); // each visit gives it another month
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
     if (admit(this.room, server, new URL(request.url).searchParams)) {
@@ -77,10 +91,22 @@ export default {
       }
       return new Response('busy', { status: 503, headers: CORS });
     }
-    const asked = url.pathname.match(/^\/api\/room\/([A-Z]{4})$/)?.[1];
-    if (asked) return Response.json({ kind: isCode(asked) ? await env.ROOMS.getByName(asked).kind() : null }, { headers: CORS });
-    const code = url.pathname.match(/^\/ws\/([A-Z]{4})$/)?.[1];
-    if (code && isCode(code)) {
+    if (url.pathname === '/api/hall' && request.method === 'POST') {
+      const { word, name, weather, arena } = await said(request), code = hallName(name), key = newKey();
+      if (!(await mayBuild(word))) return new Response('no', { status: 403, headers: CORS });
+      if (!code) return new Response('no name', { status: 400, headers: CORS });
+      const made = await env.ROOMS.getByName(code).open(code, true, 'duel', String(weather ?? 'none'), String(arena ?? 'village'), await digest(key));
+      return made ? Response.json({ code, key }, { headers: CORS }) : new Response('busy', { status: 503, headers: CORS });
+    }
+    const closing = url.pathname.match(/^\/api\/hall\/([a-z0-9-]+)\/close$/)?.[1];
+    if (closing && request.method === 'POST') {
+      const { key } = await said(request), done = isHall(closing) && await env.ROOMS.getByName(closing).close(String(key));
+      return new Response(done ? 'closed' : 'no', { status: done ? 200 : 403, headers: CORS });
+    }
+    const asked = url.pathname.match(/^\/api\/room\/([A-Za-z0-9-]+)$/)?.[1];
+    if (asked) return Response.json({ kind: isCode(asked) || isHall(asked) ? await env.ROOMS.getByName(asked).kind() : null }, { headers: CORS });
+    const code = url.pathname.match(/^\/ws\/([A-Za-z0-9-]+)$/)?.[1];
+    if (isCode(code) || isHall(code)) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
       return env.ROOMS.getByName(code).fetch(request);
     }

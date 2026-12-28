@@ -32,12 +32,12 @@ export class Online {
   dropped(code) {
     const now = performance.now();
     this.lostAt ??= now;
-    const refused = { 4003: 'That room is full.', 4004: 'No room with that code.', 4005: 'The game has been updated. Everyone reload the page, then make a new room.' }[code];
+    const refused = { 4003: 'That room is full.', 4004: 'No room with that code.', 4006: 'That room has been closed.', 4005: 'The game has been updated. Everyone reload the page, then make a new room.' }[code];
     // Once seated, keep trying: phones drop the connection whenever the page is hidden.
     if (this.seated && !this.ended && !refused && now - this.lostAt < this.patience) {
       this.ui.status('Connection lost. Reconnecting...');
       this.retry = setTimeout(() => this.connect(), 700);
-    } else this.end(refused && !this.match ? refused : this.seated ? 'The connection was lost.' : 'Could not reach the server.');
+    } else this.end(refused && (!this.match || code === 4006) ? refused : this.seated ? 'The connection was lost.' : 'Could not reach the server.');
   }
 
   receive(m) {
