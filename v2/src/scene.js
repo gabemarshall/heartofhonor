@@ -1093,6 +1093,13 @@ export class DuelScene extends Phaser.Scene {
     this.weather.set(this.forecast);
   }
 
+  /** To the practice menu, with the old master across from them. */
+  meetMaster() {
+    this.sparrer = SPARRERS.length;
+    this.remember(true);
+    this.openPractice();
+  }
+
   leavePractice() {
     if (this.worn[1] === MASTER) { this.dress(); this.knights.forEach((k) => k.celebrate(true)); }
     this.setArena();

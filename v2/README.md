@@ -237,6 +237,8 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
 - **Nothing pops up in an open room.** An invite link goes straight in (whoever has not said what they are called gets a name from `NAMELESS`). With a place free you have it; with two already fighting you watch. With no
   fight on, everybody has the yard and a straw dummy to themselves, the others stand along the street and can be talked to, and the marshal comes over to say so (`practise` and `host` in `src/online/ring.js`).
   The panel with the link and who is here opens only when asked for. A place is never kept for somebody who has gone, unless a fight is on.
+- The box for a code also takes a lasting room's name, or a whole link however it was copied, and whatever else can be said on the address (`src/online/entry.js`), as a game on a phone's
+  Home Screen has no address bar.
 - The room's code is always on the screen, and in the panel for leaving, with its link. An open room is kept for 12 hours after the last of them has gone (`KEEP` in `server/room.js`), and
   *Play online* offers whoever was in it the way back, to their own place if it is still being held (`wayBack` in `src/online/lobby.js`). On Cloudflare only what was asked for is written
   down, not the fight. A tournament is not kept.

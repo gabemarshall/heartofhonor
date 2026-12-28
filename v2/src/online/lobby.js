@@ -4,13 +4,13 @@ import { Ring } from './ring.js';
 import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, portrait } from '../livery.js';
 import { placeName } from '../realms/realms.js';
-import { has, wordFor } from '../secret.js';
+import { has, opens, tell, wordFor } from '../secret.js';
+import { HALL, reads, roomIn } from './entry.js';
 import { LETTERS } from '../look.js';
 
 /** What the room was asked for, if it was anything. */
 const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Arena: ${placeName(venue)}.` : '') + (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
 
-const HALL = /^[a-z0-9]+(-[a-z0-9]+)*-[a-z]{4}$/; // as in server/hall.js
 const HALLS = 'heart-of-honor-halls', LAST = 'heart-of-honor-room', KEPT_FOR = 24 * 3600e3;
 
 const u = (n) => `calc(var(--u)*${n})`;
@@ -126,7 +126,7 @@ export class Lobby {
   get last() {
     try {
       const { code, kind, token, at } = JSON.parse(localStorage.getItem(LAST)) ?? {};
-      return (/^[A-Z]{4}$/.test(code) || HALL.test(code)) && typeof token === 'string' && Date.now() - at < KEPT_FOR ? { code, kind, token } : null;
+      return roomIn(code) === code && typeof token === 'string' && Date.now() - at < KEPT_FOR ? { code, kind, token } : null;
     } catch { return null; }
   }
   /** They are in this one now. */
@@ -264,8 +264,10 @@ export class Lobby {
     this.escape = () => this.close();
     if (!serverUrl()) return this.panel('Play online', el('p', { textContent: 'This copy is a file on your computer. Open the game from its web address to play online.' }), el('div', { className: 'row' }, this.button('Back', () => this.close())));
     const hall = HALL.test(code.toLowerCase());
-    const input = el('input', { className: hall ? 'hall' : '', maxLength: 21, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: hall ? code.toLowerCase() : code.slice(0, 4).toUpperCase() });
+    const input = el('input', { className: hall ? 'hall' : '', maxLength: 200, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', value: hall ? code.toLowerCase() : code.slice(0, 4).toUpperCase() });
     input.setAttribute('aria-label', 'Room code');
+    input.setAttribute('autocorrect', 'off');
+    input.oninput = () => input.classList.toggle('hall', input.value.length > 4); // more than a code: a name, or a link
     const name = el('input', { maxLength: 10, placeholder: 'Your name', autocomplete: 'off', spellcheck: false, value: this.name });
     name.oninput = () => { this.name = name.value; };
     name.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
@@ -320,8 +322,10 @@ export class Lobby {
   }
 
   async join(text) {
-    const typed = text.trim(), code = HALL.test(typed.toLowerCase()) ? typed.toLowerCase() : typed.toUpperCase();
-    if (!/^[A-Z]{4}$/.test(code) && !HALL.test(code)) return this.menu('A room code is four letters.');
+    const { room: code, word } = reads(text, opens), what = word && tell(word);
+    if (!code && what === 'hall') return this.hallMenu();
+    if (!code && what === 'master') { this.close(); this.scene.meetMaster(); return; }
+    if (!code) return this.menu('A room code is four letters.');
     this.busy(`Joining ${code}...`);
     const ticket = this.ticket = {};
     try {

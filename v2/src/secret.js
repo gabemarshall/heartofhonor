@@ -8,6 +8,15 @@ export const hash = (word) => [...word].reduce((h, c) => Math.imul(h ^ c.charCod
 export const opens = (word) => WORDS[hash(word.trim().toLowerCase())] ?? null;
 
 let open = {}; // what there is, and the word it was opened with
+/** Opens whatever `word` opens, until this tab is closed. Says what that was, or null. */
+export function tell(word) {
+  const what = opens(word);
+  if (!what) return null;
+  open = { ...open, [what]: word.trim().toLowerCase() };
+  try { sessionStorage.setItem(KEY, JSON.stringify(open)); } catch { /* until the page is, then */ }
+  return what;
+}
+
 /** Looks at the address, and takes the word off it so that it is not passed on by accident. */
 export function knock() {
   try {
@@ -16,9 +25,8 @@ export function knock() {
     if (word !== null) {
       here.searchParams.delete('yard');
       history.replaceState(history.state, '', here);
-      if (opens(word)) sessionStorage.setItem(KEY, JSON.stringify({ ...open, [opens(word)]: word.trim().toLowerCase() }));
+      tell(word);
     }
-    open = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
   } catch { /* no storage: then not today */ }
 }
 export const has = (what) => Object.hasOwn(open ?? {}, what);
