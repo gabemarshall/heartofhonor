@@ -1,9 +1,9 @@
 // A fight that others can watch. The server passes on both players' buttons, each marked with whose they are (`seat`), and
 // a watcher replays them. Used by open rooms (ring.js) and tournaments (cup.js). `kind` is 'duel' or 'watch', or null between fights.
 import { Online, TICK } from './fight.js';
-import { decode } from './rollback.js';
+import { LATE, decode } from './rollback.js';
 
-const BUFFER = 8;    // ticks a watcher stays behind, to hide uneven arrival
+const BUFFER = 18;   // ticks a watcher stays behind, to hide uneven arrival. They have nothing to press, so it costs them nothing
 
 export class Table extends Online {
   /** Whether the server still has this fight on. */
@@ -73,7 +73,7 @@ export class Table extends Online {
       this.acc = 0;
       return 1;
     }
-    this.acc += Math.min(dt, 100) * (behind > 45 ? 1.5 : behind > BUFFER * 2 ? 1.08 : behind < BUFFER / 2 && this.live ? 0.92 : 1);
+    this.acc += Math.min(dt, LATE) * (behind > BUFFER * 4 ? 1.5 : behind > BUFFER * 1.7 ? 1.05 : behind < BUFFER / 2 && this.live ? 0.95 : 1);
     while (this.acc >= TICK && !this.over) {
       if (this.tick >= this.ready) { this.acc = 0; break; }
       this.acc -= TICK;

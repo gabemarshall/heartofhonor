@@ -1,6 +1,6 @@
 // One online fight between two people: the connection, the clock and the buttons. The rooms it happens in build on this (table.js).
 import { Duel } from '../combat.js';
-import { Rollback } from './rollback.js';
+import { LATE, Rollback, pace } from './rollback.js';
 import { clean } from './chat.js';
 import { Halt } from './halt.js';
 
@@ -8,7 +8,6 @@ import { Halt } from './halt.js';
 const BUILD = import.meta.env.VITE_BUILD ?? 'dev';
 
 export const TICK = 1000 / 60;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export const serverUrl = () => (import.meta.env.VITE_SERVER || (location.protocol.startsWith('http') ? location.origin : '')).replace(/\/$/, '');
@@ -184,10 +183,9 @@ export class Online {
     const { scene, session } = this;
     let drawn = 0;
     session.settle().forEach((e) => this.show(e));
-    // The player who is ahead eases off, so both wait on the wire equally.
+    // The player who is ahead eases off, and the other hurries a little.
     this.lead += (session.tick - (session.remote.length - session.delay) - this.lead) * 0.05;
-    const ahead = (this.lead - this.theirLead) / 2;
-    this.acc += Math.min(dt, 100) * (ahead > 0.5 ? 1 - clamp(ahead * 0.03, 0, 0.15) : 1);
+    this.acc += Math.min(dt, LATE) * pace((this.lead - this.theirLead) / 2);
     while (this.acc >= TICK && !this.over) {
       if (this.halt.pausing) { this.acc = 0; this.buttons(); break; } // presses do not wait for the fight to resume
       if (!session.canAdvance) { this.acc = 0; session.stats.stalls++; this.stalled += dt; break; }

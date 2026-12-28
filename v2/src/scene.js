@@ -45,6 +45,7 @@ import { CREDITS, ORIGIN } from './credits.js';
 import { HELP } from './help.js';
 import { Lobby } from './online/lobby.js';
 import { addTouch } from './online/touch.js';
+import { warm } from './warm.js';
 import { addCheer } from './online/cheer.js';
 import { Chat } from './online/chat.js';
 import { LIFT, canFill } from './phone.js';
@@ -240,6 +241,7 @@ export class DuelScene extends Phaser.Scene {
     this.lobby = new Lobby(this);
     addTouch(this);
     addCheer(this);
+    warm(this);
   }
 
   // ---- places ----

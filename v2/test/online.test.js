@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duel } from '../src/combat.js';
 import { STAND_INS, STYLES, atLevel, makeBot } from '../src/bots.js';
-import { MAX_INPUT, Rollback, decode, encode, hashState, save } from '../src/online/rollback.js';
+import { MAX_INPUT, Rollback, decode, encode, hashState, pace, save } from '../src/online/rollback.js';
 import * as trig from '../src/trig.js';
 import * as server from '../server/room.js';
 import { Ring } from '../server/ring.js';
+
+const TICKS = 1000 / 60;
 
 test('every button survives the wire', () => {
   for (const b of [{ left: true }, { right: true }, { up: true }, { down: true }, { dodge: true }, { cry: true }, { upHeld: true }, { sprint: 1 }, { sprint: -1 }, { attack: 2 }, { attack: true, sprint: -1, right: true }]) {
@@ -95,4 +97,33 @@ test('only matching versions of the game may meet', () => {
   assert.equal(b.code, 4005);
   assert.equal(server.admit(room, c, q('c', 'one')), true);
   assert.equal(server.admit(null, b, q('b', 'one')), false);
+});
+
+test('a phone whose Wi-Fi dozes for a moment does not hold up the fight', () => {
+  // Both sides as fight.js plays them, on a clock of our own: 60 frames a second, 25 ms of wire, and once nothing gets out of one of them for 300 ms.
+  const sides = [0, 1].map((side) => {
+    const duel = new Duel({ wounds: true });
+    duel.setPhase('fight');
+    return { s: new Rollback(duel, side), bot: makeBot(side, 4 + side, 'aggressive'), acc: 0, lead: 0, theirs: 0, sent: 0, log: [] };
+  });
+  const wire = [];
+  for (let f = 0; f < 900; f++) {
+    const now = f * TICKS;
+    for (const m of wire.filter((w) => w.at <= now && !w.done)) { m.done = true; assert.ok(sides[m.to].s.receive(m.from, m.v)); sides[m.to].theirs = m.lead; }
+    sides.forEach((p, side) => {
+      p.s.settle();
+      p.lead += (p.s.tick - (p.s.remote.length - p.s.delay) - p.lead) * 0.05;
+      p.acc += TICKS * pace((p.lead - p.theirs) / 2);
+      while (p.acc >= TICKS - 1e-6) {
+        if (!p.s.canAdvance) { p.acc = 0; break; }
+        p.acc -= TICKS;
+        p.s.advance(p.bot(p.s.duel));
+      }
+      const dozing = side === 1 && now > 6000 && now < 6300;
+      wire.push({ at: (dozing ? 6300 : now) + 25, to: 1 - side, from: p.sent, v: p.s.local.slice(p.sent), lead: p.lead });
+      p.sent = p.s.local.length;
+      p.log.push(p.s.tick);
+    });
+  }
+  for (const { log } of sides) for (let f = 300; f < 899; f++) assert.ok(f < 330 || log[f] - log[f - 30] >= 27, `at ${f}: ${log[f] - log[f - 30]} ticks in 30 frames`);
 });

@@ -235,6 +235,9 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
 - Anyone watching also has a button on each side (or the left and right arrows), to cheer for that knight without typing. Nearly half the time it
   is something rude about the other one instead. It counts as talking, so it has the same three seconds' wait. The lines are in `src/online/cheer.js`.
 - There is no slow motion online: it would pull the two machines apart.
+- Nobody should be able to see the connection. A fight runs up to 0.3 s ahead of the other's buttons before it has to stop (`LIMIT`), a machine that was busy for a moment makes up
+  the time (`LATE`), and the two are brought level without ever running more than 5% fast or slow (`pace`, all in `src/online/rollback.js`). Those watching are 0.3 s behind.
+- What the graphics card has to prepare is prepared on the title screen (`src/warm.js`). Phaser would do it when first wanted, and online everybody waits for whoever is held up.
 
 **Changing the combat without breaking online:** both players' machines run the whole duel and send only button presses, so
 they must agree to the last bit. In `combat.js` keep all state in plain data on the duel, and use no `Math.random`, no clocks,

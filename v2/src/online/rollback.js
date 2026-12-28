@@ -33,8 +33,17 @@ export function hashState(state) {
 // Things that must never be shown on a guess and then taken back.
 const FINAL = new Set(['hit', 'bled', 'wound', 'glance', 'clonk', 'over', 'match', 'ready', 'fight', 'splat']);
 
+/** How far the fight may run ahead of the other side's buttons, in ticks: three tenths of a second. Phones let their Wi-Fi doze for about that long now and
+ *  then, and stopping for it stops everybody. A wrong guess that old may show as a small jump, which is less to notice than the whole fight standing still. */
+export const LIMIT = 18;
+/** The longest a machine can have been busy, in ms, and still make up all of the time it lost. Its rival has gone on without it, and would have to wait. */
+export const LATE = 300;
+/** How fast to run, for whoever is `ahead` by so many ticks (or behind, if it is less than nothing) so that both wait on the wire equally. Never far enough
+ *  from full speed for anyone to see. */
+export const pace = (ahead) => (Math.abs(ahead) > 0.5 ? 1 - Math.max(-0.05, Math.min(0.05, ahead * 0.02)) : 1);
+
 export class Rollback {
-  constructor(duel, side, { delay = 2, limit = 10, hashEvery = 60 } = {}) {
+  constructor(duel, side, { delay = 2, limit = LIMIT, hashEvery = 60 } = {}) {
     Object.assign(this, { duel, side, delay, limit, hashEvery });
     this.tick = 0;                          // next tick to simulate
     this.local = new Array(delay).fill(0);  // our buttons, by tick
