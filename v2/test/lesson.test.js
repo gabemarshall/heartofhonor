@@ -61,6 +61,22 @@ test('they say what was wrong with it', () => {
   assert.deepEqual(heard.slice(0, 2), ['begin', 'waiting']);
 });
 
+test('whoever moves their guard against the counter, instead of thrusting, is told so the first time', () => {
+  const first = (press) => {
+    const l = new Lesson(lucky());
+    let done = null;
+    for (let i = 0; i < 400 && !done; i++) {
+      const { pupil: p, master: m } = l, now = p.state === 'stagger' && m.state === 'windup' && m.len - m.t === 2;
+      done = l.step({ attack: i === 60 ? 1 : 0, ...(now && press) }).find((e) => e.type === 'master' && i > 60);
+    }
+    return done.what;
+  };
+  assert.equal(first({ down: true }), 'steered');
+  assert.equal(first({ up: true }), 'steered');
+  assert.equal(first({ down: true, attack: 1 }), 'turned', 'and it does no harm to do both');
+  assert.equal(first({}), 'again');
+});
+
 test('whatever is pressed, nobody is hurt or winded, no stick is let go of, and it never ends', () => {
   const l = new Lesson(lucky(9)), rnd = lucky(77);
   let held = {};

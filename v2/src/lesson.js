@@ -23,7 +23,7 @@ export class Lesson extends Duel {
 
   constructor(luck = Math.random) {
     super({ wounds: true });
-    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, late: 0, lead: 0, opened: false });
+    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, steered: false, late: 0, lead: 0, opened: false });
     Object.assign(this.master, { bare: true, flung: true }); // they never bother with a helmet
     this.setPhase('fight');
   }
@@ -36,7 +36,11 @@ export class Lesson extends Duel {
 
   step(input = NO_INPUT) {
     const { pupil } = this, was = pupil.state;
-    if (was === 'stagger') this.presses += Number(input.attack ?? 0);
+    if (was === 'stagger') {
+      this.presses += Number(input.attack ?? 0);
+      // Up or down, as they would against any other thrust. But their stick has been knocked aside, and it does nothing.
+      if ((input.up || input.down) && ['windup', 'strike'].includes(this.master.state)) this.steered = true;
+    }
     const out = super.step({ ...input, upHeld: false }, this.think());
     this.watch(input);
     return out;
@@ -105,7 +109,7 @@ export class Lesson extends Duel {
     }
     for (const e of [...this.events]) {
       if (e.type === 'windup' && e.who === 0) this.quiet = 0;
-      if (e.type === 'parry' && e.who === 1) Object.assign(this, { plan: null, presses: 0, late: 0 });
+      if (e.type === 'parry' && e.who === 1) Object.assign(this, { plan: null, presses: 0, steered: false, late: 0 });
       if (e.type === 'foil' && e.who === 0) this.turned();
       if (e.type === 'tap' && e.who === 0 && e.from === 'stagger') this.missedIt(e);
       else if (e.type === 'tap' && e.who === 0) this.say('again');
@@ -131,6 +135,7 @@ export class Lesson extends Duel {
     if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.say(`stage${this.stage}`); }
     else if (this.presses > 2) this.say('mashed');
     else if (foil !== null) this.say('soon');
+    else if (this.steered) this.say('steered');
     else this.late = 16;
   }
 
@@ -177,6 +182,7 @@ export const WORDS = {
   waiting: ['Well?', 'I am not getting younger.', 'Come on, then.'],
   soon: ['Too soon.', 'Soon. Wait for it.', 'Too early.'],
   late: ['Late.', 'Too late.', 'A breath too late.'],
+  steered: ['Not your guard. Thrust.', 'Do not guard it. Thrust.'],
   mashed: ['Once. Only once.', 'One thrust, not five.'],
   again: ['Again.', 'Once more.', 'Up. Again.'],
   how: ['Thrust into it, as it lands.', 'Meet it. The last instant.'],
