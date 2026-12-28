@@ -113,7 +113,7 @@ export class Lesson extends Duel {
       if (e.type === 'foil' && e.who === 0) this.turned();
       if (e.type === 'tap' && e.who === 0 && e.from === 'stagger') this.missedIt(e);
       else if (e.type === 'tap' && e.who === 0) this.say('again');
-      if (e.type === 'tap' && e.who === 1) this.say('touched');
+      if (e.type === 'tap' && e.who === 1) this.say('touched', { glad: true });
     }
     if (this.quiet > PATIENCE && pupil.state === 'guard') this.say('waiting');
   }
@@ -124,15 +124,15 @@ export class Lesson extends Duel {
     this.best = Math.max(this.best, this.run);
     const { stage } = this, more = this.run % UP === 0 && stage < STAGES.length - 1;
     if (more) this.stage++;
-    // In the middle of a good run the sticks do the talking.
-    if (more) this.say(`stage${this.stage}`); else if (this.run === 1 || this.run % 5 === 0) this.say('turned');
+    // Every one of the first few is worth a shout. In the middle of a long run the sticks do most of the talking.
+    if (more) this.say(`stage${this.stage}`, { glad: true }); else if (this.run < 4 || this.run % 3 === 0) this.say(this.run >= 6 ? 'run' : 'turned', { glad: true });
     if (this.luck() < STAGES[this.stage].lead) this.lead = LEAD;
   }
 
   missedIt({ foil }) {
     this.run = 0;
     this.missed++;
-    if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.say(`stage${this.stage}`); }
+    if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.say(`back${this.stage}`); }
     else if (this.presses > 2) this.say('mashed');
     else if (foil !== null) this.say('soon');
     else if (this.steered) this.say('steered');
@@ -186,11 +186,16 @@ export const WORDS = {
   mashed: ['Once. Only once.', 'One thrust, not five.'],
   again: ['Again.', 'Once more.', 'Up. Again.'],
   how: ['Thrust into it, as it lands.', 'Meet it. The last instant.'],
-  turned: ['Good.', 'Yes.', 'There.', 'Like that.'],
-  touched: ['Ha! Good.', 'You got me.', 'Hm. Sharp.'],
-  stage0: ['Low again.', 'Back to the low one.'],
-  stage1: ['Now the middle.', 'The middle one is slower.'],
-  stage2: ['Now high. Wait for it.', 'High. Slowest of all.'],
-  stage3: ['Now any of them.', 'Watch my hands.'],
-  stage4: ['Now I stop being kind.', 'Now I may keep you waiting.'],
+  turned: ["Yes! That's it!", 'There it is!', 'Ha! Perfect!', 'Beautiful!', 'Just like that!', 'Yes! Again!'],
+  run: ['Look at you!', 'Do not stop now!', 'You have it!', 'Ha ha! Magnificent!', 'I can hardly keep up!'],
+  touched: ['Ha! You got me!', 'Oh! Sharp!', 'Well struck!'],
+  // Going back a step it is the same height, but he says it kindly.
+  back1: ['Back to the middle.', 'The middle again.'],
+  back2: ['Only the high one, then.', 'Just high. Wait for it.'],
+  back3: ['Let us slow down.', 'No tricks, this time.'],
+  back0: ['Low again.', 'Back to the low one.'],
+  stage1: ['Yes! Now the middle one.', 'Good! The middle. It is slower.'],
+  stage2: ['Yes! Now high. Wait for it.', 'Good! High. Slowest of all.'],
+  stage3: ['Splendid! Now any of them.', 'Ha! Now watch my hands.'],
+  stage4: ['Ha! No more being kind!', 'Wonderful! Now, no mercy!'],
 };

@@ -75,6 +75,7 @@ const file = (name) => PACKED?.[name] ?? name;
 const COLORS = [...LIVERIES, wearer(KING), wearer(MASTER)].map((l) => l.tint);
 
 // Who there is to practise on. All but the first are levels in bots.js.
+const CHIPS = ['#e6cf9c', '#c89a5e', '#a87c48'];
 const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard'];
 const HERALD = 2600; // ms a challenger is announced for
 // What to say each has to play with, by its number in seats.js.
@@ -129,9 +130,9 @@ export class DuelScene extends Phaser.Scene {
     this.buildScenery();
     this.dim = this.add.rectangle(0, 0, W, GROUND, 0x0d0b1e, 0.6).setOrigin(0).setScrollFactor(0); // so words read over the houses
     this.marshal = new Marshal(this, GROUND);
-    { // a practice stick, as long as a spear and held the same way
+    { // a practice stick, as long and as thin as a spear, darker where it is held
       const tex = this.textures.createCanvas('stick', 57, 3), c = tex.getContext();
-      [['#a87c48', 1, 0, 55, 1], ['#8a5f34', 0, 1, 57, 1], ['#e6cf9c', 52, 0, 4, 1], ['#cbb07c', 52, 1, 5, 1]].forEach(([dye, ...box]) => { c.fillStyle = dye; c.fillRect(...box); });
+      [['#a87c48', 0, 1, 57, 1], ['#8a5f34', 14, 1, 7, 1], ['#e6cf9c', 53, 1, 4, 1]].forEach(([dye, ...box]) => { c.fillStyle = dye; c.fillRect(...box); });
       tex.refresh();
     }
     this.dummy = new Dummy(this, GROUND);
@@ -160,6 +161,10 @@ export class DuelScene extends Phaser.Scene {
     });
     this.spurt = this.add.particles(0, 0, 'px', {
       speedX: { min: -28, max: 28 }, speedY: { min: -95, max: -45 }, gravityY: 280, lifespan: 700, tint: [0xff2a2a, 0xc41f1f, 0x7d1010], emitting: false,
+    });
+    this.chips = this.add.particles(0, 0, 'stalk', { // off a practice stick
+      speed: { min: 35, max: 110 }, angle: { min: 200, max: 340 }, gravityY: 260, lifespan: { min: 380, max: 700 }, rotate: { start: 0, end: 540 },
+      scaleX: { min: 0.4, max: 1 }, tint: CHIPS.map((c) => parseInt(c.slice(1), 16)), emitting: false,
     });
     this.dust = this.add.particles(0, 0, 'px', {
       speed: { min: 8, max: 30 }, angle: { min: 200, max: 340 }, lifespan: 380, tint: [0xb79a7a, 0x8a6a50], emitting: false,
@@ -1612,7 +1617,13 @@ export class DuelScene extends Phaser.Scene {
 
   /** Steel on steel: sparks, and the light they throw. A parry is the brightest. */
   strike(sparks, x, y) {
-    if (this.duel.lesson) { this.dust.explode(Math.ceil(sparks / 5), x, y); return; } // wood gives none
+    if (this.duel.lesson) { // wood gives none, but it splinters, and shivers in the hand
+      const hard = sparks / 34;
+      this.chips.explode(Math.round(9 * hard * hard), x, y);
+      this.ground.splash(x, Math.round(3 * hard * hard), 18, CHIPS);
+      this.knights.forEach((k) => k.jar(hard));
+      return;
+    }
     this.sparks.explode(sparks, x, y);
     this.light.flash(x, y, Math.min(1, 0.3 + sparks / 36));
   }
@@ -1804,11 +1815,10 @@ export class DuelScene extends Phaser.Scene {
         this.callout(e.who, 'Parry!');
         break;
       case 'foil': // no word of what it was: only the ring of it
-        if (lesson) { this.sfx.knock(1.3); this.strike(34, e.x, spotY); cam.shake(90, 0.005); this.slow = 140; break; }
-        this.play('hit', 0.9);
-        this.sfx.foil();
+        if (lesson) { if (e.who === 0) this.sfx.chime(); else this.sfx.knock(1.3); } // only the pupil's sings: it is what they came to learn
+        else { this.play('hit', 0.9); this.sfx.foil(); }
         this.strike(34, e.x, spotY);
-        cam.shake(130, 0.008);
+        cam.shake(130, lesson ? 0.005 : 0.008);
         this.slow = 140;
         break;
       case 'tap': // a stick across the ribs, and no harm done
@@ -1818,7 +1828,7 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(80, 0.004);
         break;
       case 'master':
-        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95 });
+        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95, ...(e.glad && { color: 0xffd84a }) });
         break;
       case 'wound':
         this.blood.explode(12, e.x, spotY);
@@ -1929,10 +1939,10 @@ export class DuelScene extends Phaser.Scene {
 
   /** Someone speaks: a fighter (`side`) or an onlooker (`by`). The words go where they go, and stay in the picture. `fan`: it is for whoever's flag
    *  they have, and in that colour. */
-  say(str, { side, by, on, fan = false, wait = 0, lasts = by ? 100 : 75 }) {
+  say(str, { side, by, on, color = null, fan = false, wait = 0, lasts = by ? 100 : 75 }) {
     if (side !== undefined && this.speech.some((s) => s.side === side && s.real)) return; // a person is speaking for them
     this.speech = this.speech.filter((s) => side === undefined || s.side !== side || (s.text.destroy(), false));
-    const text = this.text(0, 0, str, { color: (fan ? this.colors[{ theirs: 0, lords: 1 }[by.wore]] : by?.tint) ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
+    const text = this.text(0, 0, str, { color: color ?? (fan ? this.colors[{ theirs: 0, lords: 1 }[by.wore]] : by?.tint) ?? on?.tint ?? (on ? 0xfff0c0 : side === undefined ? 0xbfb0cc : 0xffb3a0) }).setVisible(false);
     text.setCenterAlign(); // for the marshal, who sometimes needs two lines
     if (on) this.speech.forEach((s) => { if (s.on) s.t = 9999; });
     this.speech.push({ text, side, by, on, lasts, t: -wait, half: text.width / 2 + 4 });

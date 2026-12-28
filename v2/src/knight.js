@@ -97,6 +97,7 @@ export class Knight {
   }
 
   reset() {
+    this.shiver = 0;      // ticks for which their stick is still shaking
     this.tilt = 0;
     this.drop = 0;
     this.off = null;      // where and when the helmet was knocked off someone who lived
@@ -123,6 +124,9 @@ export class Knight {
   show(move) {
     this.flourish = { move, at: this.clock };
   }
+
+  /** A wooden stick is struck, and hums. `hard`: 0 to 1. */
+  jar(hard) { this.shiver = Math.max(this.shiver, Math.round(30 * hard)); }
 
   /** Where the spear tip is, for sparks and glints. */
   tip() {
@@ -324,7 +328,9 @@ export class Knight {
     // Glide between guard heights; every other pose is snapped to.
     const glide = f.state === 'guard' && this.wonAt === null;
     this.tilt += (spear[2] - this.tilt) * (glide ? 1 - Math.pow(0.6, ticks) : 1);
-    this.spear.setPosition(x + spear[0] * this.dir, this.groundY + spear[1]).setRotation(this.tilt * DEG * this.dir);
+    this.shiver = Math.max(0, this.shiver - this.scene.game.loop.delta * 0.06); // by the clock, since the fight itself stands still for a moment
+    const shake = this.shiver ? 3.2 * (this.shiver / 30) * Math.sin(this.shiver * 1.9) : 0;
+    this.spear.setPosition(x + spear[0] * this.dir, this.groundY + spear[1]).setRotation((this.tilt + shake) * DEG * this.dir);
   }
 
   /** Helmet knocked off, a moment on dead legs, then flat on their back. */

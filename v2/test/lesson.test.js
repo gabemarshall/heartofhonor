@@ -52,6 +52,13 @@ test('it gets harder as it is learnt, and easier again for whoever is lost', () 
   assert.equal(l.stage, 0);
 });
 
+test('getting it right is praised, every time at first, and nothing else is', () => {
+  const { seen } = pupil(2), said = seen.filter((e) => e.type === 'master'), foils = seen.filter((e) => e.type === 'foil' && e.who === 0);
+  for (const f of foils.slice(0, 3)) assert.ok(said.some((e) => e.i === f.i && e.glad));
+  assert.ok(said.some((e) => e.what === 'run'));
+  assert.ok(pupil(12).seen.every((e) => !e.glad));
+});
+
 test('they say what was wrong with it', () => {
   const said = (early) => new Set(pupil(early).seen.filter((e) => e.type === 'master').map((e) => e.what));
   assert.ok(said(12).has('soon') && !said(12).has('turned'));
@@ -94,6 +101,6 @@ test('every word can be written, and a wrong word on the address opens nothing',
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const known = new Set([...font.matchAll(/char id="(\d+)"/g)].map((m) => String.fromCharCode(m[1])));
   for (const line of Object.values(WORDS).flat()) assert.ok(line.length <= 32 && [...line].every((c) => known.has(c)), line);
-  for (const s of STAGES.keys()) assert.ok(WORDS[`stage${s}`]);
+  for (const s of STAGES.keys()) assert.ok((s === 0 || WORDS[`stage${s}`]) && (s === STAGES.length - 1 || WORDS[`back${s}`]));
   for (const word of ['', 'master', 'yard', '1', 'constructor']) assert.equal(opens(word), null);
 });
