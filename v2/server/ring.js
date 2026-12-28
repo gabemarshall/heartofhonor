@@ -242,7 +242,7 @@ export class Ring {
     this.line = this.line.filter((id) => id !== x.id);
     if (x.sock) try { x.sock.close(1000, 'bye'); } catch { /* gone */ }
     if (seat >= 0) this.vacate(seat, `${x.name} has left.`);
-    if (this.empty) { this.hush(); this.onEmpty(); }
+    if (this.empty) { this.hush(); this.note = ''; this.build = undefined; this.onEmpty(); } // the door stays open for a while, for whichever version of the game comes back
     else this.tellAll();
   }
 }

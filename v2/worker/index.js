@@ -1,20 +1,55 @@
 // Cloudflare: static files come from dist/, rooms are Durable Objects.
 import { DurableObject } from 'cloudflare:workers';
-import { admit, isCode, newCode } from '../server/room.js';
+import { KEEP, admit, isCode, newCode } from '../server/room.js';
 import { Cup } from '../server/cup.js';
 import { Ring } from '../server/ring.js';
 
 export class DuelRoom extends DurableObject {
-  open(code, wounds, kind, weather, arena) {
-    if (this.room) return false;
-    this.room = new (kind === 'cup' ? Cup : Ring)(code, wounds, () => { this.room = null; clearTimeout(this.unused); }, weather, arena);
-    this.unused = setTimeout(() => { if (this.room?.empty) this.room = null; }, 60000);
+  async open(code, wounds, kind, weather, arena) {
+    if (await this.wake()) return false;
+    if (kind === 'cup') {
+      this.room = new Cup(code, wounds, () => { this.room = null; clearTimeout(this.unused); }, weather, arena);
+      this.unused = setTimeout(() => { if (this.room?.empty) this.room = null; }, 60000);
+    } else {
+      this.asked = { code, wounds, weather, arena };
+      this.room = this.ring();
+      await this.keep();
+    }
     return true;
   }
 
-  kind() { return this.room?.kind ?? null; }
+  // An open room outlives whoever was in it. This object does not: Cloudflare forgets it a minute or two after the last of them has gone, and whenever the game
+  // is published. What was asked for is written down, which is all it takes to open the same door again.
 
-  fetch(request) {
+  ring() { const { code, wounds, weather, arena } = this.asked; return new Ring(code, wounds, () => this.ctx.waitUntil(this.keep()), weather, arena); }
+
+  async keep() {
+    const until = Date.now() + KEEP;
+    await this.ctx.storage.put('room', { ...this.asked, until });
+    await this.ctx.storage.setAlarm(until);
+  }
+
+  /** The room, if there is one, back from what was written down if need be. */
+  async wake() {
+    if (this.room) return this.room;
+    const kept = await this.ctx.storage.get('room');
+    if (this.room || !kept || kept.until < Date.now()) return this.room ?? null;
+    this.asked = kept;
+    this.room = this.ring();
+    this.room.m = 1 + Math.floor(Math.random() * 5e5); // nobody who comes back may take the next fight for the one they were in
+    return this.room;
+  }
+
+  async alarm() {
+    if (this.room && !this.room.empty) return this.keep();
+    this.room = null;
+    await this.ctx.storage.deleteAll();
+  }
+
+  async kind() { return (await this.wake())?.kind ?? null; }
+
+  async fetch(request) {
+    await this.wake();
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
     if (admit(this.room, server, new URL(request.url).searchParams)) {

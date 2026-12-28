@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { admit, isCode, newCode } from './room.js';
+import { KEEP, admit, isCode, newCode } from './room.js';
 import { Cup } from './cup.js';
 import { Ring } from './ring.js';
 
@@ -20,9 +20,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/room' && req.method === 'POST') {
     let code;
     do code = newCode(); while (rooms.has(code));
-    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Ring)(code, url.searchParams.get('wounds') !== '0', () => rooms.delete(code), url.searchParams.get('weather') ?? 'none', url.searchParams.get('arena') ?? 'village');
+    const room = new (url.searchParams.get('kind') === 'cup' ? Cup : Ring)(code, url.searchParams.get('wounds') !== '0', () => (room.kind === 'cup' ? rooms.delete(code) : lapse()), url.searchParams.get('weather') ?? 'none', url.searchParams.get('arena') ?? 'village');
     rooms.set(code, room);
-    setTimeout(() => room.empty && rooms.get(code) === room && rooms.delete(code), 60000).unref();
+    let last;
+    const lapse = (ms = KEEP) => { clearTimeout(last); last = setTimeout(() => room.empty && rooms.get(code) === room && rooms.delete(code), ms).unref(); };
+    lapse(room.kind === 'cup' ? 60000 : KEEP);
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code }));
   }
   const asked = url.pathname.match(/^\/api\/room\/([A-Z]{4})$/)?.[1];

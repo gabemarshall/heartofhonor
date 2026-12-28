@@ -15,6 +15,8 @@ export function knightName(typed, taken = []) {
   return name;
 }
 
+export const KEEP = 12 * 3600e3; // ms an open room is kept once everybody has gone, so that they can come back with the same code: an evening, and then some
+
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, no accidental words
 export const newCode = () => {
   const n = crypto.getRandomValues(new Uint32Array(4));

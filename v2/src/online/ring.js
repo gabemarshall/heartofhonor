@@ -21,6 +21,7 @@ export class Ring extends Table {
     switch (m.t) {
       case 'ring':
         this.state = m;
+        if (!this.seated) this.ui.remember(this, 'duel');
         this.seated = true;
         this.lostAt = null;
         this.sync();
@@ -255,7 +256,7 @@ export class Ring extends Table {
     if (out) return this.absence(out, KEPT);
     if (this.kind === 'watch') {
       const at = this.inLine, keys = this.hint !== '';
-      return `${at < 0 ? (keys ? 'Enter to put a coin down' : 'Watching') : at ? `You are ${NTH[at]} in line` : 'You are next'}${this.hint}`;
+      return `Room ${this.code} · ${at < 0 ? (keys ? 'Enter to put a coin down' : 'Watching') : at ? `You are ${NTH[at]} in line` : 'You are next'}${this.hint}`;
     }
     return super.statusText();
   }

@@ -234,6 +234,9 @@ it comes down: drag to walk, push up or down to move the spear a step, flick to 
   your knight only stands there. Other people's messages can be turned off under Options, or with Esc in a match. Nothing is kept.
 - Anyone watching also has a button on each side (or the left and right arrows), to cheer for that knight without typing. Nearly half the time it
   is something rude about the other one instead. It counts as talking, so it has the same three seconds' wait. The lines are in `src/online/cheer.js`.
+- The room's code is always on the screen, and in the panel for leaving, with its link. An open room is kept for 12 hours after the last of them has gone (`KEEP` in `server/room.js`), and
+  *Play online* offers whoever was in it the way back, to their own place if it is still being held (`wayBack` in `src/online/lobby.js`). On Cloudflare only what was asked for is written
+  down, not the fight. A tournament is not kept.
 - There is no slow motion online: it would pull the two machines apart.
 - Nobody should be able to see the connection. A fight runs up to 0.3 s ahead of the other's buttons before it has to stop (`LIMIT`), a machine that was busy for a moment makes up
   the time (`LATE`), and the two are brought level without ever running more than 5% fast or slow (`pace`, all in `src/online/rollback.js`). Those watching are 0.3 s behind.

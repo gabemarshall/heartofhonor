@@ -238,7 +238,7 @@ export class Online {
     const them = this.names[1 - this.seat];
     return (this.lostAt != null ? 'Connection lost. Reconnecting...'
       : this.stalled > 500 ? `Waiting for ${them}...`
-        : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`);
+        : this.ping === undefined ? '' : `Room ${this.code} · ${this.ping} ms${this.hint}`);
   }
 
   end(reason) {

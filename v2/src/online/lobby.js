@@ -8,6 +8,8 @@ import { placeName } from '../realms/realms.js';
 /** What the room was asked for, if it was anything. */
 const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Arena: ${placeName(venue)}.` : '') + (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
 
+const LAST = 'heart-of-honor-room', KEPT_FOR = 24 * 3600e3;
+
 const CSS = `
 #lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
   font:16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff}
@@ -92,6 +94,31 @@ export class Lobby {
     if (seat) this.rejoin(seat);
   }
 
+  /** The last room they were in, on this device: { code, kind, token, at }. The token has their place and their name back for them, if it has not been long. */
+  get last() {
+    try {
+      const { code, kind, token, at } = JSON.parse(localStorage.getItem(LAST)) ?? {};
+      return /^[A-Z]{4}$/.test(code) && typeof token === 'string' && Date.now() - at < KEPT_FOR ? { code, kind, token } : null;
+    } catch { return null; }
+  }
+  /** They are in this one now. */
+  remember({ code, token }, kind) { try { localStorage.setItem(LAST, JSON.stringify({ code, kind, token, at: Date.now() })); } catch { /* private mode */ } }
+
+  /** Offers the way back to it on `row`, once the server says it is still there. */
+  async wayBack(row, code) {
+    const { last } = this;
+    if (!last || code) return;
+    try {
+      const { kind } = await (await fetch(`${serverUrl()}/api/room/${last.code}`)).json();
+      if (kind !== last.kind || !row.isConnected) return;
+      row.append(this.button(`Back to room ${last.code}`, () => {
+        this.busy(`Joining ${last.code}...`);
+        this.pending = this.connect(kind, last.code, this, { token: last.token, name: this.name, livery: this.livery });
+      }, true));
+      row.style.display = '';
+    } catch { /* they can still type it */ }
+  }
+
   connect(kind, code, ui, extra) { return new (kind === 'cup' ? Cup : Ring)(this.scene, code, ui, extra); }
 
   get isOpen() { return this.root.classList.contains('open'); }
@@ -163,13 +190,16 @@ export class Lobby {
     label();
     if (!code) create.dataset.focus = '';
     const row = (...kids) => el('div', { className: 'row' }, ...kids);
+    const back = row();
+    back.style.display = 'none';
+    this.wayBack(back, code);
     const shelf = el('div');
     const show = () => shelf.replaceChildren(this.knights(this.livery, (i) => { this.livery = i; show(); }));
     show();
     this.panel('Play online',
       ...(problem ? [el('p', { textContent: problem })] : []),
       el('div', { className: 'sides' },
-        el('div', {}, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), el('p', { className: 'fresh', textContent: 'Or a new room:' }), row(arena, weather), row(create, cup), row(this.button('Back', () => this.close()))),
+        el('div', {}, back, row(el('label', { className: 'sir' }, 'Sir', name)), row(input, join), el('p', { className: 'fresh', textContent: 'Or a new room:' }), row(arena, weather), row(create, cup), row(this.button('Back', () => this.close()))),
         el('div', {}, shelf)));
     this.root.firstChild.classList.add('wide');
   }
@@ -328,9 +358,10 @@ export class Lobby {
     if (this.isOpen || !online) return;
     if (online.kind === 'yard') return this.waiting(online.state.code, '', online.state);
     this.escape = () => this.close();
-    const cup = online instanceof Cup, watching = online.kind === 'watch';
+    const cup = online instanceof Cup, watching = online.kind === 'watch', link = `${serverUrl()}/?room=${online.code}`;
     this.panel(cup ? 'Leave the tournament?' : watching ? 'Leave the room?' : 'Leave the match?',
       el('p', { textContent: cup ? 'You forfeit, and a bot takes your place.' : watching ? 'You can come back with the same code.' : 'The fight does not pause.' }),
+      ...(cup ? [] : [el('p', { className: 'code', textContent: online.code }), el('div', { className: 'row' }, this.copyButton(link))]),
       ...(watching && online.coin ? [el('div', { className: 'row' }, this.button(online.inLine < 0 ? 'Put a coin down to be next' : 'Take my coin back', () => { online.coin(); this.close(); }))] : []),
       ...(cup || watching ? [] : [el('div', { className: 'row' }, this.button('Give up my place and watch', () => { online.send({ t: 'down' }); this.close(); }))]),
       el('div', { className: 'row' }, this.button(watching ? 'Keep watching' : 'Keep fighting', () => this.close()), this.button('Leave', () => { online.end(''); this.close(); }, true)),

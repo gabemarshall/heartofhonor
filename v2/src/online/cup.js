@@ -31,7 +31,7 @@ export class Cup extends Table {
       case 'cup':
         this.state = m;
         this.lostAt = null;
-        if (!this.seated) { this.seated = true; store({ code: this.code, token: this.token, name: this.name, livery: this.livery }); }
+        if (!this.seated) { this.seated = true; this.ui.remember(this, 'cup'); store({ code: this.code, token: this.token, name: this.name, livery: this.livery }); }
         this.sync();
         break;
       case 'i':
@@ -181,8 +181,8 @@ export class Cup extends Table {
     if (this.lostAt != null) return 'Connection lost. Reconnecting...';
     const out = this.missing();
     if (out) return this.absence(out, KEPT);
-    if (this.kind === 'watch') return `Watching${this.hint}`;
-    return this.stalled > 500 ? `Waiting for ${this.names[1 - this.seat]}...` : this.ping === undefined ? '' : `${this.ping} ms${this.hint}`;
+    if (this.kind === 'watch') return `Room ${this.code} · Watching${this.hint}`;
+    return this.stalled > 500 ? `Waiting for ${this.names[1 - this.seat]}...` : this.ping === undefined ? '' : `Room ${this.code} · ${this.ping} ms${this.hint}`;
   }
 
   end(reason) {

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOST, Ring, TURN } from '../server/ring.js';
+import { admit } from '../server/room.js';
 
 const rooms = [];
 const open = () => { const r = new Ring('BCDF', true, () => { r.shut = true; }); rooms.push(r); return r; };
@@ -196,4 +197,17 @@ test('a fight that starts because somebody came is marked as such; a rematch or 
   c.say({ t: 'bye' });
   d.say({ t: 'up' });
   assert.deepEqual([room.m, room.live, a.state.fresh], [4, true, false]);
+});
+
+test('a room that everybody has left can be gone back to, by whichever version of the game', () => {
+  let emptied = 0;
+  const room = new Ring('BCDF', true, () => { emptied++; }), sock = () => ({ got: [], send(d) { this.got.push(JSON.parse(d)); }, close(c) { this.shut = c; } });
+  const query = (k, b) => new URLSearchParams({ k: k.repeat(16), n: k, c: '0', b });
+  const a = sock(), b = sock();
+  assert.ok(admit(room, a, query('a', 'old')) && admit(room, b, query('b', 'old')));
+  room.message(a, '{"t":"bye"}'); room.message(b, '{"t":"bye"}');
+  assert.deepEqual([emptied, room.empty], [1, true]);
+  const back = sock();
+  assert.ok(admit(room, back, query('a', 'new')));
+  assert.deepEqual([back.got[0].people.length, back.got[0].note, back.got[0].live], [1, '', false]);
 });
