@@ -610,5 +610,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "93fcd8329271a3b5fb49284e9af95ab1238f1bc8",
+  "date": "2026-12-27",
+  "title": "Every honest win brings more followers, the other knight always has their own, and both wave flags instead of wearing colors",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.67679,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.739,
+   "plain": 1.053,
+   "street": 1.14,
+   "snow": 1.335,
+   "rain": 1.273,
+   "thunderstorm": 1.256,
+   "fog": 1.129,
+   "city": 1.31,
+   "throne": 1.15
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
