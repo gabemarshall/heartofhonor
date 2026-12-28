@@ -1,0 +1,190 @@
+// A lesson with the old master: wooden sticks, and one thing to learn, which is to turn a counter aside (`foil` in combat.js). They parry whatever is thrust at
+// them and answer it at once, over and over, until it can be done without thinking. The rules and the timing are those of a real fight, so that what is
+// learnt here is true there; only nobody is hurt, nobody tires, and it never ends. It runs on one machine only, and few know of it: see secret.js.
+import { Duel, NO_INPUT, TUNE } from './combat.js';
+
+const NEAR = 54, FAR = 58;     // how far off they stand: always within a thrust
+const STING = 34;              // smarting from a stick
+const PATIENCE = 420;          // ticks before they ask whether anything is going to happen
+const LEAD = 26;               // how long after a counter is turned they may come first, once they do
+/** What is worked on, in order: the heights they answer at, how much longer they may hold it back, and how often they come first instead of waiting. */
+export const STAGES = [
+  { at: [0], hold: 0, lead: 0 },
+  { at: [1], hold: 0, lead: 0 },
+  { at: [2], hold: 0, lead: 0 },
+  { at: [0, 1, 2], hold: 0, lead: 0 },
+  { at: [0, 1, 2], hold: 14, lead: 0.35 },
+];
+const UP = 3, DOWN = 5;        // this many turned running and it gets harder, this many missed and it gets easier
+
+export class Lesson extends Duel {
+  lesson = true;
+  me = 0;
+
+  constructor(luck = Math.random) {
+    super({ wounds: true });
+    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, late: 0, lead: 0, opened: false });
+    Object.assign(this.master, { bare: true, flung: true }); // they never bother with a helmet
+    this.setPhase('fight');
+  }
+
+  get pupil() { return this.fighters[0]; }
+  get master() { return this.fighters[1]; }
+
+  /** `input` is the pupil's. Nothing is thrown here. */
+  drill(input) { return this.step(input); }
+
+  step(input = NO_INPUT) {
+    const { pupil } = this, was = pupil.state;
+    if (was === 'stagger') this.presses += Number(input.attack ?? 0);
+    const out = super.step({ ...input, upHeld: false }, this.think());
+    this.watch(input);
+    return out;
+  }
+
+  // ---- what they do ----
+
+  /** What the master has their hands do this tick. */
+  think() {
+    const { master: me, pupil, gap } = this, out = {};
+    const reach = TUNE.spearReach + TUNE.strikeReach, coming = ['windup', 'strike', 'leap'].includes(pupil.state);
+    if (pupil.state !== 'stagger' && pupil.state !== 'guard') this.lead = 0;
+
+    // Whoever turns the counter aside gets it back the same way: they are parried too, now and then, and know what to do about it.
+    if (me.state === 'stagger') {
+      const left = pupil.state === 'windup' ? pupil.len - pupil.t : 99;
+      if (me.foil === null && left <= 2) out.attack = 1;
+      return out;
+    }
+    // Into the way of it at the last moment, whatever height it is at, which is what makes it a parry.
+    if (coming && (me.state === 'guard')) {
+      const left = pupil.state === 'windup' ? pupil.len - pupil.t : 0;
+      if (left <= 5) this.toward(pupil.guard, me, out);
+      return out;
+    }
+    if (pupil.state === 'stagger') {
+      if (this.plan === null) {
+        const { at, hold } = STAGES[this.stage], height = at[Math.floor(this.luck() * at.length)];
+        const spare = TUNE.stagger - TUNE.woundWindup[height] - 6; // it still has to get there while they are open
+        this.plan = { height, wait: Math.floor(this.luck() * (Math.min(hold, spare) + 1)), gone: false };
+      }
+      const { plan } = this;
+      if (me.state === 'guard' && !plan.gone && this.freeze === 0) {
+        if (me.guard !== plan.height) this.toward(plan.height, me, out);
+        else if (plan.wait-- <= 0) { out.attack = 1; plan.gone = true; }
+      }
+      return out;
+    }
+    if (me.state !== 'guard') return out;
+    if (this.lead > 0 && --this.lead === 0 && gap <= reach) { out.attack = 1; return out; }
+    if (gap > FAR) out.left = true;
+    else if (gap < NEAR) out.right = true;
+    // Resting, they hold it anywhere but where a thrust is likeliest to come, so that there is somewhere to come from.
+    if (me.sinceMove > 40 && me.guard === pupil.guard && pupil.state === 'guard') out[me.guard === 0 ? 'up' : 'down'] = true;
+    return out;
+  }
+
+  toward(height, me, out) {
+    if (me.guard < height) out.up = true;
+    else if (me.guard > height) out.down = true;
+  }
+
+  // ---- what they make of it ----
+
+  say(what, more) { this.quiet = 0; this.emit('master', { what, ...more }); }
+
+  /** Looks at what has just happened, for something to say about it. */
+  watch(input) {
+    const { pupil } = this;
+    this.quiet++;
+    if (!this.opened && this.quiet > 50) { this.opened = true; this.say('begin'); }
+    if (this.late > 0) { // a press that came just after it had landed
+      this.late--;
+      if (input.attack) { this.late = 0; this.say('late'); }
+      else if (this.late === 0) this.say(this.missed > 2 ? 'how' : 'again');
+    }
+    for (const e of [...this.events]) {
+      if (e.type === 'windup' && e.who === 0) this.quiet = 0;
+      if (e.type === 'parry' && e.who === 1) Object.assign(this, { plan: null, presses: 0, late: 0 });
+      if (e.type === 'foil' && e.who === 0) this.turned();
+      if (e.type === 'tap' && e.who === 0 && e.from === 'stagger') this.missedIt(e);
+      else if (e.type === 'tap' && e.who === 0) this.say('again');
+      if (e.type === 'tap' && e.who === 1) this.say('touched');
+    }
+    if (this.quiet > PATIENCE && pupil.state === 'guard') this.say('waiting');
+  }
+
+  turned() {
+    this.run++;
+    this.missed = 0;
+    this.best = Math.max(this.best, this.run);
+    const { stage } = this, more = this.run % UP === 0 && stage < STAGES.length - 1;
+    if (more) this.stage++;
+    // In the middle of a good run the sticks do the talking.
+    if (more) this.say(`stage${this.stage}`); else if (this.run === 1 || this.run % 5 === 0) this.say('turned');
+    if (this.luck() < STAGES[this.stage].lead) this.lead = LEAD;
+  }
+
+  missedIt({ foil }) {
+    this.run = 0;
+    this.missed++;
+    if (this.missed >= DOWN && this.stage > 0) { this.stage--; this.missed = 0; this.say(`stage${this.stage}`); }
+    else if (this.presses > 2) this.say('mashed');
+    else if (foil !== null) this.say('soon');
+    else this.late = 16;
+  }
+
+  // ---- wooden sticks ----
+
+  /** They are too good to be caught flat: a stick in the way of a thrust has always just got there. */
+  outcome(atk, def) {
+    const out = super.outcome(atk, def);
+    return out === 'block' && def === this.master && !atk.surge ? 'parry' : out;
+  }
+
+  /** A rap with a stick, and no more than that. */
+  tap(f) {
+    const by = this.fighters[1 - f.side], from = f.state, { foil } = f;
+    f.leap = 0;
+    f.wound = by.guard === 0 ? 'low' : 'mid'; // only for how they flinch
+    f.bufAttack = f.bufDodge = f.bufSprint = 0;
+    by.rush = false;
+    this.enter(f, 'hurt', STING);
+    this.freeze = 7;
+    this.emit('tap', { who: f.side, x: f.x, height: by.guard, from, foil });
+  }
+
+  applyWound(f) { this.tap(f); }
+  endRound(down) { down.forEach((f) => this.tap(f)); }
+  glances() { return false; }
+  shouldBind() { return false; }
+  beatDown(f) { if (f !== this.master) super.beatDown(f); }
+
+  /** Effort shows, but nobody is ever out of breath, which would change the timing. */
+  strain(f, amount) { f.bpm = Math.min(TUNE.winded - 20, f.bpm + amount); }
+
+  judge() {}
+  pelting() {}
+  heard(f) {
+    f.favor = f.cries = 0;
+    super.heard(f);
+  }
+}
+
+/** What the master says. Not much. */
+export const WORDS = {
+  begin: ['Come. Thrust at me.', 'Whenever you are ready.'],
+  waiting: ['Well?', 'I am not getting younger.', 'Come on, then.'],
+  soon: ['Too soon.', 'Soon. Wait for it.', 'Too early.'],
+  late: ['Late.', 'Too late.', 'A breath too late.'],
+  mashed: ['Once. Only once.', 'One thrust, not five.'],
+  again: ['Again.', 'Once more.', 'Up. Again.'],
+  how: ['Thrust into it, as it lands.', 'Meet it. The last instant.'],
+  turned: ['Good.', 'Yes.', 'There.', 'Like that.'],
+  touched: ['Ha! Good.', 'You got me.', 'Hm. Sharp.'],
+  stage0: ['Low again.', 'Back to the low one.'],
+  stage1: ['Now the middle.', 'The middle one is slower.'],
+  stage2: ['Now high. Wait for it.', 'High. Slowest of all.'],
+  stage3: ['Now any of them.', 'Watch my hands.'],
+  stage4: ['Now I stop being kind.', 'Now I may keep you waiting.'],
+};

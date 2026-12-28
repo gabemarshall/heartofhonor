@@ -93,6 +93,10 @@ thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third brings them down on one knee. A parry
 leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
+**The old master** (`src/lesson.js`) teaches turning a counter aside, in practice, with wooden sticks: every thrust is parried and answered, at one height, then the next,
+then any of them, then after a pause (`STAGES`). The timing is that of a real fight; only nobody is hurt. Not everybody may see this yet: the choice is there only for
+whoever opens the game with the right word on its address (`src/secret.js`, which has its hash, not the word), until that tab is closed.
+
 **Turning a counter aside** is not mentioned anywhere in the game. A knight who has just been parried can thrust into the counter in the
 instant before it lands: the last 0.15 seconds of a low one, 0.13 of a mid one, 0.1 of a high one. Each takes a different time to come, so each
 has to be learned. Nobody is hurt and both start again, but it costs more breath than a thrust and cannot be done by someone winded. One press

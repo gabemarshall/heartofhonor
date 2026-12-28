@@ -111,3 +111,8 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 **Somewhere better for saving a fight**
 
 - It is hidden for now (`OFFERED` in `src/saved.js`). On a phone the button only said "Save", and people took it for saving how far they had got.
+
+**Who gets the old master** (undecided)
+
+- Lessons with wooden sticks are built and hidden (`src/lesson.js`, `src/secret.js`). Ideas for who has them: whoever has won the crown, or supporters. It teaches, and does not
+  make a knight any stronger. Other lessons could follow: slipping out of a bind, the lunge, dodging and striking back.

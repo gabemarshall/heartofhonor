@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HEADS } from '../src/heads.js';
-import { KING, wearer, LIVERIES, outfit } from '../src/livery.js';
+import { KING, MASTER, wearer, LIVERIES, outfit } from '../src/livery.js';
 
 test('the dyed art carries no colour profile', () => {
   for (const name of ['red', 'red_moves', 'blue', 'blue_moves', 'red_moves_bare', 'heads', 'stains']) {
@@ -13,9 +13,9 @@ test('the dyed art carries no colour profile', () => {
 
 test('there is somebody under every helmet, and no two alike', () => {
   const { heads } = JSON.parse(readFileSync(new URL('../public/assets/moves.json', import.meta.url)));
-  assert.deepEqual(Object.keys(HEADS).sort(), [...LIVERIES, wearer(KING)].map((l) => l.key).sort());
+  assert.deepEqual(Object.keys(HEADS).sort(), [...LIVERIES, wearer(KING), wearer(MASTER)].map((l) => l.key).sort());
   for (const [style] of Object.values(HEADS)) assert.ok(heads.styles.includes(style), style);
-  assert.equal(new Set(Object.values(HEADS).map(([style, hair]) => `${style} ${hair}`)).size, LIVERIES.length + 1);
+  assert.equal(new Set(Object.values(HEADS).map(([style, hair]) => `${style} ${hair}`)).size, LIVERIES.length + 2);
   assert.ok(heads.at.length > 0);
 });
 

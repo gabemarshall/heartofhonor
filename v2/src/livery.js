@@ -27,7 +27,10 @@ export const LIVERIES = [
 
 /** The last one, whom nobody may choose to be. `more`: his armour is gold where theirs is steel. No plume: see regalia.js. */
 export const KING = LIVERIES.length;
-const EVERYONE = [...LIVERIES, { key: 'king', name: 'The King', tint: 0xffd84a, dye: [null, null, 'ff5a3c', 'ffc62e', 'c81e38'], more: { 262626: 'b87a1c', 434343: 'e8a82a', 535353: 'ffe070', '6d5529': 'ffe9a0', '311f08': '8a5410' } }];
+const EVERYONE = [...LIVERIES, { key: 'king', name: 'The King', tint: 0xffd84a, dye: [null, null, 'ff5a3c', 'ffc62e', 'c81e38'], more: { 262626: 'b87a1c', 434343: 'e8a82a', 535353: 'ffe070', '6d5529': 'ffe9a0', '311f08': '8a5410' } },
+  // An old man in padded cloth, with no helmet: his own is on the dummy.
+  { key: 'master', name: 'The Old Master', tint: 0xd8c8a8, dye: ['8a7a64', 'a89878', 'd8c8a8', '7a6a52', '5a3a2a'], more: { 262626: '2c241e', 434343: '4a3c30', 535353: '66543f' } }];
+export const MASTER = KING + 1; // who gives lessons: see lesson.js
 export const wearer = (i) => EVERYONE[i];
 
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));

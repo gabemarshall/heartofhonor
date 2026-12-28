@@ -14,6 +14,8 @@ import { CHOICES, Weather, pick as pickWeather } from './weather.js';
 import { Marshal } from './marshal.js';
 import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
+import { Lesson, WORDS as MASTERS } from './lesson.js';
+import { has, knock } from './secret.js';
 import { CartRound } from './cart.js';
 import { Wagon } from './wagon.js';
 import { Light } from './light.js';
@@ -31,7 +33,7 @@ import { Air } from './realms/air.js';
 import { Regalia } from './regalia.js';
 import { MOON } from './sky.js';
 import { PLACES, RealmMap } from './realms/map.js';
-import { KING, LIVERIES, wearer, tidy, undress, unpack } from './livery.js';
+import { KING, LIVERIES, MASTER, wearer, tidy, undress, unpack } from './livery.js';
 import { ACTS, REEL, Act } from './demo.js';
 import { Attract, INVITES } from './attract.js';
 import { LEANS, atLevel, makeBot } from './bots.js';
@@ -70,7 +72,7 @@ const MANNER = { balanced: ['a steady'], aggressive: ['a bold', 'an aggressive',
 /** Files packed into the page by scripts/build_single.js, if this is the single-file version. */
 const PACKED = globalThis.HEART_OF_HONOR_FILES;
 const file = (name) => PACKED?.[name] ?? name;
-const COLORS = [...LIVERIES, wearer(KING)].map((l) => l.tint);
+const COLORS = [...LIVERIES, wearer(KING), wearer(MASTER)].map((l) => l.tint);
 
 // Who there is to practise on. All but the first are levels in bots.js.
 const SPARRERS = ['Straw Dummy', 'Easy', 'Medium', 'Hard'];
@@ -127,6 +129,11 @@ export class DuelScene extends Phaser.Scene {
     this.buildScenery();
     this.dim = this.add.rectangle(0, 0, W, GROUND, 0x0d0b1e, 0.6).setOrigin(0).setScrollFactor(0); // so words read over the houses
     this.marshal = new Marshal(this, GROUND);
+    { // a practice stick, as long as a spear and held the same way
+      const tex = this.textures.createCanvas('stick', 57, 3), c = tex.getContext();
+      [['#a87c48', 1, 0, 55, 1], ['#8a5f34', 0, 1, 57, 1], ['#e6cf9c', 52, 0, 4, 1], ['#cbb07c', 52, 1, 5, 1]].forEach(([dye, ...box]) => { c.fillStyle = dye; c.fillRect(...box); });
+      tex.refresh();
+    }
     this.dummy = new Dummy(this, GROUND);
     this.knights = [new Knight(this, 0, GROUND), new Knight(this, 1, GROUND)];
     this.loose = [0, 1].map((i) => this.add.image(0, 0, 'spear').setFlipX(i === 1).setVisible(false)); // thrown spears
@@ -208,6 +215,7 @@ export class DuelScene extends Phaser.Scene {
     this.outrage = new Outrage();
     this.hush = 0;         // ticks until someone finds words for a knight brought to one knee
     this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
+    knock();
     this.shelf = new Shelf(RULES);
     this.tape = null;      // every button of the match being played, for saving it
     this.last = null;      // the last match to finish, which can be saved until the next one does
@@ -440,7 +448,7 @@ export class DuelScene extends Phaser.Scene {
     this.ghosts.forEach((g) => { this.tweens.killTweensOf(g); g.destroy(); }); // they wear what is about to be thrown out
     this.ghosts.clear();
     undress();
-    this.knights.forEach((k, i) => k.wear(fighting[i]));
+    this.knights.forEach((k, i) => { k.wear(fighting[i]); k.spear.setTexture('spear'); });
     this.names.forEach((t, i) => t.setText(names?.[i] ?? '').setTint(this.colors[i]));
     this.tapText.forEach((t, i) => t.setTint(this.colors[i]));
     this.crowd.seat(watching);
@@ -501,6 +509,7 @@ export class DuelScene extends Phaser.Scene {
     this.setArena(pickArena(this.venue));
     const weather = pickWeather(this.forecast);
     if (!this.sparrer) { this.weather.set(weather); this.startPractice(); return; }
+    if (this.sparrer === SPARRERS.length) { this.weather.set(weather); this.startLesson(); return; }
     const { GetRandom } = Phaser.Utils.Array, style = GetRandom(Object.keys(LEANS));
     this.spar = { style, lean: GetRandom(LEANS[style]), skill: SPARRERS[this.sparrer].toLowerCase() };
     this.controls.seats.solo(performance.now());
@@ -564,6 +573,23 @@ export class DuelScene extends Phaser.Scene {
     [this.big, this.sub, ...this.seatText.flat()].forEach((t) => t.setText(''));
     this.controls.release();
     this.sfx.start();
+  }
+
+  /** Whom there is to practise against. The last of them is not for everybody yet: see secret.js. */
+  get sparrers() { return has('master') ? [...SPARRERS, 'Old Master'] : SPARRERS; }
+
+  /** With the old master, and wooden sticks. */
+  startLesson() {
+    this.mode = 'play';
+    this.bot = this.tape = null;
+    this.dress([0, MASTER]);
+    this.ground.clear();
+    this.knights.forEach((k) => { k.reset(); k.spear.setTexture('stick'); });
+    this.playMusic('battle');
+    this.sfx.start();
+    this.duel = new Lesson();
+    this.show();
+    this.big.setText('');
   }
 
   /** On your own with a straw dummy. */
@@ -722,10 +748,10 @@ export class DuelScene extends Phaser.Scene {
   buttons() {
     const [a, b] = [this.controls.take(0), this.controls.take(1)];
     const { practice, me } = this.duel;
-    if (!this.bot && !practice) return [a, b];
+    if (!this.bot && !practice && !this.duel.lesson) return [a, b];
     const you = {};
     for (const k of Object.keys(a)) you[k] = k === 'attack' ? a.attack + b.attack : a[k] || b[k];
-    if (practice) return me ? [{}, you] : [you, {}];
+    if (practice || this.duel.lesson) return me ? [{}, you] : [you, {}];
     if (this.duel.calling) return [you, this.duel.t === this.flourish?.at ? this.flourish.does : {}];
     return [you, this.duel.phase === 'fight' ? this.bot(this.duel) : {}];
   }
@@ -738,7 +764,7 @@ export class DuelScene extends Phaser.Scene {
         const { mute, weather, arena, spar, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (CHOICES.includes(weather)) this.forecast = weather;
         if (ARENAS.includes(arena)) this.venue = arena;
-        if (spar in SPARRERS) this.sparrer = spar;
+        if (spar in this.sparrers) this.sparrer = spar;
         this.chatty = chat !== false;
         this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
@@ -852,7 +878,7 @@ export class DuelScene extends Phaser.Scene {
     this.dim.setVisible(title || this.mode === 'match');
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
-    const { practice, me } = this.duel; // nobody keeps score against straw
+    const { me } = this.duel, practice = this.yard; // nobody keeps score here
     this.hud.forEach((h) => [h.heart, h.bpm, h.note].forEach((o) => o.setVisible(!title && !(practice && h.side !== me))));
     this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && !practice && i < this.duel.winsNeeded)));
     this.ecg.setVisible(!title);
@@ -898,7 +924,7 @@ export class DuelScene extends Phaser.Scene {
       at: 3, // so choosing twice starts
       back: () => this.leavePractice(),
       items: [
-        { text: () => `Opponent  < ${SPARRERS[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, SPARRERS.length); this.remember(true); } },
+        { text: () => `Opponent  < ${this.sparrers[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, this.sparrers.length); this.remember(true); } },
         { text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
         { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) },
         { text: 'Fight!', go: () => this.startSparring() },
@@ -1052,7 +1078,9 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Whether they came by way of the practice menu. */
-  get practising() { return !!this.spar || this.rival?.from === 'practice' || (!!this.duel.practice && !this.online && !this.outing); }
+  get practising() { return !!this.spar || this.rival?.from === 'practice' || (this.yard && !this.online && !this.outing); }
+  /** Practising with nobody to beat: the dummy, or the master. */
+  get yard() { return !!(this.duel.practice || this.duel.lesson); }
 
   quitPractice() {
     this.toTitle('main', this.venue === 'random' ? 'village' : this.venue);
@@ -1376,7 +1404,7 @@ export class DuelScene extends Phaser.Scene {
     this.bleed(ticks);
     this.drawFallen(ticks);
     this.gossip.tick(this.mode === 'title' ? 0 : ticks);
-    this.drawSpeech(all, cut, idle > 0 || !!this.duel.practice);
+    this.drawSpeech(all, cut, idle > 0 || this.yard);
     this.ground.flush();
     this.drawHud(all);
   }
@@ -1584,6 +1612,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** Steel on steel: sparks, and the light they throw. A parry is the brightest. */
   strike(sparks, x, y) {
+    if (this.duel.lesson) { this.dust.explode(Math.ceil(sparks / 5), x, y); return; } // wood gives none
     this.sparks.explode(sparks, x, y);
     this.light.flash(x, y, Math.min(1, 0.3 + sparks / 36));
   }
@@ -1592,13 +1621,14 @@ export class DuelScene extends Phaser.Scene {
     this.crowd.react(e.type);
     this.gossip.saw(e);
     const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8, lob: 0.7, clonk: 0.8 }[e.type];
-    if (loud) this.village.cheer(loud, ['hit', 'glance', 'wound', 'clonk'].includes(e.type) ? 1 - e.who : e.who);
+    const { lesson } = this.duel;
+    if (loud && (!lesson || e.type === 'foil')) this.village.cheer(loud, ['hit', 'glance', 'wound', 'clonk'].includes(e.type) ? 1 - e.who : e.who);
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
       this.awedBy = this.duel;
       this.awe = new Awe();
     }
-    this.heckle(() => (e.surge || e.type === 'smash' ? this.awe.line() : null) ?? remark(e));
+    if (!lesson) this.heckle(() => (e.surge || e.type === 'smash' ? this.awe.line() : null) ?? remark(e));
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
     switch (e.type) {
@@ -1729,7 +1759,7 @@ export class DuelScene extends Phaser.Scene {
         this.knights[e.who].show('block');
       // falls through
       case 'clash':
-        this.play('hit', 0.7);
+        if (lesson) this.sfx.knock(0.8); else this.play('hit', 0.7);
         this.strike(8, e.x, spotY);
         cam.shake(80, 0.004);
         break;
@@ -1766,6 +1796,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'parry':
         this.knights[e.who].show('parry');
+        if (lesson) { this.sfx.knock(); this.strike(26, e.x, spotY); cam.shake(60, 0.003); break; }
         this.play('hit', 0.9);
         this.sfx.parry();
         this.strike(26, e.x, spotY);
@@ -1773,11 +1804,21 @@ export class DuelScene extends Phaser.Scene {
         this.callout(e.who, 'Parry!');
         break;
       case 'foil': // no word of what it was: only the ring of it
+        if (lesson) { this.sfx.knock(1.3); this.strike(34, e.x, spotY); cam.shake(90, 0.005); this.slow = 140; break; }
         this.play('hit', 0.9);
         this.sfx.foil();
         this.strike(34, e.x, spotY);
         cam.shake(130, 0.008);
         this.slow = 140;
+        break;
+      case 'tap': // a stick across the ribs, and no harm done
+        this.sfx.knock(0.7);
+        this.sfx.thud(0.5);
+        this.dust.explode(5, e.x, spotY);
+        cam.shake(80, 0.004);
+        break;
+      case 'master':
+        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95 });
         break;
       case 'wound':
         this.blood.explode(12, e.x, spotY);
@@ -2044,7 +2085,7 @@ export class DuelScene extends Phaser.Scene {
 
     this.ecg.clear();
     this.hud.forEach((h) => {
-      if (duel.practice && h.side !== duel.me) return;
+      if (this.yard && h.side !== duel.me) return;
       const f = duel.fighters[h.side];
       const dead = f.state === 'dead';
       // As someone on one knee bleeds, their pulse grows faint, and near the end it slows.
