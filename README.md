@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-28 | Lasting rooms with a name of their own, which only whoever made them can delete. Hidden for now | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-28 | When a hiccup stops an online fight the marshal steps in for a moment, and sends both back to it at the same instant | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | Online fights no longer slow down when a phone's Wi-Fi dozes or its graphics card has something to prepare | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | The old master gives his lessons at home: a garden in the hills by day, with nobody watching, no helmets and a few sparrows | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
