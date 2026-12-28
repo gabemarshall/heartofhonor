@@ -826,5 +826,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "a74eb9a60059886297832131a03a0f493b171992",
+  "date": "2026-12-28",
+  "title": "Turning the old master's counter aside opens a few seconds of real fighting, to learn what comes after it",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.680544,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.401,
+   "plain": 0.632,
+   "street": 0.682,
+   "snow": 0.845,
+   "rain": 0.71,
+   "thunderstorm": 0.759,
+   "fog": 0.636,
+   "city": 0.708,
+   "throne": 0.676
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
