@@ -754,5 +754,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "761206f56ee618609a9cf29e7069102af5ccab5c",
+  "date": "2026-12-28",
+  "title": "Lessons with an old master and wooden sticks, for turning a counter aside. Hidden for now",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.679611,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.736,
+   "plain": 1.168,
+   "street": 1.174,
+   "snow": 1.389,
+   "rain": 1.294,
+   "thunderstorm": 1.268,
+   "fog": 1.08,
+   "city": 1.342,
+   "throne": 1.137
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
