@@ -898,5 +898,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "2f492f1a9367781234c9d5e8b6a27032215d07f9",
+  "date": "2026-12-28",
+  "title": "Online fights no longer slow down when a phone's Wi-Fi dozes or its graphics card has something to prepare",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.683584,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.722,
+   "plain": 1.063,
+   "street": 1.178,
+   "snow": 1.354,
+   "rain": 1.212,
+   "thunderstorm": 1.286,
+   "fog": 1.111,
+   "city": 1.325,
+   "throne": 1.184
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
