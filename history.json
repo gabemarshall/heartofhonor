@@ -646,5 +646,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "d63fb7627c53f024c64864571c67fdc10f5e59f6",
+  "date": "2026-12-28",
+  "title": "Peasants, guards and the marshal are built to the same scale as the knights",
+  "art": 12.089179999999994,
+  "most": 18.47894,
+  "sound": 24.694784,
+  "download": 1.676667,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.748,
+   "plain": 1.043,
+   "street": 1.173,
+   "snow": 1.333,
+   "rain": 1.224,
+   "thunderstorm": 1.279,
+   "fog": 1.084,
+   "city": 1.246,
+   "throne": 1.172
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
