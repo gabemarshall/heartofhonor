@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-28 | The old master is delighted when it is done right, and thinner sticks chime, shiver and splinter | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | Lessons with an old master and wooden sticks, for turning a counter aside. Hidden for now | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | A knight who loses a match wagers something of their own to fight it again, and the marshal and the street speak of it | 12.1 | 18.5 | 24.7 | 1.68 | 46 |
 | 2026-12-28 | Saving a fight is out of sight for now, as people took it for saving how far they had got | 12.1 | 18.5 | 24.7 | 1.68 | 46 |

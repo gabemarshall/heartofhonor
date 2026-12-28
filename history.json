@@ -790,5 +790,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "b1b6c2d9a645326b4f6d9d1689e459983dedd6a6",
+  "date": "2026-12-28",
+  "title": "The old master is delighted when it is done right, and thinner sticks chime, shiver and splinter",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.680176,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.561,
+   "plain": 0.789,
+   "street": 0.876,
+   "snow": 1.029,
+   "rain": 0.936,
+   "thunderstorm": 0.989,
+   "fog": 0.81,
+   "city": 0.987,
+   "throne": 0.876
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
