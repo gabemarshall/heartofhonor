@@ -18,16 +18,18 @@ export function fit(w, h, density, trim) {
   return { zoom, top: spare >= 0 ? Math.floor(spare / 2) : -Math.min(-spare, SKY * zoom) };
 }
 
+import { LETTERS } from './look.js';
+
 const CSS = `
 html,body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 input{-webkit-user-select:text;user-select:text}
 #lobby{touch-action:pan-y;overscroll-behavior:contain}
-#home{display:none;position:fixed;left:50%;bottom:max(3px,calc(env(safe-area-inset-bottom) - 12px));transform:translateX(-50%);z-index:3;box-sizing:border-box;max-width:96vw;padding:7px 12px;background:#08060fd0;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;color:#e8c9a0;white-space:nowrap}
+#home{display:none;position:fixed;left:50%;bottom:max(3px,calc(env(safe-area-inset-bottom) - 12px));transform:translateX(-50%);z-index:3;box-sizing:border-box;max-width:96vw;padding:7px 12px;background:#08060fd0;font:16px/1.1 ${LETTERS};color:#e8c9a0;white-space:nowrap}
 #home.on{display:block}
-#home b{color:#ffe9a0;margin-left:10px}
-#turn{display:none;position:fixed;inset:0;z-index:4;background:#08060f;place-content:center;justify-items:center;gap:26px;text-align:center;font:18px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#ffe9a0}
+#home b{color:#ffe9a0;font-weight:400;margin-left:10px}
+#turn{display:none;position:fixed;inset:0;z-index:4;background:#08060f;place-content:center;justify-items:center;gap:26px;text-align:center;font:24px/1.3 ${LETTERS};color:#ffe9a0}
 #turn i{box-sizing:border-box;width:54px;height:96px;border:4px solid #ff5050;border-bottom-width:12px;animation:turn 2.6s steps(6) infinite}
-#turn small{font-size:13px;color:#e8c9a0;padding:12px}
+#turn small{font-size:16px;color:#e8c9a0;padding:12px}
 @keyframes turn{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){#turn.ask{display:grid}}`;
 

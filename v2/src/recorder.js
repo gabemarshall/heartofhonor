@@ -1,9 +1,12 @@
 // Records the game to a video file: picture scaled up 4x with hard pixels, plus sound.
 
+import { LETTERS } from './look.js';
+
 const TYPES = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 
 const SIGN = 'position:fixed;left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;box-sizing:border-box;width:max-content;max-width:96vw;padding:7px 14px;background:#08060fe0;'
-  + 'border:1px solid #ff5050;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#ffe9a0;text-align:center;pointer-events:none';
+  + 'border:1px solid #ff5050;font:16px/1.2 '
+  + LETTERS + ';color:#ffe9a0;text-align:center;pointer-events:none';
 
 /** Saves a file, as if it had been a link. */
 export function download(file) {

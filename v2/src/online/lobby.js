@@ -5,6 +5,7 @@ import { Cup, savedSeat } from './cup.js';
 import { LIVERIES, portrait } from '../livery.js';
 import { placeName } from '../realms/realms.js';
 import { has, wordFor } from '../secret.js';
+import { LETTERS } from '../look.js';
 
 /** What the room was asked for, if it was anything. */
 const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Arena: ${placeName(venue)}.` : '') + (forecast && forecast !== 'none' ? ` Weather: ${forecast}.` : '');
@@ -12,59 +13,69 @@ const sky = ({ forecast, venue } = {}) => (venue && venue !== 'village' ? ` Aren
 const HALL = /^[a-z0-9]+(-[a-z0-9]+)*-[a-z]{4}$/; // as in server/hall.js
 const HALLS = 'heart-of-honor-halls', LAST = 'heart-of-honor-room', KEPT_FOR = 24 * 3600e3;
 
+const u = (n) => `calc(var(--u)*${n})`;
 const CSS = `
-#lobby{position:fixed;inset:0;display:none;place-items:center;background:#08060fcc;z-index:5;overflow:auto;
-  font:16px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff}
+#lobby{position:fixed;inset:0;display:none;place-items:center;z-index:5;overflow:auto;font:${u(8)}/1.5 ${LETTERS};color:#fff;
+  background:repeating-conic-gradient(#08060fe6 0 25%,#08060fb8 0 50%) 0 0/${u(2)} ${u(2)}}
 #lobby.open{display:grid}
-#lobby form{box-sizing:border-box;width:min(400px,94vw);padding:20px 24px;background:#1e1536;border:3px solid #6a3656;margin:8px 0}
-#lobby h2{margin:0 0 12px;font-size:22px;color:#ff5050}
-#lobby p{margin:0 0 12px;color:#e8c9a0;overflow-wrap:anywhere}
-#lobby .row{display:flex;gap:8px;margin:0 0 12px}
-#lobby button,#lobby input{font:inherit;min-height:44px;box-sizing:border-box;border-radius:0;border:2px solid #6a3656;background:#2b1b42;color:#fff;padding:0 14px}
-#lobby button{cursor:pointer;flex:1}
-#lobby button:hover{background:#4c2852}
-#lobby button.main{background:#a01616;border-color:#ff5050}
-#lobby button[aria-pressed=true]{border-color:#ffe9a0;color:#ffe9a0}
-#lobby input{width:130px;text-transform:uppercase;letter-spacing:.25em}
+#lobby form{position:relative;box-sizing:border-box;width:min(${u(200)},94vw);padding:${u(10)} ${u(12)};margin:${u(4)} 0;clip-path:var(--n);background:#1e1536;border:${u(2)} solid #6a3656;
+  box-shadow:inset 0 0 0 var(--u) #08060f,inset 0 ${u(2)} 0 var(--u) #3a2a5c}
+#lobby h2{margin:0 0 ${u(7)};font-size:${u(16)};line-height:1;font-weight:400;color:#ff5050;text-shadow:${u(1)} ${u(1)} 0 #08060f}
+#lobby p{margin:0 0 ${u(6)};color:#e8c9a0;overflow-wrap:anywhere}
+#lobby .row{display:flex;gap:${u(4)};margin:0 0 ${u(5)}}
+#lobby .row:last-child{margin-bottom:0}
+#lobby button,#lobby input{font:inherit;line-height:1.05;min-height:max(${u(20)},44px);box-sizing:border-box;border:0;border-radius:0;clip-path:var(--n);color:#fff;padding:0 ${u(5)};outline:none}
+/* a block that stands out of the panel, and goes in when it is pressed */
+#lobby button{position:relative;cursor:pointer;flex:1;background:#3a2656;text-shadow:${u(1)} ${u(1)} 0 #08060f;padding-bottom:${u(2)};
+  --lit:#5c4080;--dim:#1c1030;box-shadow:inset 0 0 0 var(--u) #08060f,inset 0 ${u(2)} 0 var(--lit),inset 0 calc(var(--u)*-3) 0 var(--dim)}
+#lobby button:hover{background:#4c3270}
+#lobby button.main{background:#a01616;--lit:#e04038;--dim:#560a14}
+#lobby button.main:hover{background:#b82020}
+#lobby button:active:not(:disabled){padding:${u(2)} ${u(5)} 0;box-shadow:inset 0 0 0 var(--u) #08060f,inset 0 ${u(3)} 0 var(--dim)}
+#lobby button[aria-pressed=true]{color:#ffe9a0}
+#lobby button:focus-visible{color:#ffe9a0;box-shadow:inset 0 0 0 var(--u) #ffe9a0,inset 0 ${u(2)} 0 var(--lit),inset 0 calc(var(--u)*-3) 0 var(--dim)}
+#lobby .row button:focus-visible::before{content:'';position:absolute;left:${u(4)};top:50%;margin-top:${u(-4)};width:${u(7)};height:${u(6)};background:var(--heart) 0 0/100% 100%;animation:heartbeat .9s steps(1) infinite}
+#lobby input{width:${u(66)};background:#0f0a1e;caret-color:#ffe9a0;text-transform:uppercase;letter-spacing:.25em;box-shadow:inset 0 0 0 var(--u) #6a3656,inset 0 ${u(2)} 0 var(--u) #08060f}
+#lobby input::placeholder{color:#7a6490;opacity:1}
+#lobby input:focus{box-shadow:inset 0 0 0 var(--u) #ffe9a0,inset 0 ${u(2)} 0 var(--u) #08060f}
 #lobby form:focus{outline:none}
-#lobby button:focus-visible,#lobby input:focus-visible{outline:2px solid #ffe9a0;outline-offset:2px}
-#lobby .code{font-size:44px;letter-spacing:.2em;color:#ffe9a0;margin:0 0 8px}
-#lobby .code.hall{font-size:24px;letter-spacing:.04em}
+#lobby .code{font-size:${u(24)};line-height:1;letter-spacing:.125em;color:#ffe9a0;text-shadow:${u(2)} ${u(2)} 0 #08060f;margin:0 0 ${u(4)}}
+#lobby .code.hall{font-size:${u(16)};letter-spacing:0;text-shadow:${u(1)} ${u(1)} 0 #08060f}
 #lobby input.hall{text-transform:none;letter-spacing:0;width:auto;flex:1;min-width:0}
-#lobby label{color:#e8c9a0;flex:1;display:flex;gap:10px;align-items:center}
+#lobby label{color:#e8c9a0;flex:1;display:flex;gap:${u(5)};align-items:center}
 #lobby label input{flex:1;min-width:0;text-transform:none;letter-spacing:0}
-#lobby .fresh{margin:0 0 6px;font-size:14px}
-#lobby .sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}
-#lobby .knights{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
-#lobby .knights button{padding:2px 0 4px;min-height:0;display:grid;justify-items:center;font-size:12px;line-height:1.2;overflow:hidden}
-#lobby .knights canvas{width:64px;height:60px;image-rendering:pixelated}
+#lobby .fresh{margin:0 0 ${u(3)}}
+#lobby .sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 ${u(10)}}
+#lobby .knights{display:grid;grid-template-columns:repeat(4,1fr);gap:${u(3)};margin:0 0 ${u(6)};align-content:start}
+#lobby .knights button{padding:${u(2)} 0 ${u(4)};min-height:0;display:grid;justify-items:center;line-height:1;overflow:hidden;white-space:nowrap}
+#lobby .knights canvas{width:${u(32)};height:${u(30)};image-rendering:pixelated}
 #lobby .knights button:disabled{cursor:default}
-#lobby .knights button.taken{color:#b8a5c8}
+#lobby .knights button.taken{color:#a792b8;font-size:${u(8)}}
 #lobby .knights button.taken canvas{opacity:.35}
-#lobby .knights button[aria-pressed=true]{background:#4c2852;box-shadow:inset 0 0 0 2px #ffe9a0}
-#lobby button.main:disabled{background:#2b1b42;border-color:#6a3656;color:#a792b8;cursor:default}
-#lobby li{border-left:8px solid;margin:0 0 4px;padding:4px 10px!important}
-#lobby li small{color:#e8c9a0;font-size:13px}
+#lobby .knights button[aria-pressed=true]{background:#5c3a78;box-shadow:inset 0 0 0 var(--u) #ffe9a0,inset 0 0 0 ${u(2)} #08060f}
+#lobby button.main:disabled{background:#2b1b42;--lit:#3a2656;--dim:#1c1030;color:#a792b8;cursor:default}
+#lobby ul{margin:0 0 ${u(6)};padding:0;list-style:none}
+#lobby li{border-left:${u(4)} solid;margin:0 0 ${u(2)};padding:${u(1)} ${u(5)};color:#fff}
+#lobby li small{color:#e8c9a0;font-size:inherit}
 #lobby .sir{white-space:nowrap}
-#lobby .here{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}
-@media (max-width:620px){#lobby .sides{grid-template-columns:minmax(0,1fr)}}
-@media (max-height:480px){#lobby .fresh{display:none}#lobby .row{margin-bottom:8px}#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px}#lobby .code{font-size:32px;margin:0}#lobby form.wide{padding:10px 14px}}
-#lobby form.wide{width:min(780px,96vw);padding:14px 18px}
-#lobby .bracket{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin:0 0 12px;font-size:14px}
-#lobby .bracket>b{color:#e8c9a0;font-size:12px;font-weight:400;align-self:end}
-#lobby .game{border:2px solid #6a3656;background:#2b1b42;align-self:center}
+#lobby .here{display:grid;grid-template-columns:repeat(auto-fill,minmax(${u(85)},1fr));gap:0 ${u(6)}}
+#lobby form.wide{width:min(${u(390)},96vw)}
+#lobby .bracket{display:grid;grid-template-columns:repeat(4,1fr);gap:${u(2)} ${u(5)};margin:0 0 ${u(6)}}
+#lobby .bracket>b{color:#e8c9a0;font-weight:400;align-self:end}
+#lobby .game{border:var(--u) solid #6a3656;background:#0f0a1e;align-self:center;clip-path:var(--n)}
 #lobby .game.now{border-color:#ffe9a0}
-#lobby .game div{padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px}
-#lobby .game div+div{border-top:1px solid #6a3656}
-#lobby .game .won{color:#ffe9a0;font-weight:700}
+#lobby .game div{padding:${u(1)} ${u(4)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:${u(11)}}
+#lobby .game div+div{border-top:var(--u) solid #6a3656}
+#lobby .game .won{color:#ffe9a0}
 #lobby .game .lost{color:#a792b8;text-decoration:line-through}
 #lobby .game .tbd{color:#a792b8}
-#lobby .next{font-size:18px;color:#fff}
-#lobby ul{margin:0 0 12px;padding:0;list-style:none}
-#lobby li{padding:4px 0;color:#fff}
+#lobby .next{color:#fff}
+@media (max-width:620px){#lobby .sides{grid-template-columns:minmax(0,1fr);gap:${u(8)}}}
 @media (max-width:560px){#lobby .bracket{grid-template-columns:repeat(2,1fr)}}
-#netstatus{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;pointer-events:none;
-  font:12px ui-monospace,Menlo,Consolas,monospace;color:#e8c9a0;background:#08060fb0;padding:2px 8px}
+@media (max-height:480px){#lobby .fresh{display:none}#lobby .row{margin-bottom:6px}#lobby button,#lobby input{min-height:40px}#lobby .knights canvas{width:48px;height:45px}#lobby .knights{gap:4px;margin-bottom:6px}#lobby .knights button{min-height:0}
+  #lobby .code{font-size:32px;margin:0 0 4px}#lobby form.wide,#lobby form{padding:10px 14px}#lobby h2{font-size:16px;margin-bottom:8px}}
+#netstatus{position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap;
+  font:16px/1 ${LETTERS};color:#e8c9a0;background:#08060fd0;padding:5px 8px 3px}
 #netstatus:empty{display:none}`;
 
 const el = (tag, props = {}, ...kids) => {

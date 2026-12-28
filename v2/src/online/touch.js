@@ -1,10 +1,11 @@
 // What a phone has in place of keys: a stick for the left thumb and buttons for the right. They press the game's own keys.
 // Menus are tapped directly, so all of it steps aside for those.
 import { STICK, Stick } from './stick.js';
+import { LETTERS } from '../look.js';
 
 const CSS = `
 #touch{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-  font:bold 13px ui-monospace,Menlo,monospace;color:#fff}
+  font:16px/1 ${LETTERS};color:#fff}
 #touch.on{display:block}
 #touch.watch>:not(.top){display:none}
 #touch.away{display:none}

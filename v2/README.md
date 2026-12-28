@@ -269,6 +269,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   on the Home Screen.
 - `src/input.js`, `src/sfx.js`, `src/backdrop.js`, `src/gore.js`: controls, synth sounds, background, blood.
 - `src/bots.js`: computer fighters in four styles. `scripts/tournament.js` plays them against each other.
+- `src/look.js`: what page elements share with the game: its lettering as a web font (`src/pixelfont.js`, made from `font.png` by `scripts/make_webfont.py`), the size of a pixel (`--u`),
+  corners and the heart. Use `LETTERS` for anything new, at 8 px times a whole number.
 - `src/saved.js`: saved fights, and the rules they need. `src/rules.js`: those rules, as text.
 - `src/demo.js`: the showcase script. `src/recorder.js`: saves it as video.
 - `scripts/draw_knights.py`: draws every combat animation from the original knight's pixels. Edit a pose, rerun it.

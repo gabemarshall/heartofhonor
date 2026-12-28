@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { DuelScene } from './scene.js';
 import { settle } from './phone.js';
+import { addLook } from './look.js';
 
 const WIDTH = 320;
 const HEIGHT = 180;
 
+addLook();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',

@@ -2,6 +2,7 @@
 // favor of that knight, or something rude about the other one. It goes out as ordinary talk (chat.js), so the wait between one and
 // the next is the same one, shared with typing, and the server holds everybody to it.
 import { CHAT } from './chat.js';
+import { LETTERS } from '../look.js';
 
 /** `@` is the knight on the button. Up to 17 letters goes with any name; longer ones wait for a short name. */
 export const FOR = ['Huzzah, @!', 'Go on, @!', '@! @! @!', 'My coin is on @!', 'Good old @!', 'God keep you, @!', 'For @!', '@ for king!', 'Up, @, up!', 'Strike true, @!', 'Steady, @!',
@@ -32,19 +33,19 @@ const CSS = `
 #cheer{display:none}
 #cheer.on{display:block}
 #cheer button{position:fixed;z-index:3;bottom:var(--foot,12px);box-sizing:border-box;min-width:112px;max-width:42vw;height:48px;padding:0 12px;display:flex;align-items:center;gap:10px;overflow:hidden;
-  border:2px solid var(--dye);border-radius:0;background:#1e1536e0;color:#fff;font:bold 12px/1.3 ui-monospace,Menlo,Consolas,monospace;text-align:left;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  border:2px solid var(--dye);border-radius:0;background:#1e1536e0;color:#fff;font:16px/1 ${LETTERS};clip-path:var(--n);text-align:left;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #cheer button:last-child{flex-direction:row-reverse;text-align:right}
 #cheer button:first-child{left:var(--edge,12px)}
 #cheer button:last-child{right:var(--edge,12px)}
 #cheer button:active{background:#3a2a5cf0}
 #cheer svg{flex:none;width:20px;height:24px;fill:var(--dye)}
 #cheer button:last-child svg{transform:scaleX(-1)}
-#cheer b{display:block;color:var(--dye);white-space:nowrap}
+#cheer b{display:block;font-weight:400;margin-top:3px;color:var(--dye);white-space:nowrap}
 #cheer i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--dye);transform-origin:left;transform:scaleX(0)}
 #cheer.wait button{cursor:default}
 #cheer.wait button>:not(i){opacity:.35}
 @media (max-height:480px){
-  #cheer button,#cheer button:last-child{width:56px;min-width:0;height:52px;padding:0;flex-direction:column;justify-content:center;gap:3px;font-size:11px;text-align:center}
+  #cheer button,#cheer button:last-child{width:56px;min-width:0;height:52px;padding:0;flex-direction:column;justify-content:center;gap:3px;text-align:center}
   #cheer b{display:none}
 }`;
 const FLAG = '<svg viewBox="0 0 10 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#a9793f" d="M0 0h1v12H0z"/><path d="M1 1h9v1H9v1H8v1H7v1h1v1h1v1H1z"/></svg>';

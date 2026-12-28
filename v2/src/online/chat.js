@@ -1,6 +1,8 @@
 // Talking to the other people in an online game. The words appear over your knight. While you type you are not fighting,
 // and everyone can see that you are at it. The server uses the rules at the top; the rest is the box you type in.
 
+import { LETTERS } from '../look.js';
+
 export const CHAT = {
   most: 30,        // letters in a message
   rest: 3000,      // ms between one and the next
@@ -27,7 +29,7 @@ export const CHECK = {
 const CSS = `
 #chat{position:fixed;left:50%;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px));transform:translateX(-50%);z-index:4;display:none;margin:0}
 #chat.open{display:block}
-#chat input{font:16px ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box;width:min(340px,86vw);height:40px;padding:0 12px;border-radius:0;border:2px solid #ffe9a0;background:#1e1536f0;color:#fff;outline:none}
+#chat input{font:16px ${LETTERS};clip-path:var(--n);box-sizing:border-box;width:min(340px,86vw);height:40px;padding:0 12px;border-radius:0;border:2px solid #ffe9a0;background:#1e1536f0;color:#fff;outline:none}
 #chat.wait input{border-color:#a01616}
 @media (pointer:coarse){#chat{bottom:auto;top:max(12px,env(safe-area-inset-top))}}`;
 
