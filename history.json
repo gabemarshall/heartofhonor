@@ -1330,5 +1330,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "a63bb4deacde1f9ef8944aee627d43edfc41bfad",
+  "date": "2026-12-30",
+  "title": "Sparring comes first, and the old master teaches as he fights and keeps up with whoever he is teaching",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.731507,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.765,
+   "plain": 1.159,
+   "street": 1.169,
+   "snow": 1.316,
+   "rain": 1.296,
+   "thunderstorm": 1.357,
+   "fog": 1.126,
+   "city": 1.329,
+   "throne": 1.198
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
