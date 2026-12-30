@@ -1510,5 +1510,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "cc07c0fdd1f668d719d8361180f3bee1950d87bd",
+  "date": "2026-12-30",
+  "title": "The old master no longer falls silent when he has only one way to say it",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.801717,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.81,
+   "plain": 1.156,
+   "street": 1.209,
+   "snow": 1.386,
+   "rain": 1.367,
+   "thunderstorm": 1.38,
+   "fog": 1.164,
+   "city": 1.377,
+   "throne": 1.187
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
