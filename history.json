@@ -1366,5 +1366,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "bc1fdb2a7bc8e45ca8032fa053ecc3db30336b9a",
+  "date": "2026-12-30",
+  "title": "A mad old man in the road, who turns out to be the old master: met once in the story, and he teaches from then on",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.733474,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.753,
+   "plain": 1.06,
+   "street": 1.175,
+   "snow": 1.309,
+   "rain": 1.227,
+   "thunderstorm": 1.293,
+   "fog": 1.147,
+   "city": 1.291,
+   "throne": 1.187
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
