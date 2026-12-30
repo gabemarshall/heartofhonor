@@ -263,6 +263,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind,
   each with their own temper.
 - `src/banter.js`: what wounded knights cry and what the crowd shouts. Add lines freely; keep them short.
+  `Pain` decides when they are heard to (Will's voice): `wound.ogg` or `wound2.ogg` when a leg is finished, and `die2.ogg` for one death in four.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
 - `src/marshal.js`: the marshal who stops an online fight that cannot go on. Drawn in code, like the villagers.
 - `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.

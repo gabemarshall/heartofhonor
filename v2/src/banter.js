@@ -64,6 +64,35 @@ export class Awe {
   }
 }
 
+// Will's voice (public/assets/wound, wound2 and die2), crushed just as the death sound of 2013 was. On every so many wounds it sounded like a mistake, so a cry has
+// one meaning: that leg is finished.
+const CRIED = ['wound', 'wound2'];   // take turns
+const SCREAM = 0.3;                  // how likely a death is to be the long scream and not the one from 2013, if the last was not: about one in four
+
+const voice = (who, luck) => (who ? 0.93 : 1) + (luck - 0.5) * 0.08; // how fast to play it, which is also how deep. The two of them are not the same man
+
+/** Knows when a wound is worth crying out over, and which death to die. It lasts from match to match. */
+export class Pain {
+  constructor(luck = Math.random) { this.luck = luck; this.turn = luck() < 0.5 ? 0 : 1; this.screamed = true; this.healed(); }
+
+  /** A round begins, and both can walk. */
+  healed() { this.lame = [false, false]; }
+
+  /** Another wound. Returns { key, rate } for the cry if it is the one that cripples them, or null. */
+  saw(e) {
+    if (!e.crippled || this.lame[e.who]) return null;
+    this.lame[e.who] = true;
+    this.turn = 1 - this.turn;
+    return { key: CRIED[this.turn], rate: voice(e.who, this.luck()) };
+  }
+
+  /** A death. Returns { key, rate }. */
+  died(who) {
+    this.screamed = !this.screamed && this.luck() < SCREAM;
+    return this.screamed ? { key: 'die2', rate: voice(who, this.luck()) } : { key: 'die', rate: 1 };
+  }
+}
+
 // When nobody has tried anything for a while. The first is the favourite.
 export const BORED = ['Get on with it!', 'Fight already!', 'Hit something!', 'Are they asleep?', 'Is this a dance?', "My supper's cold!", 'I paid for this?', 'Boo!', '*yawn*'];
 const PATIENCE = [480, 660];         // ticks of nothing before the first complaint...

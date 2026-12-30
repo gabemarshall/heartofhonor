@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
+import { Pain, ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
@@ -104,4 +104,26 @@ test('the street is in uproar at whoever will not finish it, louder the longer i
   assert.ok(first >= 2 && later > first * 1.5, `${first} then ${later}`);
   assert.equal(lines(600, null), 0);
   assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
+});
+
+test('a knight cries out when crippled, once a round, and the two cries take turns', () => {
+  const pain = new Pain(() => 0.6), wound = (who, crippled) => pain.saw({ who, crippled });
+  assert.equal(wound(0, false), null);
+  const first = wound(0, true), other = wound(1, true);
+  assert.ok(first && other && first.key !== other.key && first.rate > other.rate);
+  assert.equal(wound(0, true), null, 'they were lame already');
+  pain.healed();
+  assert.equal(wound(0, true).key, first.key);
+});
+
+test('about one death in four is the long scream, and never two running', () => {
+  let seed = 11, screams = 0, last;
+  const pain = new Pain(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 20000; i++) {
+    const { key, rate } = pain.died(i % 2);
+    if (key === 'die') assert.equal(rate, 1, 'the one from 2013 is left as it was');
+    else { screams++; assert.notEqual(last, key); }
+    last = key;
+  }
+  assert.ok(screams > 4400 && screams < 5400, `${screams}`);
 });
