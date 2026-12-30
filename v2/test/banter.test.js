@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Pain, ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
+import { ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
@@ -104,24 +104,4 @@ test('the street is in uproar at whoever will not finish it, louder the longer i
   assert.ok(first >= 2 && later > first * 1.5, `${first} then ${later}`);
   assert.equal(lines(600, null), 0);
   assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
-});
-
-test('a wounded knight cries out now and then: mostly when it is bad, and never twice close together', () => {
-  let seed = 7;
-  const luck = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const share = (e) => {
-    const pain = new Pain(luck);
-    let n = 0, last = -99;
-    for (let i = 0; i < 20000; i++) {
-      const rate = pain.saw({ who: i % 2, ...e });
-      if (!rate) continue;
-      assert.ok(i > 0 && i - last > 3, 'too soon');
-      assert.ok(rate > 0.85 && rate < 1.1);
-      last = i;
-      n++;
-    }
-    return n / 20000;
-  };
-  const plain = share({}), bad = share({ down: true });
-  assert.ok(plain > 0.1 && plain < 0.15 && bad > plain * 1.5 && bad < 0.25, `${plain} ${bad}`);
 });

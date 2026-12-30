@@ -64,24 +64,6 @@ export class Awe {
   }
 }
 
-// A wounded knight's own voice (public/assets/wound). Heard every time it would be a joke, so it is kept for now and then, and mostly for the bad ones.
-const HOWL = 0.2;                    // how likely a wound is to get one...
-const HOWLED = 0.6;                  // ...and one that brings them down, or comes from a lunge
-const HOARSE = 3;                    // wounds after it that never do, whoever takes them
-
-/** Knows when a wound is worth crying out over. It lasts from match to match, so a new one does not begin with it. */
-export class Pain {
-  constructor(luck = Math.random) { this.luck = luck; this.rest = 1; }
-
-  /** Another wound. Returns how fast to play the cry (a little under or over 1, which is also how deep), or 0 for none. */
-  saw(e) {
-    if (this.rest > 0) { this.rest--; return 0; }
-    if (this.luck() >= (e.down || e.surge ? HOWLED : HOWL)) return 0;
-    this.rest = HOARSE;
-    return (e.who ? 0.93 : 1) + (this.luck() - 0.5) * 0.08; // the two of them are not the same man
-  }
-}
-
 // When nobody has tried anything for a while. The first is the favourite.
 export const BORED = ['Get on with it!', 'Fight already!', 'Hit something!', 'Are they asleep?', 'Is this a dance?', "My supper's cold!", 'I paid for this?', 'Boo!', '*yawn*'];
 const PATIENCE = [480, 660];         // ticks of nothing before the first complaint...

@@ -7,7 +7,7 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Pain, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, urge, warcry } from './banter.js';
+import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, urge, warcry } from './banter.js';
 import { Crowd } from './crowd.js';
 import { THATCH, Village } from './village.js';
 import { CHOICES, Weather, pick as pickWeather } from './weather.js';
@@ -95,6 +95,7 @@ const COIN = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', 
 const GLINT = ['.#.', '###', '.#.'];
 
 const TRUMPETS = 8 * 20 * 60 / 230; // seconds into `decider` that its tune comes in. Half of these rounds are over in 8, and it takes 42 to build up to it
+const PICKUP = 2 * 5 * 60 / 230; // ...and the two bars before that, for it to come up under the end of the round before
 
 /** "Red beat Blue, 3 to 2" */
 const told = ({ names, who, wins }) => { const n = names ?? NAMES; return `${n[who]} beat ${n[1 - who]}, ${wins[who]} to ${wins[1 - who]}`; };
@@ -115,7 +116,7 @@ export class DuelScene extends Phaser.Scene {
     this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.image('spear', file('spear.png'));
     this.load.bitmapFont('font', file('font.png'), file('font.xml'));
-    this.loadSounds('battle', 'death', 'hit', 'die', 'wound');
+    this.loadSounds('battle', 'death', 'hit', 'die');
   }
 
   loadSounds(...keys) { for (const key of keys) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]); }
@@ -217,7 +218,6 @@ export class DuelScene extends Phaser.Scene {
     this.chatty = true;    // whether to show what others say online
     this.remember();
     this.act = null;       // the demo act being shown
-    this.pain = new Pain();
     this.speech = [];      // what people are saying
     this.ghosts = new Set(); // afterimages still fading
     this.talker = new Chat(this);
@@ -1313,17 +1313,26 @@ export class DuelScene extends Phaser.Scene {
    *  Nor are clicks on the online panel, which Phaser hears too. */
   get menuReady() { return !this.lobby?.isOpen && (this.mode !== 'match' || this.duel.t > 60); }
 
-  /** One of the recorded sounds: those from 2013, and the wound. */
-  play(key, volume, rate = 1) { if (!this.sfx.hushed) this.sound.play(key, { volume, rate }); }
+  /** One of the sounds from 2013. */
+  play(key, volume) { if (!this.sfx.hushed) this.sound.play(key, { volume }); }
 
-  /** `from`: seconds into it to begin. It still comes round to the very beginning. */
-  playMusic(key, from = 0) {
+  playMusic(key) {
     if (this.sfx.hushed) return;
     if (this.music?.key === key && this.music.isPlaying) return;
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
+    this.music.play();
+  }
+
+  /** One song sinks under another, which takes `secs` to come up. `from`: seconds into it to begin. It still comes round to the very beginning. */
+  easeMusic(key, from, secs) {
+    const old = this.music;
+    this.tweens.killTweensOf(old);
+    this.tweens.add({ targets: old, volume: 0, duration: secs * 600, onComplete: () => old.destroy() });
+    this.music = this.sound.add(key, { loop: true, volume: 0 });
     this.music.play({ seek: from });
+    this.tweens.add({ targets: this.music, volume: 0.35, duration: secs * 1000, ease: 'Sine.easeOut' });
   }
 
   /** A song of its own for a round that decides a level match, fetched once it looks as if there could be one. Asked every frame, since anybody may start
@@ -1336,7 +1345,10 @@ export class DuelScene extends Phaser.Scene {
       this.wanted = duel;
       this.loadSounds('decider');
       this.load.start();
-    } else if (left === 1 && ['ready', 'fight'].includes(duel.phase) && this.music?.key === 'battle') this.playMusic('decider', TRUMPETS);
+    } else if (left === 1 && this.music?.key === 'battle' && this.music.isPlaying && duel.phase !== 'match') {
+      const wait = (duel.phase === 'over' ? TUNE.overTicks + TUNE.readyTicks - duel.t : duel.phase === 'ready' ? TUNE.readyTicks - duel.t : 0) / 60;
+      if (wait <= PICKUP) this.easeMusic('decider', TRUMPETS - wait, Math.max(wait, 0.8)); // so that the trumpets come in on 'Fight!'
+    }
   }
 
   // ---- loop ----
@@ -1673,12 +1685,6 @@ export class DuelScene extends Phaser.Scene {
     this.light.flash(x, y, Math.min(1, 0.3 + sparks / 36));
   }
 
-  /** Now and then, a wounded knight's own voice. */
-  howl(e) {
-    const rate = this.sfx.hushed ? 0 : this.pain.saw(e);
-    if (rate) this.play('wound', 0.6, rate);
-  }
-
   react(e) {
     this.crowd.react(e.type);
     this.gossip.saw(e);
@@ -1897,7 +1903,6 @@ export class DuelScene extends Phaser.Scene {
         this.ground.splash(e.x - this.duel.fighters[e.who].dir * 6, 6, 10);
         this.play('hit', 0.5);
         this.sfx.wound();
-        this.howl(e);
         if (e.surge) {
           this.sfx.smash();
           this.marvel(1 - e.who);
