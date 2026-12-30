@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | Knights have voices of their own: two so far, and room for as many as there are knights | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | A better take of Will's death cry | 12.1 | 18.5 | 25.1 | 1.73 | 46 |
 | 2026-12-30 | A mad old man in the road, who turns out to be the old master: met once in the story, and he teaches from then on | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-30 | Sparring comes first, and the old master teaches as he fights and keeps up with whoever he is teaching | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
