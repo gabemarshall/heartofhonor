@@ -1402,5 +1402,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "a5e9c049ea376b98a747c5079406a0980d12c26f",
+  "date": "2026-12-30",
+  "title": "A better take of Will's death cry",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.093476000000003,
+  "download": 1.733078,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.607,
+   "plain": 0.904,
+   "street": 0.928,
+   "snow": 1.113,
+   "rain": 1.002,
+   "thunderstorm": 1.111,
+   "fog": 0.904,
+   "city": 1.05,
+   "throne": 0.967
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
