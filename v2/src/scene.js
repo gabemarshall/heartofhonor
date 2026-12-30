@@ -610,6 +610,7 @@ export class DuelScene extends Phaser.Scene {
     this.ground.clear();
     this.knights.forEach((k) => { k.reset(); k.spear.setTexture('stick'); });
     this.sfx.start();
+    this.speech.forEach((line) => { line.t = 9999; }); // nothing he said in the last one
     this.duel = LESSONS[this.taught].begin();
     this.show();
     this.big.setText('');
@@ -1936,7 +1937,7 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(80, 0.004);
         break;
       case 'master':
-        this.say(pick(MASTERS[e.what], Math.random()), { side: 1, lasts: 95, color: e.glad ? 0xffe25a : 0xffffff });
+        this.say(MASTERS[e.what][e.nth] ?? pick(MASTERS[e.what], Math.random()), { side: 1, lasts: e.lasts ?? 95, color: e.glad ? 0xffe25a : 0xffffff });
         break;
       case 'wound':
         this.blood.explode(12, e.x, spotY);

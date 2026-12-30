@@ -161,7 +161,7 @@ export class Parrying extends Called {
 
 /** What he teaches, in the order it is best learnt. The names give nothing away. */
 export const LESSONS = [
-  { key: 'blocking', name: 'Blocking', begin: () => new Blocking() },
-  { key: 'parry', name: 'The Parry', begin: () => new Parrying() },
-  { key: 'answer', name: 'The Answer', begin: () => new Lesson() },
+  { key: 'blocking', name: 'Blocking', begin: () => new Blocking().introduce() },
+  { key: 'parry', name: 'The Parry', begin: () => new Parrying().introduce() },
+  { key: 'answer', name: 'The Answer', begin: () => new Lesson().introduce() },
 ];

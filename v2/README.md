@@ -94,6 +94,7 @@ is a limp, twice leaves them crippled and winded for the rest of the round, and 
 leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
 **The old master** gives three lessons, in practice, with wooden sticks: *Blocking*, *The Parry* and *The Answer* (`LESSONS` in `src/drills.js`), chosen on the practice menu or whenever one is paused.
+Each begins with three lines on what it is and what to do (`introduce` in `src/lesson.js`). A thrust hurries him on to the next.
 The names give nothing away, since the last is a secret. In the first two he does the thrusting, and calls each one: half a second before he winds up, then as he does, then not at all, so that whoever is
 taught ends up watching his stick and not listening to him. Three missed running and he helps again. A parry counts once it has been followed by a thrust, and at first he says when to move.
 *The Answer* (`src/lesson.js`) is turning a counter aside: every thrust is parried and answered, at one height, then the next,

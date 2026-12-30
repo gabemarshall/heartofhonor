@@ -9,6 +9,7 @@ import { atLevel, makeBot } from './bots.js';
 const NEAR = 54, FAR = 58;     // how far off they stand: always within a thrust
 const STING = 34;              // smarting from a stick
 const PATIENCE = 420;          // ticks before they ask whether anything is going to happen
+const HEAR = 130;              // how long each line of an introduction is left up
 const BOUT = 300;              // how long they fight like anybody else, once a counter has been turned
 /** Two people with wooden sticks, one of whom is teaching. What is taught is up to whoever extends it: `think` is what the master has their hands do, and `watch` is
  *  what they make of what has just happened. */
@@ -17,7 +18,7 @@ export class Sticks extends Duel {
 
   constructor(luck = Math.random) {
     super({ wounds: true });
-    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, opened: false });
+    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, opened: false, talk: null });
     this.fighters.forEach((f) => Object.assign(f, { bare: true, flung: true })); // nobody needs a helmet for this: the pupil's is on the fence
     this.setPhase('fight');
   }
@@ -28,7 +29,30 @@ export class Sticks extends Duel {
   /** `input` is the pupil's. Nothing is thrown here. */
   drill(input) { return this.step(input); }
 
+  /** To say first what it is they are going to learn, and what they are to do. */
+  introduce() {
+    this.talk = { nth: 0, wait: 30 };
+    return this;
+  }
+
+  /** The introduction, a line at a time. Whoever has heard it can thrust to hurry him along, which does nothing else yet. */
+  explain(input) {
+    const { talk } = this, lines = WORDS[`about_${this.lesson}`];
+    if (input.attack && talk.nth > 0 && talk.wait < HEAR - 12) talk.wait = 0; // not with the same press that began the lesson
+    if (talk.wait-- > 0) return;
+    if (talk.nth === lines.length) { this.talk = null; return; }
+    this.say(`about_${this.lesson}`, { nth: talk.nth++, lasts: HEAR });
+    talk.wait = HEAR;
+  }
+
   step(input = NO_INPUT) {
+    if (this.talk) {
+      const him = {};
+      this.close(him);
+      const out = super.step({ ...input, attack: 0, sprint: 0, dodge: false, upHeld: false }, him);
+      this.explain(input);
+      return out;
+    }
     const out = super.step({ ...input, upHeld: false }, { ...this.think(), upHeld: false });
     this.watch(input);
     return out;
@@ -220,6 +244,10 @@ export class Lesson extends Sticks {
 
 /** What the master says. Not much. */
 export const WORDS = {
+  // What each lesson is, said in this order before it begins, and followed by `begin`, `beginBlock` or `beginParry`.
+  about_blocking: ['Today: how to block.', 'I thrust low, middle or high.', 'Put your stick where mine is.'],
+  about_parry: ['Today: how to parry.', 'A parry is a block, made late.', 'I stumble. Then you strike!'],
+  about_answer: ['Today: how to answer a parry.', 'I will parry, then strike you.', 'Thrust just before it lands.'],
   begin: ['Come. Thrust at me.', 'Whenever you are ready.'],
   waiting: ['Well?', 'I am not getting younger.', 'Come on, then.'],
   soon: ['Too soon.', 'Soon. Wait for it.', 'Too early.'],
@@ -245,7 +273,7 @@ export const WORDS = {
   stage4: ['Ha! No more being kind!', 'Wonderful! Now, no mercy!'],
   // Blocking and parrying: drills.js.
   beginBlock: ['I will call it. Be there.', 'Hear where it comes. Be there.'],
-  beginParry: ['Meet my stick. But late.', 'Not early. At the last instant.'],
+  beginParry: ['I will tell you when to move.', 'Move when I say, and not before.'],
   call0: ['Low!'],
   call1: ['Middle!'],
   call2: ['High!'],

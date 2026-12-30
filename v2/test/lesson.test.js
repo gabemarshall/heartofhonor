@@ -222,6 +222,25 @@ test('thrusting out of turn gets them nowhere, and whatever is pressed nobody is
   assert.ok(heard.some((e) => e.what === 'wait') && !heard.some((e) => e.glad));
 });
 
+test('he says what each lesson is before it begins, in order, and can be hurried', () => {
+  for (const { begin, key } of LESSONS) {
+    const about = `about_${key}`, all = WORDS[about].map((_, n) => n);
+    const run = (press) => {
+      const l = begin(), seen = [];
+      for (let i = 0; i < 700; i++) seen.push(...l.step({ attack: l.talk && press(i) ? 1 : 0 }).map((e) => ({ ...e, i })));
+      const said = seen.filter((e) => e.type === 'master'), told = said.filter((e) => e.what === about), next = said[told.length];
+      assert.deepEqual(told.map((e) => e.nth), all);
+      assert.ok(said.slice(0, all.length).every((e) => e.what === about) && next.what.startsWith('begin'), key);
+      assert.ok(!seen.some((e) => e.type === 'windup' && e.i < next.i), 'nobody thrusts until he has finished');
+      return { told, next };
+    };
+    const { told, next } = run(() => false), quick = run((i) => i % 20 === 0);
+    assert.ok(told.every((e, n) => n === 0 || e.i - told[n - 1].i >= 120) && next.i < 500, `${next.i}`);
+    assert.ok(quick.next.i < 170, `${quick.next.i}`);
+    assert.equal(run((i) => i < 3).next.i, next.i, 'the press that began it skips nothing');
+  }
+});
+
 test('every lesson has words for all it can say', () => {
   for (const Drill of [Blocking, Parrying]) {
     const { words, stages } = new Drill();
