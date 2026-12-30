@@ -95,7 +95,7 @@ const COIN = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', 
 const GLINT = ['.#.', '###', '.#.'];
 
 const TRUMPETS = 8 * 20 * 60 / 230; // seconds into `decider` that its tune comes in. Half of these rounds are over in 8, and it takes 42 to build up to it
-const PICKUP = 2 * 5 * 60 / 230; // ...and the two bars before that, for it to come up under the end of the round before
+const PICKUP = 5 * 60 / 230; // ...and the bar before that, to lead into it
 
 /** "Red beat Blue, 3 to 2" */
 const told = ({ names, who, wins }) => { const n = names ?? NAMES; return `${n[who]} beat ${n[1 - who]}, ${wins[who]} to ${wins[1 - who]}`; };
@@ -1316,23 +1316,21 @@ export class DuelScene extends Phaser.Scene {
   /** One of the sounds from 2013. */
   play(key, volume) { if (!this.sfx.hushed) this.sound.play(key, { volume }); }
 
-  playMusic(key) {
+  /** `from`: seconds into it to begin. It still comes round to the very beginning. */
+  playMusic(key, from = 0) {
     if (this.sfx.hushed) return;
-    if (this.music?.key === key && this.music.isPlaying) return;
+    if (this.music?.key === key && this.music.isPlaying && !this.sunk) return;
+    this.sunk = false; // see suspense
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
-    this.music.play();
+    this.music.play({ seek: from });
   }
 
-  /** One song sinks under another, which takes `secs` to come up. `from`: seconds into it to begin. It still comes round to the very beginning. */
-  easeMusic(key, from, secs) {
-    const old = this.music;
-    this.tweens.killTweensOf(old);
-    this.tweens.add({ targets: old, volume: 0, duration: secs * 600, onComplete: () => old.destroy() });
-    this.music = this.sound.add(key, { loop: true, volume: 0 });
-    this.music.play({ seek: from });
-    this.tweens.add({ targets: this.music, volume: 0.35, duration: secs * 1000, ease: 'Sine.easeOut' });
+  /** To another volume, in so many seconds. */
+  fadeMusic(volume, secs) {
+    this.tweens.killTweensOf(this.music);
+    this.tweens.add({ targets: this.music, volume, duration: secs * 1000, ease: 'Sine.easeInOut' });
   }
 
   /** A song of its own for a round that decides a level match, fetched once it looks as if there could be one. Asked every frame, since anybody may start
@@ -1345,9 +1343,23 @@ export class DuelScene extends Phaser.Scene {
       this.wanted = duel;
       this.loadSounds('decider');
       this.load.start();
-    } else if (left === 1 && this.music?.key === 'battle' && this.music.isPlaying && duel.phase !== 'match') {
-      const wait = (duel.phase === 'over' ? TUNE.overTicks + TUNE.readyTicks - duel.t : duel.phase === 'ready' ? TUNE.readyTicks - duel.t : 0) / 60;
-      if (wait <= PICKUP) this.easeMusic('decider', TRUMPETS - wait, Math.max(wait, 0.8)); // so that the trumpets come in on 'Fight!'
+      return;
+    }
+    if (this.music?.key !== 'battle' || !this.music.isPlaying || duel.phase === 'match') return;
+    if (left > 1) { // or it was level, until whoever won it fell to a spear already in the air
+      if (this.sunk) this.fadeMusic(0.35, 1);
+      this.sunk = false;
+      return;
+    }
+    // The two songs have neither key nor beat in common, so they must not touch: one dies away with the fallen, there is a hush, and the other leads up to 'Fight!'.
+    const wait = (duel.phase === 'over' ? TUNE.overTicks + TUNE.readyTicks - duel.t : duel.phase === 'ready' ? TUNE.readyTicks - duel.t : 0) / 60;
+    if (wait > PICKUP) {
+      if (!this.sunk) this.fadeMusic(0, 1.4);
+      this.sunk = true;
+    } else {
+      this.playMusic('decider', TRUMPETS - wait);
+      this.music.setVolume(0);
+      this.fadeMusic(0.35, Math.max(wait, 0.8));
     }
   }
 

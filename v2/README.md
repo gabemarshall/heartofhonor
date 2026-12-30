@@ -286,8 +286,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   `scripts/report.js` makes a note of it after each push, which GitHub leaves on the commit if something really changed (`.github/workflows/report.yml`).
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
 - `scripts/make_music.py`: writes and plays the newer songs. `crowned` is for beating the King. `decider` is Stephen Baker's *Battlefight 2* on the instruments of
-  2013, for the round that decides a level match (`suspense` in `src/scene.js`). It comes up under the end of the round before, so that the trumpets
-  land on *Fight!*: few rounds last long enough to build up to them. Each is fetched when it may soon be needed, and forgotten afterwards. Change a note,
+  2013, for the round that decides a level match (`suspense` in `src/scene.js`). The battle song dies away with whoever just fell, and after a hush
+  this one comes in a bar early, so that its trumpets land on *Fight!*: few rounds last long enough to build up to them. Each is fetched when it may soon be needed, and forgotten afterwards. Change a note,
   rerun it. They are as plain as the battle song on purpose.
 - `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
   an open room, `cup.js` a tournament, `chat.js` the talking, `cheer.js` the buttons for cheering,
