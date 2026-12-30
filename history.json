@@ -1258,5 +1258,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "4027b529da3a3cd82c36560093806809247f7951",
+  "date": "2026-12-30",
+  "title": "The old master says what each lesson is before it begins",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.729606,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.544,
+   "plain": 0.815,
+   "street": 0.914,
+   "snow": 0.987,
+   "rain": 0.935,
+   "thunderstorm": 0.964,
+   "fog": 0.85,
+   "city": 1.039,
+   "throne": 0.892
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
