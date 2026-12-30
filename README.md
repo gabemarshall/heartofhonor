@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-29 | The deciding song begins at its trumpets, since few rounds last long enough to build up to them | 12.1 | 18.5 | 24.8 | 1.70 | 46 |
 | 2026-12-28 | The box for a room code also takes a link, or anything else that could be said on the address | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-28 | An invite link goes straight into the room, where the marshal and a straw dummy keep you company until there is a fight | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-28 | Lasting rooms with a name of their own, which only whoever made them can delete. Hidden for now | 12.1 | 18.5 | 24.7 | 1.69 | 46 |

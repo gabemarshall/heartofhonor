@@ -1078,5 +1078,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "3e754faa329d34f38a8cb41827fbbd45b1f8f5a0",
+  "date": "2026-12-29",
+  "title": "The deciding song begins at its trumpets, since few rounds last long enough to build up to them",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.76836,
+  "download": 1.696764,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.78,
+   "plain": 1.048,
+   "street": 1.192,
+   "snow": 1.369,
+   "rain": 1.277,
+   "thunderstorm": 1.32,
+   "fog": 1.146,
+   "city": 1.309,
+   "throne": 1.153
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
