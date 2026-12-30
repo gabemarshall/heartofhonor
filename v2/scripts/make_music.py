@@ -1,4 +1,4 @@
-"""Writes the newer song, `crowned`, into v2/public/assets. The other two are from 2013: see make_assets.py.
+"""Writes the newer songs, `crowned` and `decider`, into v2/public/assets. The other two are from 2013: see make_assets.py.
 Usage (from anywhere): python3 v2/scripts/make_music.py   (needs numpy, soundfile + ffmpeg)
 
 It has to pass for a song from the same afternoon as the battle song, which is a bass riff of two bars, over and over, and eight plain notes on top.
@@ -36,13 +36,14 @@ def parse(line, bar_is):
 
 
 def song(name, bar_is, step, lufs, bass, *tunes):
-    """`bar_is`: steps in a bar. `step`: seconds in one. `lufs`: how loud it should seem. The second tune is quieter than the first."""
+    """`bar_is`: steps in a bar. `step`: seconds in one. `lufs`: how loud it should seem. The second tune is quieter than the first, unless they come as (tune, how loud)."""
+    tunes = [tune if isinstance(tune, tuple) else (tune, loud) for tune, loud in zip(tunes, (0.62, 0.36, *[0] * len(tunes)))]
     bars = bass.count("|") + 1
-    assert all(tune.count("|") + 1 == bars for tune in tunes)
+    assert all(tune.count("|") + 1 == bars for tune, _ in tunes)
     mix, rng = np.zeros(round(bars * bar_is * step * RATE * OVER)), np.random.default_rng(1)
-    for line, loud in ((bass, 0), *zip(tunes, (0.62, 0.36))):
+    for line, loud in ((bass, 0), *tunes):
         for at, n, hz in parse(line, bar_is):
-            secs = n * step - 0.025  # a breath between notes, or the same one twice would be one long one
+            secs = n * step - min(0.025, n * step / 5)  # a breath between notes, or the same one twice would be one long one
             t = np.arange(round(secs * RATE * OVER)) / (RATE * OVER)
             x = hz * t % 1
             if not loud:  # a triangle in 16 stairs that dies away, with a click as it is struck
@@ -83,3 +84,31 @@ song("crowned", 16, 0.15, -22,
      """r:16 | r:16 | r:16 | r:16
       | D4:2 D4:1 D4:1 A4:8 r:4 | D4:2 D4:1 D4:1 A4:8 r:4 | C5:4 A4:4 G4:4 G4:4 | A4:12 r:4
       | r:16 | A4:2 A4:1 A4:1 D5:8 r:4 | C5:4 A4:4 G4:4 G4:4 | A4:12 r:4""")
+
+
+# Stephen Baker's `Battlefight 2` of 2026, note for note, on the instruments of 2013: for a round that decides a level match. Bars of five beats, four of them at a
+# time, twelve times round, and something joins every other time.
+def times(first, *fours):
+    """Quiet for the first few times round, and then these."""
+    return " | ".join(["r:20"] * 4 * first + list(fours))
+
+
+def quick(*notes):
+    """'0 C6 2 D6': one step long, each at the step before it."""
+    out, at = [], 0
+    for when, name in zip(notes[::2], notes[1::2]):
+        out += [f"r:{when - at}"] * (when > at) + [f"{name}:1"]
+        at = when + 1
+    return " ".join([*out, f"r:{20 - at}"])
+
+
+FALL = " | ".join(f"r:12 {a}:2 r:2 {b}:2 r:2" for a, b in (("D#5", "C5"), ("D5", "A#4"), ("C5", "G#4"), ("B4", "G4")))
+HIGH = " | ".join([quick(0, "C6", 2, "D6", 4, "D#6", 8, "D#6", 12, "D6", 16, "D#6", 18, "F6"), quick(0, "D#6", 4, "F6", 10, "F6", 14, "D#6", 16, "D6"), quick(0, "C6"), quick(0, "B5")])
+OVER_IT = " | ".join([quick(0, "D#6", 2, "F6", 4, "G6", 8, "G6", 12, "F6", 16, "G6", 18, "G#6"), quick(0, "G6", 4, "A#6", 10, "A#6", 14, "F#6", 16, "F6"), quick(0, "D#6"), quick(0, "D6")])
+TUNE = "G5:12 A#5:8 | G#5:12 G5:8 | F5:12 D#5:4 F5:4 | G5:12 r:8"
+TURN = "G5:12 A#5:8 | G#5:12 G5:8 | F5:12 A#5:4 G#5:4 | G5:12 r:8"
+LOW = "G4:12 A#4:8 | G#4:12 G4:8 | F4:12 D#4:4 F4:4 | G4:12 r:8"
+song("decider", 20, 60 / 230 / 4, -26,
+     times(0, *[f"{n}:2 {n}:2 r:2 {n}:2 {n}:2 r:2 {n}:2 r:2 {n}:2 r:2" for n in ("C3", "A#2", "G#2", "G2")] * 12),
+     (times(2, *[FALL] * 10), 0.62), (times(4, *[HIGH] * 8), 0.46), (times(6, *[OVER_IT] * 6), 0.32), (times(8, TUNE, TURN, TUNE, TUNE), 0.34), (times(10, LOW, LOW), 0.26),
+     (times(10, "r:20 | r:20 | r:12 G5:4 G#5:4 | D5:12 r:8", "r:20 | r:20 | r:12 G#5:4 C6:4 | B5:12 r:8"), 0.22))

@@ -439,7 +439,7 @@ export class DuelScene extends Phaser.Scene {
     this.carrying = playing; // or the menu this passes through would start its own
     if (!playing) {
       this.music?.stop();
-      this.cache.audio.remove('crowned'); // see startMatch
+      ['crowned', 'decider'].forEach((key) => this.cache.audio.remove(key)); // see startMatch and suspense
     }
     this.dress();
     this.duel = new Duel();
@@ -1323,6 +1323,19 @@ export class DuelScene extends Phaser.Scene {
     this.music.play();
   }
 
+  /** A song of its own for a round that decides a level match, fetched once it looks as if there could be one. Asked every frame, since anybody may start
+   *  watching, or come back to the story, half way through. */
+  suspense() {
+    const { duel } = this, left = duel.winsNeeded - Math.min(...duel.fighters.map((f) => f.wins)); // rounds the one who is behind still has to win
+    if (left > 2 || this.act || this.sfx.hushed) return;
+    if (!this.cache.audio.exists('decider')) {
+      if (this.wanted === duel) return; // it is on its way, or there is no internet
+      this.wanted = duel;
+      this.loadSounds('decider');
+      this.load.start();
+    } else if (left === 1 && ['ready', 'fight'].includes(duel.phase) && this.music?.key === 'battle') this.playMusic('decider');
+  }
+
   // ---- loop ----
 
   update(_time, delta) {
@@ -1401,6 +1414,7 @@ export class DuelScene extends Phaser.Scene {
   /** Everything that follows from the duel's state. `ticks`: how many just passed. `idle`: how many passed for everybody else while the
    *  duel itself was stopped. */
   drawFight(ticks, idle = 0) {
+    this.suspense();
     const all = ticks + idle;
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
     this.knights.forEach((k, i) => { k.away = !!this.duel.practice && i !== this.duel.me; });
