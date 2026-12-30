@@ -1114,5 +1114,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "45aa8d28a8e3034916adc51ac4c6f9e9adbd76d2",
+  "date": "2026-12-29",
+  "title": "The deciding song comes up under the end of the round before, and the wound cry is out for now",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 24.694784,
+  "download": 1.69052,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.533,
+   "plain": 0.783,
+   "street": 0.878,
+   "snow": 1.014,
+   "rain": 0.938,
+   "thunderstorm": 0.977,
+   "fog": 0.841,
+   "city": 0.964,
+   "throne": 0.857
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
