@@ -1,4 +1,5 @@
-// A lesson with the old master: wooden sticks, and one thing to learn, which is to turn a counter aside (`foil` in combat.js). They parry whatever is thrust at
+// Lessons with the old master, who has wooden sticks. What they all share is in `Sticks`; blocking and parrying are in drills.js. The one here is called The Answer:
+// it is to turn a counter aside (`foil` in combat.js). They parry whatever is thrust at
 // them and answer it at once, over and over, until it can be done without thinking. Each time it is, they fight as anybody would for a few seconds, so that what comes after
 // it can be learnt as well: nothing is won by it but an even chance. The rules and the timing are those of a real fight, so that what is
 // learnt here is true there; only nobody is hurt, nobody tires, and it never ends. It runs on one machine only, and few know of it: see secret.js.
@@ -9,23 +10,14 @@ const NEAR = 54, FAR = 58;     // how far off they stand: always within a thrust
 const STING = 34;              // smarting from a stick
 const PATIENCE = 420;          // ticks before they ask whether anything is going to happen
 const BOUT = 300;              // how long they fight like anybody else, once a counter has been turned
-/** What is worked on, in order: the heights they answer at, and how much longer they may hold it back. */
-export const STAGES = [
-  { at: [0], hold: 0 },
-  { at: [1], hold: 0 },
-  { at: [2], hold: 0 },
-  { at: [0, 1, 2], hold: 0 },
-  { at: [0, 1, 2], hold: 14 },
-];
-const UP = 3, DOWN = 5;        // this many turned running and it gets harder, this many missed and it gets easier
-
-export class Lesson extends Duel {
-  lesson = true;
+/** Two people with wooden sticks, one of whom is teaching. What is taught is up to whoever extends it: `think` is what the master has their hands do, and `watch` is
+ *  what they make of what has just happened. */
+export class Sticks extends Duel {
   me = 0;
 
   constructor(luck = Math.random) {
     super({ wounds: true });
-    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, plan: null, presses: 0, steered: false, late: 0, next: null, tell: 0, bout: 0, free: false, opened: false });
+    Object.assign(this, { luck, stage: 0, run: 0, best: 0, missed: 0, quiet: 0, opened: false });
     this.fighters.forEach((f) => Object.assign(f, { bare: true, flung: true })); // nobody needs a helmet for this: the pupil's is on the fence
     this.setPhase('fight');
   }
@@ -37,22 +29,88 @@ export class Lesson extends Duel {
   drill(input) { return this.step(input); }
 
   step(input = NO_INPUT) {
+    const out = super.step({ ...input, upHeld: false }, { ...this.think(), upHeld: false });
+    this.watch(input);
+    return out;
+  }
+
+  /** To where a thrust can reach. */
+  close(out) {
+    if (this.gap > FAR) out.left = true;
+    else if (this.gap < NEAR) out.right = true;
+  }
+
+  toward(height, me, out) {
+    if (me.guard < height) out.up = true;
+    else if (me.guard > height) out.down = true;
+  }
+
+  say(what, more) { this.quiet = 0; this.emit('master', { what, ...more }); }
+
+  // ---- wooden sticks ----
+
+  /** A rap with a stick, and no more than that. */
+  tap(f) {
+    const by = this.fighters[1 - f.side], from = f.state, { foil } = f;
+    f.leap = 0;
+    f.wound = by.guard === 0 ? 'low' : 'mid'; // only for how they flinch
+    f.bufAttack = f.bufDodge = f.bufSprint = 0;
+    by.rush = false;
+    this.enter(f, 'hurt', STING);
+    this.freeze = 7;
+    this.emit('tap', { who: f.side, x: f.x, height: by.guard, from, foil });
+  }
+
+  applyWound(f) { this.tap(f); }
+  endRound(down) { down.forEach((f) => this.tap(f)); }
+  glances() { return false; }
+  shouldBind() { return false; }
+  beatDown(f) { if (f !== this.master) super.beatDown(f); }
+
+  /** Effort shows, but nobody is ever out of breath, which would change the timing. */
+  strain(f, amount) { f.bpm = Math.min(TUNE.winded - 20, f.bpm + amount); }
+
+  judge() {}
+  pelting() {}
+  heard(f) {
+    f.favor = f.cries = 0;
+    super.heard(f);
+  }
+}
+
+/** What is worked on, in order: the heights they answer at, and how much longer they may hold it back. */
+export const STAGES = [
+  { at: [0], hold: 0 },
+  { at: [1], hold: 0 },
+  { at: [2], hold: 0 },
+  { at: [0, 1, 2], hold: 0 },
+  { at: [0, 1, 2], hold: 14 },
+];
+const UP = 3, DOWN = 5;        // this many turned running and it gets harder, this many missed and it gets easier
+
+export class Lesson extends Sticks {
+  lesson = 'answer';
+
+  constructor(luck = Math.random) {
+    super(luck);
+    Object.assign(this, { plan: null, presses: 0, steered: false, late: 0, next: null, tell: 0, bout: 0, free: false });
+  }
+
+  step(input = NO_INPUT) {
     const { pupil } = this, was = pupil.state;
     if (was === 'stagger') {
       this.presses += Number(input.attack ?? 0);
       // Up or down, as they would against any other thrust. But their stick has been knocked aside, and it does nothing.
       if ((input.up || input.down) && ['windup', 'strike'].includes(this.master.state)) this.steered = true;
     }
-    const out = super.step({ ...input, upHeld: false }, { ...this.think(), upHeld: false });
-    this.watch(input);
-    return out;
+    return super.step(input);
   }
 
   // ---- what they do ----
 
   /** What the master has their hands do this tick. */
   think() {
-    const { master: me, pupil, gap } = this, out = {};
+    const { master: me, pupil } = this, out = {};
     const coming = ['windup', 'strike', 'leap'].includes(pupil.state);
     if (this.bout > 0) return this.spar(coming);
     // Into the way of it at the last moment, whatever height it is at, which is what makes it a parry.
@@ -75,8 +133,7 @@ export class Lesson extends Duel {
       return out;
     }
     if (me.state !== 'guard') return out;
-    if (gap > FAR) out.left = true;
-    else if (gap < NEAR) out.right = true;
+    this.close(out);
     // Resting, they hold it anywhere but where a thrust is likeliest to come, so that there is somewhere to come from.
     if (me.sinceMove > 40 && me.guard === pupil.guard && pupil.state === 'guard') out[me.guard === 0 ? 'up' : 'down'] = true;
     return out;
@@ -92,14 +149,7 @@ export class Lesson extends Duel {
     return out;
   }
 
-  toward(height, me, out) {
-    if (me.guard < height) out.up = true;
-    else if (me.guard > height) out.down = true;
-  }
-
   // ---- what they make of it ----
-
-  say(what, more) { this.quiet = 0; this.emit('master', { what, ...more }); }
 
   /** Looks at what has just happened, for something to say about it. */
   watch(input) {
@@ -160,41 +210,11 @@ export class Lesson extends Duel {
     else this.late = 16;
   }
 
-  // ---- wooden sticks ----
-
   /** They are too good to be caught flat: a stick in the way of a thrust has always just got there. */
   outcome(atk, def) {
     const out = super.outcome(atk, def);
     if (this.bout > 0) return out === 'parry' && def === this.master && this.free ? 'block' : out;
     return out === 'block' && def === this.master && !atk.surge ? 'parry' : out;
-  }
-
-  /** A rap with a stick, and no more than that. */
-  tap(f) {
-    const by = this.fighters[1 - f.side], from = f.state, { foil } = f;
-    f.leap = 0;
-    f.wound = by.guard === 0 ? 'low' : 'mid'; // only for how they flinch
-    f.bufAttack = f.bufDodge = f.bufSprint = 0;
-    by.rush = false;
-    this.enter(f, 'hurt', STING);
-    this.freeze = 7;
-    this.emit('tap', { who: f.side, x: f.x, height: by.guard, from, foil });
-  }
-
-  applyWound(f) { this.tap(f); }
-  endRound(down) { down.forEach((f) => this.tap(f)); }
-  glances() { return false; }
-  shouldBind() { return false; }
-  beatDown(f) { if (f !== this.master) super.beatDown(f); }
-
-  /** Effort shows, but nobody is ever out of breath, which would change the timing. */
-  strain(f, amount) { f.bpm = Math.min(TUNE.winded - 20, f.bpm + amount); }
-
-  judge() {}
-  pelting() {}
-  heard(f) {
-    f.favor = f.cries = 0;
-    super.heard(f);
   }
 }
 
@@ -223,4 +243,30 @@ export const WORDS = {
   stage2: ['Yes! Now high. Wait for it.', 'Good! High. Slowest of all.'],
   stage3: ['Splendid! Now any of them.', 'Ha! Now watch my hands.'],
   stage4: ['Ha! No more being kind!', 'Wonderful! Now, no mercy!'],
+  // Blocking and parrying: drills.js.
+  beginBlock: ['I will call it. Be there.', 'Hear where it comes. Be there.'],
+  beginParry: ['Meet my stick. But late.', 'Not early. At the last instant.'],
+  call0: ['Low!'],
+  call1: ['Middle!'],
+  call2: ['High!'],
+  now: ['Now!'],
+  good: ['Good!', 'Yes!', "That's it!", 'Just so!'],
+  block1: ['Good! I will call it later, now.', 'Yes! Now I call as I swing.'],
+  block2: ['No more calling. Watch my stick.', 'Good! Now use your eyes.'],
+  parry1: ['Yes! You choose when, now.', 'Good! I will not say when.'],
+  parry2: ['Good! Now I call as I swing.', 'Yes! I will call it later, now.'],
+  parry3: ['No more calling. Watch my stick.', 'Splendid! Now use your eyes.'],
+  slower: ['Let us go back a little.', 'Slower, then. Listen.'],
+  was0: ['That one was low.', 'Low, that time.'],
+  was1: ['That was the middle.', 'In the middle, that time.'],
+  was2: ['That one was high.', 'High, that time.'],
+  still: ['Move your stick to meet mine.', 'Your stick, where mine is.'],
+  slow: ['Late. A little sooner.', 'Too late. But nearly.'],
+  early: ['Too soon. That is only a block.', 'You were waiting for me. Later.'],
+  fidget: ['Be still. Then move once.', 'Quiet hands. Then one move.'],
+  strike: ['There! Strike!', 'Yes! Now hit me!'],
+  unused: ['You had me. Strike back!', 'I was wide open. Strike!'],
+  wait: ['Not yet. Only guard.', 'Patience. Let me come to you.'],
+  dodged: ['Stand your ground.', 'Do not run from it. Meet it.'],
+  ready: ['You are ready for more.', 'I have little to add to that.'],
 };

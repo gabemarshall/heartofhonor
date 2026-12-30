@@ -14,7 +14,8 @@ import { CHOICES, Weather, pick as pickWeather } from './weather.js';
 import { Marshal } from './marshal.js';
 import { Dummy } from './dummy.js';
 import { Practice } from './practice.js';
-import { Lesson, WORDS as MASTERS } from './lesson.js';
+import { WORDS as MASTERS } from './lesson.js';
+import { LESSONS } from './drills.js';
 import { has, knock } from './secret.js';
 import { CartRound } from './cart.js';
 import { Wagon } from './wagon.js';
@@ -199,6 +200,7 @@ export class DuelScene extends Phaser.Scene {
     this.sfx = new Sfx(this.sound);
     this.music = null;
     this.sparrer = 0;      // index into SPARRERS
+    this.taught = 0;       // index into LESSONS: what the old master is asked for
     this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.wagon = null;     // the cart being smashed, if one is: src/wagon.js
     this.outing = null;    // ...and { from }, the realm it comes after
@@ -608,7 +610,7 @@ export class DuelScene extends Phaser.Scene {
     this.ground.clear();
     this.knights.forEach((k) => { k.reset(); k.spear.setTexture('stick'); });
     this.sfx.start();
-    this.duel = new Lesson();
+    this.duel = LESSONS[this.taught].begin();
     this.show();
     this.big.setText('');
   }
@@ -780,12 +782,13 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, spar: this.sparrer, chat: this.chatty, full: this.fullScreen }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, spar: this.sparrer, taught: this.taught, chat: this.chatty, full: this.fullScreen }));
       else {
-        const { mute, weather, arena, spar, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { mute, weather, arena, spar, taught, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (CHOICES.includes(weather)) this.forecast = weather;
         if (ARENAS.includes(arena)) this.venue = arena;
         if (spar in this.sparrers) this.sparrer = spar;
+        if (taught in LESSONS) this.taught = taught;
         this.chatty = chat !== false;
         this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
@@ -942,11 +945,11 @@ export class DuelScene extends Phaser.Scene {
     }),
     practice: () => ({
       y: 72,
-      at: this.mastered ? 1 : 3, // so choosing twice starts
+      at: this.mastered ? 2 : 3, // so choosing twice starts
       back: () => this.leavePractice(),
       items: [
         { text: () => `Opponent  < ${this.sparrers[this.sparrer]} >`, turn: (d) => { this.sparrer = Phaser.Math.Wrap(this.sparrer + d, 0, this.sparrers.length); this.remember(true); this.openPractice(0); } },
-        ...(this.mastered ? [] : [{ text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
+        ...(this.mastered ? [this.lessonItem()] : [{ text: () => `Arena  < ${placeName(this.venue)} >`, turn: (d) => this.turnArena(d) },
         { text: () => `Weather  < ${this.forecast} >`, turn: (d) => this.turnWeather(d) }]),
         { text: this.mastered ? 'Begin' : 'Fight!', go: () => this.startSparring() },
         { text: 'Back', go: () => this.leavePractice() },
@@ -1030,9 +1033,10 @@ export class DuelScene extends Phaser.Scene {
     paused: () => ({
       y: 80,
       top: 70,
-      back: () => this.pause(false),
+      back: () => this.resume(),
       items: [
-        { text: 'Resume', go: () => this.pause(false) },
+        { text: () => (this.changed ? 'Begin' : 'Resume'), go: () => this.resume() },
+        ...(this.duel.lesson ? [this.lessonItem()] : []),
         { text: 'How to Play', go: () => this.openHelp() },
         ...(this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.backToStory() }]
           : this.outing ? [{ text: 'Leave it be', go: () => this.pass() }]
@@ -1096,6 +1100,16 @@ export class DuelScene extends Phaser.Scene {
     this.setArena(this.venue === 'random' ? 'village' : this.venue);
     this.weather.set(this.forecast);
   }
+
+  /** What the old master is to teach, on the practice menu and whenever a lesson is paused. */
+  lessonItem() {
+    return { text: () => `Lesson  < ${LESSONS[this.taught].name} >`, turn: (d) => { this.taught = Phaser.Math.Wrap(this.taught + d, 0, LESSONS.length); this.remember(true); } };
+  }
+
+  /** Whether they have asked for another lesson than the one they are in the middle of. */
+  get changed() { return !!this.duel.lesson && this.duel.lesson !== LESSONS[this.taught].key; }
+
+  resume() { if (this.changed) this.startLesson(); else this.pause(false); }
 
   /** To the practice menu, with the old master across from them. */
   meetMaster() {
@@ -1404,7 +1418,7 @@ export class DuelScene extends Phaser.Scene {
         this.openMenu(this.page);
         this.menu.menu.at = Math.min(at, this.menu.menu.items.length - 1);
       }
-      else if (this.page === 'paused' && sys.has('padstart')) this.pause(false);
+      else if (this.page === 'paused' && sys.has('padstart')) this.resume();
       else if (this.menuReady) this.menu.input(nav);
     }
 
@@ -1890,7 +1904,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'parry':
         this.knights[e.who].show('parry');
-        if (lesson) { this.sfx.knock(); this.strike(26, e.x, spotY); cam.shake(60, 0.003); break; }
+        if (lesson) { if (lesson === 'parry' && e.who === 0) this.sfx.chime(); else this.sfx.knock(); this.strike(26, e.x, spotY); cam.shake(60, 0.003); break; }
         this.play('hit', 0.9);
         this.sfx.parry();
         this.strike(26, e.x, spotY);
@@ -2145,7 +2159,7 @@ export class DuelScene extends Phaser.Scene {
       }
       // Spectators talking are dimmed for the two who have a fight to watch, and for nobody else.
       const dim = s.real && by && this.online && this.online.seat !== null ? 0.5 : 1;
-      text.setVisible(t >= 0).setAlpha(dim * Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
+      text.setVisible(t >= 0 && this.page !== 'paused').setAlpha(dim * Math.min(1, (lasts - t) / 15)).setPosition(at, Math.round(y));
       return true;
     });
   }

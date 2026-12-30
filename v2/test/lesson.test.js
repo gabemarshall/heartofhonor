@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NO_INPUT, TUNE } from '../src/combat.js';
 import { Lesson, STAGES, WORDS } from '../src/lesson.js';
+import { Blocking, LESSONS, Parrying } from '../src/drills.js';
 import { opens } from '../src/secret.js';
 
 const lucky = (s = 5) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -125,4 +126,106 @@ test('every word can be written, and a wrong word on the address opens nothing',
   for (const line of Object.values(WORDS).flat()) assert.ok(line.length <= 32 && [...line].every((c) => known.has(c)), line);
   for (const s of STAGES.keys()) assert.ok((s === 0 || WORDS[`stage${s}`]) && (s === STAGES.length - 1 || WORDS[`back${s}`]));
   for (const word of ['', 'master', 'yard', '1', 'constructor']) assert.equal(opens(word), null);
+});
+
+// ---- blocking and parrying: src/drills.js ----
+
+/** Somebody who goes where he is told or shown, `react` ticks later, or for a parry this `late` before it lands. */
+const guarding = (Drill, { react = 16, late = null, strike = true, ticks = 5400, seed = 31 } = {}) => {
+  const l = new Drill(lucky(seed)), seen = [];
+  let plan = null, from = 0, last = 0, hit = null;
+  for (let i = 0; i < ticks; i++) {
+    const inp = {}, { pupil: p, master: m } = l;
+    if (l.plan !== plan) { plan = l.plan; from = null; }
+    if (plan && from === null && (l.stages[l.stage].lead || plan.gone || (plan.wait < 9 && m.guard === plan.height))) from = i + react;
+    if (plan && from !== null && i >= from && p.guard !== plan.height && i - last > 5 && (late === null || l.left <= late + (Math.abs(plan.height - p.guard) - 1) * 6)) { inp[p.guard < plan.height ? 'up' : 'down'] = true; last = i; }
+    hit = l.open ? hit ?? i + 14 : null;
+    if (strike && hit === i) inp.attack = 1;
+    seen.push(...l.step(inp).map((e) => ({ ...e, i, stage: l.stage, plan: l.plan })));
+  }
+  return { l, seen, said: (what) => seen.filter((e) => e.type === 'master' && e.what === what) };
+};
+
+test('he calls half a second before he winds up, then as he does, and then not at all', () => {
+  const { l, seen } = guarding(Blocking), gaps = [[], [], []];
+  const calls = seen.filter((e) => e.what?.startsWith('call')).map((e) => e.i);
+  for (const { i, stage } of seen.filter((e) => e.type === 'windup' && e.who === 1)) {
+    const call = calls.findLast((c) => c <= i && i - c < 50);
+    gaps[stage].push(call === undefined ? null : i - call);
+  }
+  assert.equal(l.stage, 2);
+  assert.ok(gaps[0].length >= 4 && gaps[0].every((g) => g >= 28 && g <= 34), `${gaps[0]}`);
+  assert.ok(gaps[1].length >= 4 && gaps[1].every((g) => g !== null && g <= 1), `${gaps[1]}`);
+  assert.ok(gaps[2].length >= 6 && gaps[2].every((g) => g === null), `${gaps[2]}`);
+});
+
+test('what he calls is what comes, and never where they are already', () => {
+  for (const Drill of [Blocking, Parrying]) {
+    const l = new Drill(lucky(3));
+    let called = null, n = 0;
+    for (let i = 0; i < 9000; i++) for (const e of l.step(NO_INPUT)) {
+      if (e.what?.startsWith('call')) { called = Number(e.what.at(-1)); assert.notEqual(called, l.pupil.guard); }
+      if (e.type === 'tap') { assert.equal(e.who, 0); assert.equal(e.height, called); n++; }
+    }
+    assert.ok(n > 30);
+    assert.equal(l.stage, 0);
+  }
+});
+
+test('whoever stops managing is helped again', () => {
+  const { l } = guarding(Blocking);
+  const heard = [];
+  for (let i = 0; i < 2400; i++) heard.push(...l.step(NO_INPUT).map((e) => e.what));
+  assert.equal(l.stage, 0);
+  assert.ok(heard.includes('slower') && heard.some((w) => w?.startsWith('call')));
+});
+
+test('a block is not a parry, a parry is not worth much without the thrust after it, and he says when at first', () => {
+  const blocks = guarding(Parrying), idle = guarding(Parrying, { late: 8, strike: false }), good = guarding(Parrying, { late: 8, ticks: 9000 });
+  assert.ok(blocks.said('early').length > 10 && blocks.l.stage === 0);
+  assert.ok(idle.said('unused').length > 10 && idle.l.stage === 0);
+  assert.equal(good.l.stage, 3);
+  assert.equal(good.said('ready').length, 1, 'once is enough');
+  assert.ok(good.said('now').length >= 4 && good.said('now').every((e) => e.stage === 0));
+  const l = new Parrying(lucky(8)); // moving a quarter of a second after he says so
+  let at = null, parried = 0, met = 0;
+  for (let i = 0; i < 3000 && l.stage === 0; i++) {
+    const inp = {}, h = l.plan?.height;
+    if (at === i && h !== undefined) inp[l.pupil.guard < h ? 'up' : 'down'] = true;
+    for (const e of l.step(inp)) {
+      if (e.what === 'now') at = i + 15;
+      if (e.who === 0 && ['parry', 'block', 'tap'].includes(e.type)) { met++; parried += e.type === 'parry'; }
+    }
+  }
+  assert.ok(met > 5 && parried === met, `${parried} of ${met}`);
+});
+
+test('thrusting out of turn gets them nowhere, and whatever is pressed nobody is hurt', () => {
+  for (const { begin, key } of LESSONS) {
+    const l = begin(), rnd = lucky(77);
+    assert.equal(l.lesson, key);
+    let held = {};
+    for (let i = 0; i < 20000; i++) {
+      if (i % 12 === 0) held = { left: rnd() < 0.3, right: rnd() < 0.5, upHeld: rnd() < 0.3 };
+      const out = l.step({ ...held, up: rnd() < 0.05, down: rnd() < 0.05, dodge: rnd() < 0.02, sprint: rnd() < 0.02 ? 1 : rnd() < 0.02 ? -1 : 0, attack: rnd() < 0.07 ? 1 : 0 });
+      for (const e of out) if (e.type === 'master') assert.ok(WORDS[e.what], e.what);
+      assert.equal(l.phase, 'fight');
+      for (const f of l.fighters) assert.ok(f.armed && !f.winded && f.body + f.legs === 0 && !['dead', 'dazed'].includes(f.state));
+    }
+    if (key === 'answer') continue;
+    const still = l.fighters.map((f) => f.state);
+    for (let i = 0; i < 400; i++) l.step(NO_INPUT);
+    assert.ok(l.plan || l.rest >= 0, `${still}`);
+  }
+  const l = new Blocking(lucky(4)), heard = [];
+  for (let i = 0; i < 600; i++) heard.push(...l.step({ attack: i % 60 === 30 ? 1 : 0 }));
+  assert.ok(heard.some((e) => e.what === 'wait') && !heard.some((e) => e.glad));
+});
+
+test('every lesson has words for all it can say', () => {
+  for (const Drill of [Blocking, Parrying]) {
+    const { words, stages } = new Drill();
+    assert.ok(WORDS[words.begin]);
+    for (let s = 1; s < stages.length; s++) assert.ok(WORDS[`${words.on}${s}`], `${words.on}${s}`);
+  }
 });

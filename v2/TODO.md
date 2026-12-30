@@ -115,5 +115,5 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
 
 **Who gets the old master** (undecided)
 
-- Lessons with wooden sticks are built and hidden (`src/lesson.js`, `src/secret.js`). Ideas for who has them: whoever has won the crown, or supporters. It teaches, and does not
+- Lessons with wooden sticks are built and hidden (`src/lesson.js`, `src/drills.js`, `src/secret.js`). Ideas for who has them: whoever has won the crown, or supporters. It teaches, and does not
   make a knight any stronger. Other lessons could follow: slipping out of a bind, the lunge, dodging and striking back.
