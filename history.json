@@ -1294,5 +1294,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "75759ab34d602e9e1b2ad92297b9de4c1be60213",
+  "date": "2026-12-30",
+  "title": "Sparring with the old master: a bout with sticks, somewhere between medium and hard",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.730218,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.786,
+   "plain": 1.08,
+   "street": 1.135,
+   "snow": 1.321,
+   "rain": 1.238,
+   "thunderstorm": 1.269,
+   "fog": 1.104,
+   "city": 1.316,
+   "throne": 1.171
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]

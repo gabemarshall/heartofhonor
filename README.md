@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | Sparring with the old master: a bout with sticks, somewhere between medium and hard | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-30 | The old master says what each lesson is before it begins | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-29 | The old master gives three lessons: Blocking, The Parry and The Answer | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-29 | A script that makes any recording sound like the death cry of 2013 | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
