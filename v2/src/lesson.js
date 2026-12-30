@@ -297,7 +297,32 @@ export const WORDS = {
   unused: ['You had me. Strike back!', 'I was wide open. Strike!'],
   wait: ['Not yet. Only guard.', 'Patience. Let me come to you.'],
   dodged: ['Stand your ground.', 'Do not run from it. Meet it.'],
-  // Sparring: sparring.js.
+  // Sparring: sparring.js. What he makes of what they have just done...
+  parried: ['A parry! Now strike!', 'You parried me! Strike!'],
+  blocked: ['Blocked. Later, it is a parry.'],
+  slipped: ['You slipped me! Strike!'],
+  locked: ['Locked! Thrust, over and over!'],
+  shoved: ['You won it! Thrust twice, fast!'],
+  leapt: ['Ha! What a lunge!', 'A lunge! Very good!'],
+  charged: ['Ha! What a charge!'],
+  spent: ['You are spent. Stay back.', 'Out of breath. Give it a moment.'],
+  harder: ['You are making me work, now!', 'I shall have to try harder!'],
+  // ...what was behind it, once there is time to say...
+  why_parry: ['That parry? A block, made late.'],
+  why_slip: ['When your end flashes, dodge.'],
+  // ...habits of theirs...
+  only0: ['Always low? Try higher.'],
+  only1: ['Always the middle? Mix them.'],
+  only2: ['Always high? Low is quicker.'],
+  open0: ['Low, again. Watch your legs.'],
+  open1: ['The middle, again. Watch for it.'],
+  open2: ['High, again. Keep your stick up.'],
+  // ...and what they have not tried yet.
+  try_parry: ['Meet my stick late. Try it.', 'Do not block so soon. Wait.'],
+  try_lock: ['Walk into my stick. Lock it.', 'Our sticks level, and walk in.'],
+  try_dodge: ['Try a dodge. Let me miss.', 'You can dodge, you know.'],
+  try_charge: ['Try running at me, then thrust.', 'Sprint, then thrust. Go on.'],
+  try_lunge: ['Win a lock, then thrust twice.', 'Shove me off, then lunge.'],
   beginSpar: ['Guard up. Here I come.', 'Come, then. I am ready.'],
   mine: ['Got you. Again.', 'Mine. Once more.', 'Touched you. Again.'],
   ready: ['You are ready for more.', 'I have little to add to that.'],

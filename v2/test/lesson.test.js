@@ -274,12 +274,33 @@ test('sparring has all the moves of a fight, and nobody is hurt or loses their s
   for (const type of ['hit', 'wound', 'glance', 'over', 'throw', 'bled']) assert.ok(!seen.has(type), type);
 });
 
-test('he is as good as they are, between medium and hard', () => {
-  const skill = (level) => { let sum = 0; for (let seed = 1; seed <= 12; seed++) sum += bout(level, seed * 991, 7200).l.skill / 12; return sum; };
-  const [poor, fair, fine] = [1, 2.5, 3.5].map(skill);
-  assert.ok(poor < 2.2 && fair > poor + 0.15 && fine > poor + 0.4, `${poor} ${fair} ${fine}`);
+test('he finds out how good they are, and is about as good', () => {
+  const skill = (level) => { let sum = 0; for (let seed = 1; seed <= 10; seed++) sum += bout(level, seed * 991, 9000).l.skill / 10; return sum; };
+  const [poor, fair, fine] = [1, 2, 3.5].map(skill);
+  assert.ok(poor < 1.6 && fair > poor + 0.3 && fine > fair + 0.3, `${poor} ${fair} ${fine}`);
   assert.equal(bout(null, 5).l.skill, SKILL.from, 'and as easy as he gets for whoever only stands there');
 });
+
+test('he teaches as they fight: seldom, never what they can do already, and nothing more than twice', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const l = new Sparring(lucky(seed * 77)), him = makeBot(0, seed, 'balanced', { ...atLevel('balanced', 2), throws: 0 }), said = {}, tips = [];
+    for (let i = 0; i < 18000; i++) {
+      const done = new Set(l.done);
+      for (const e of l.step({ ...him(l), dodge: false, sprint: 0 })) { // they never dodge, nor run
+        if (e.type !== 'master') continue;
+        said[e.what] = (said[e.what] ?? 0) + 1;
+        if (/^(try|open|only)/.test(e.what)) { tips.push(i); assert.ok(!done.has(e.what.slice(4)), e.what); assert.ok(l.rest > 100, 'and he waits while it is read'); }
+      }
+    }
+    for (const [what, n] of Object.entries(said)) if (/^(try|open|only|why)/.test(what)) assert.ok(n <= 2, `${what} ${n}`);
+    assert.ok(tips.every((t, n) => n === 0 || t - tips[n - 1] >= 900));
+    assert.ok(said.try_charge && said.try_dodge, JSON.stringify(said));
+    assert.equal(said.parried ?? 0, l.done.has('parry') ? 1 : 0);
+    if (said.why_parry) assert.equal(said.why_parry, 1);
+  }
+});
+
+test('sparring is what he offers first', () => assert.equal(LESSONS[0].key, 'spar'));
 
 test('every lesson has words for all it can say', () => {
   for (const Drill of [Blocking, Parrying]) {

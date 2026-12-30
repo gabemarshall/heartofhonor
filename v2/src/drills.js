@@ -160,10 +160,10 @@ export class Parrying extends Called {
   unasked() { this.open = false; super.unasked(); }
 }
 
-/** What he teaches, in the order it is best learnt. The names give nothing away. */
+/** What he teaches: the bout first, since it has all of it, and then one thing at a time in the order it is best learnt. The names give nothing away. */
 export const LESSONS = [
+  { key: 'spar', name: 'Sparring', begin: () => new Sparring().introduce() },
   { key: 'blocking', name: 'Blocking', begin: () => new Blocking().introduce() },
   { key: 'parry', name: 'The Parry', begin: () => new Parrying().introduce() },
   { key: 'answer', name: 'The Answer', begin: () => new Lesson().introduce() },
-  { key: 'spar', name: 'Sparring', begin: () => new Sparring().introduce() },
 ];

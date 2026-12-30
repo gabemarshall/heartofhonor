@@ -17,7 +17,7 @@ export function tell(word) {
   return what;
 }
 
-/** Looks at the address, and takes the word off it so that it is not passed on by accident. */
+/** Looks at the address, and takes the word off it so that it is not passed on by accident. Says what it opened, or null. */
 export function knock() {
   try {
     open = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
@@ -25,9 +25,10 @@ export function knock() {
     if (word !== null) {
       here.searchParams.delete('yard');
       history.replaceState(history.state, '', here);
-      tell(word);
+      return tell(word);
     }
   } catch { /* no storage: then not today */ }
+  return null;
 }
 export const has = (what) => Object.hasOwn(open ?? {}, what);
 /** The word itself, for the server, which wants to hear it too. */

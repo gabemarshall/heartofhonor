@@ -218,6 +218,7 @@ export class DuelScene extends Phaser.Scene {
     this.bot = null;
     this.fullScreen = true; // whether a phone may take over the whole screen
     this.chatty = true;    // whether to show what others say online
+    this.came = knock();   // what the word on the address opened, if there was one
     this.remember();
     this.act = null;       // the demo act being shown
     this.pain = new Pain();
@@ -230,7 +231,6 @@ export class DuelScene extends Phaser.Scene {
     this.outrage = new Outrage();
     this.hush = 0;         // ticks until someone finds words for a knight brought to one knee
     this.throwers = new Map(); // who in the crowd threw what is in the air, by its id
-    knock();
     this.shelf = new Shelf(RULES);
     this.tape = null;      // every button of the match being played, for saving it
     this.last = null;      // the last match to finish, which can be saved until the next one does
@@ -783,18 +783,19 @@ export class DuelScene extends Phaser.Scene {
   /** Keeps the options between visits, where the browser allows it. */
   remember(save) {
     try {
-      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, spar: this.sparrer, taught: this.taught, chat: this.chatty, full: this.fullScreen }));
+      if (save) localStorage.setItem('heart-of-honor', JSON.stringify({ mute: this.muted, weather: this.forecast, arena: this.venue, spar: this.sparrer, lesson: LESSONS[this.taught].key, chat: this.chatty, full: this.fullScreen }));
       else {
-        const { mute, weather, arena, spar, taught, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
+        const { mute, weather, arena, spar, lesson, chat, full } = JSON.parse(localStorage.getItem('heart-of-honor')) ?? {};
         if (CHOICES.includes(weather)) this.forecast = weather;
         if (ARENAS.includes(arena)) this.venue = arena;
         if (spar in this.sparrers) this.sparrer = spar;
-        if (taught in LESSONS) this.taught = taught;
+        this.taught = Math.max(0, LESSONS.findIndex((l) => l.key === lesson));
         this.chatty = chat !== false;
         this.fullScreen = full !== false;
         this.sound.mute = this.muted = mute === true;
       }
     } catch { /* private browsing, or opened from disk */ }
+    if (!save && this.came === 'master') Object.assign(this, { sparrer: SPARRERS.length, taught: 0 });
   }
 
   // ---- saved fights ----
@@ -1115,6 +1116,7 @@ export class DuelScene extends Phaser.Scene {
   /** To the practice menu, with the old master across from them. */
   meetMaster() {
     this.sparrer = SPARRERS.length;
+    this.taught = 0;
     this.remember(true);
     this.openPractice();
   }
@@ -1875,8 +1877,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'bind':
         clash(0.7);
-        if (lesson) this.speech.forEach((s) => { s.t = 9999; }); // his words would be in the way of the bar
-        else this.sfx.lock();
+        if (!lesson) this.sfx.lock();
         this.strike(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
         cam.shake(90, 0.005);
         this.big.setText('');
@@ -2156,7 +2157,8 @@ export class DuelScene extends Phaser.Scene {
       if (s.real && t >= 0) {
         for (let i = 0; i < 12 && said.some((o) => Math.abs(o.at - at) < o.half + half && o.y - y < 10 && y - o.y < (o.tall ?? 10)); i++) y -= 5;
         said.push({ at, y, half });
-      } else {
+      } else if (side === 1 && this.duel.lesson) y = GROUND - 66; // the old master has a lot to say: above the sticks and the bar, and it stays where it is
+      else {
         y -= Math.max(0, t) / 14;
         if (on?.lift && t >= 0) said.push({ at, y, half, tall: text.text.includes('\n') ? 20 : 10 }); // people talk over the marshal, but not on top of him
       }
