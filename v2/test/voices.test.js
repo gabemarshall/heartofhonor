@@ -53,21 +53,27 @@ test('all of a voice is heard, and never the same twice running if there is anot
   assert.equal(pain.say(0, 'DEATH'), null, 'and if there is none, nothing');
 });
 
-test('the death of 2013 is as it was, and still the usual one for whoever has that voice', () => {
+test('half of those struck down die with the sound of 2013, whoever they are, and all who bleed to death, and it is always as it was', () => {
   const pain = new Pain(names, lucky());
-  let other = 0, last;
-  for (let i = 0; i < 20000; i++) {
-    const { key, rate } = pain.died(0);
-    if (key === 'WL_DEATH_1') assert.equal(rate, 1); else { other++; assert.notEqual(key, last); }
-    last = key;
+  for (const key of Object.keys(SPEAKS)) {
+    pain.wear([key, key]);
+    for (const who of [0, 1]) {
+      let shared = 0;
+      for (let i = 0; i < 4000; i++) {
+        const { key: played, rate } = pain.died(who);
+        if (played === 'OG_DEATH_1') { shared++; assert.equal(rate, 1); } else assert.ok(played.startsWith(`${SPEAKS[key][0]}_DEATH`));
+      }
+      assert.ok(shared > 1850 && shared < 2150, `${key} ${shared}`);
+      const bled = pain.died(who, true);
+      assert.deepEqual([bled.key, bled.rate], ['OG_DEATH_1', 1]);
+      assert.ok(bled.volume < pain.died(who).volume);
+    }
   }
-  assert.ok(other > 4400 && other < 5400, `${other}`);
-  assert.ok(pain.died(0, true).volume < pain.died(0).volume);
 });
 
 test('only what the two may say is fetched, and two of the same knight can be told apart', () => {
   const pain = new Pain(names, () => 0.5);
-  assert.deepEqual(pain.wear(['red', 'gold']).filter((k) => !k.startsWith('WL_')), []);
+  assert.deepEqual(pain.wear(['red', 'gold']).filter((k) => !k.startsWith('WL_')), ['OG_DEATH_1']);
   assert.ok(pain.wear(['red', 'blue']).length > pain.wear(['red', 'gold']).length);
   pain.wear(['pink', 'pink']);
   assert.ok(pain.say(1, 'WOUND').rate < pain.say(0, 'WOUND').rate);
@@ -80,7 +86,7 @@ test('a voice with only one cry is heard every time', () => {
   for (let i = 0; i < 2000; i++) {
     for (const who of [0, 1]) {
       for (const down of [false, true]) assert.equal(pain.saw({ who, crippled: true, down }).key, 'GB_WOUND_1');
-      assert.equal(pain.died(who).key, 'GB_DEATH_1');
+      assert.match(pain.died(who).key, /^(GB|OG)_DEATH_1$/);
     }
     pain.healed();
   }

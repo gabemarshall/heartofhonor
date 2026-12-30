@@ -7,8 +7,8 @@ export const SPEAKS = {
   teal: ['WL', 0.98], pink: ['GB', 1.08], rust: ['GB', 0.88], king: ['WL', 0.86],
 };
 const NAME = /^([A-Z0-9]+)_(DEATH|WOUND)_(\d+)$/;
-const FIRST = 'WL_DEATH_1';          // the one from 2013. Theirs is still that, mostly
-const RARE = 0.3;                    // how likely another is to be heard in its place, if the last was not: about one in four
+const SHARED = 'OG_DEATH_1';         // the death of 2013. It is nobody's voice and everybody's, and is always played just as it was
+const OFTEN = 0.5;                   // how many of those struck down die with it. Whoever bleeds to death always does
 const TWINS = 0.93;                  // if both are the same knight, the second is this much deeper
 
 const pick = (list, roll) => list[Math.min(list.length - 1, Math.floor(roll * list.length))]; // not the one in banter.js, which would rather say nothing than repeat itself
@@ -31,7 +31,7 @@ export class Pain {
   /** Who the two are: keys from livery.js. Returns the names of all they may say. */
   wear(keys) {
     this.voices = keys.map((key, i) => { const [voice, rate] = SPEAKS[key] ?? []; return { voice, rate: i && key === keys[0] ? rate * TWINS : rate }; });
-    return [...new Set(this.voices.flatMap(({ voice }) => Object.values(this.takes[voice] ?? {}).flat()))];
+    return [...new Set([SHARED, ...this.voices.flatMap(({ voice }) => Object.values(this.takes[voice] ?? {}).flat())])];
   }
 
   /** A round begins, and both can walk. */
@@ -41,14 +41,8 @@ export class Pain {
   say(who, kind) {
     const { voice, rate } = this.voices[who], all = this.takes[voice]?.[kind] ?? [], slot = `${voice}_${kind}`;
     if (!all.length) return null;
-    const others = all.filter((key) => key !== this.last[slot]);
-    let key = pick(others.length ? others : all, this.luck());
-    if (kind === 'DEATH' && all.includes(FIRST)) {
-      const rare = all.filter((k) => k !== FIRST);
-      key = rare.length && (this.last[slot] ?? rare[0]) === FIRST && this.luck() < RARE ? pick(rare, this.luck()) : FIRST;
-    }
-    this.last[slot] = key;
-    return { key, rate: key === FIRST ? rate : rate + (this.luck() - 0.5) * 0.08 };
+    const others = all.filter((key) => key !== this.last[slot]), key = this.last[slot] = pick(others.length ? others : all, this.luck());
+    return { key, rate: rate + (this.luck() - 0.5) * 0.08 };
   }
 
   /** Another wound. Returns { key, rate, volume } for the cry if it is one that cripples them, or that brings them to their knees, which is louder and deeper, or null. */
@@ -60,9 +54,9 @@ export class Pain {
     return cry && { ...cry, rate: cry.rate - (bad > 1 ? 0.06 : 0), volume: bad > 1 ? 0.75 : 0.6 };
   }
 
-  /** A death, or running out of blood, which is quieter. Returns { key, rate, volume }, or null. */
+  /** A death, or running out of blood, which is quieter. Returns { key, rate, volume }. */
   died(who, bled = false) {
-    const cry = this.say(who, 'DEATH');
-    return cry && { ...cry, volume: bled ? 0.45 : 0.8 };
+    const own = !bled && this.luck() >= OFTEN ? this.say(who, 'DEATH') : null;
+    return { ...(own ?? { key: SHARED, rate: 1 }), volume: bled ? 0.45 : 0.8 };
   }
 }
