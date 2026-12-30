@@ -1474,5 +1474,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "50bc8904dee3ae177b5a915cf6bfbfd07df76b6e",
+  "date": "2026-12-30",
+  "title": "The death of 2013 is everybody's again, half the time",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.801704,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.726,
+   "plain": 1.132,
+   "street": 1.199,
+   "snow": 1.401,
+   "rain": 1.293,
+   "thunderstorm": 1.286,
+   "fog": 1.115,
+   "city": 1.34,
+   "throne": 1.238
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
