@@ -56,7 +56,12 @@ remembered, and taking the crown with the mercy unspent has an ending of its own
 breaking in, keeps it to the instant (`holdFight` in `src/scene.js`), and closing the game in the middle of a round loses that round (`Journey` in `src/story.js`),
 not the match, since phones close games by themselves. A fight picked up from its score alone cannot be saved to watch again.
 
-There is no story yet, and the King has no moves of his own.
+There is only a little story, and the King has no moves of his own.
+
+**The old master on the road** (`src/meeting.js`): once ever, a mad old man with a stick will not let the knight by. It is after the first match they lose, or else one or two realms after the tax cart (`outing` and `masterAfter` in
+`src/story.js`). He plays by the rules, but he moves his stick at the last moment and his counters come at once, so an untrained hand hardly ever touches him. Five raps (or sixteen seconds) and the knight is on one knee, the music stops,
+and he turns out not to be mad: he knows what the King is, and offers to teach. It costs nothing, and goes much the same way if they do touch him. From then on (`met` in `Journey`, kept for good) he is an opponent in practice and can be
+visited from the map between fights. *Walk away* on the pause menu counts as having met him.
 
 **The introduction:** before the first round of a fight in the story, or online, the marshal says who the two are (`src/crier.js`). In the story what he says of the knight
 nearly always has where they are from in it, and its tone follows from the run: a stranger, a neighbour from the west (`bearing`, by the map), somebody who has come a long way, loved, or hardly worth a word. Now and then he gives their record in rounds (`tally` in `Journey`), and the introduction is a little longer for it. Where they have been since is for those who have followed them to tell (`SINCE` in `src/following.js`). Both stand where they are
@@ -103,8 +108,8 @@ He teaches as they fight: a word for a move the first time they make it, and now
 more than twice, and he says nothing of turning a counter aside.
 *The Answer* (`src/lesson.js`) is turning a counter aside: every thrust is parried and answered, at one height, then the next,
 then any of them, then after a pause (`STAGES`). Whoever turns one has a few seconds in which the master fights like any computer knight and leaves the first thrust unparried, to learn what comes after (`BOUT`). The timing is that of a real fight; only nobody is hurt. It is always in his own garden (`src/realms/yard.js`), by day, with
-nobody watching, no music and no helmets: there is no arena or weather to choose. The sparrows on the rail leave when the sticks crack, and come back (`src/garden.js`). Not everybody may see this yet: the choice is there only for
-whoever opens the game with the right word on its address (`src/secret.js`, which has its hash, not the word), until that tab is closed.
+nobody watching, no music and no helmets: there is no arena or weather to choose. The sparrows on the rail leave when the sticks crack, and come back (`src/garden.js`). He teaches whoever has met him in the story, or opens the game with
+the right word on its address (`src/secret.js`, which has its hash, not the word), until that tab is closed. *The Answer* he keeps for whoever has worn the crown, or been good enough to make him work in *Sparring* (`keen` in `Journey`), or has the word.
 
 **Turning a counter aside** is not mentioned anywhere in the game. A knight who has just been parried can thrust into the counter in the
 instant before it lands: the last 0.15 seconds of a low one, 0.13 of a mid one, 0.1 of a high one. Each takes a different time to come, so each

@@ -18,6 +18,7 @@ import { WORDS as MASTERS } from './lesson.js';
 import { LESSONS } from './drills.js';
 import { has, knock } from './secret.js';
 import { CartRound } from './cart.js';
+import { Meeting } from './meeting.js';
 import { Wagon } from './wagon.js';
 import { Light } from './light.js';
 import { Sky } from './sky.js';
@@ -203,7 +204,8 @@ export class DuelScene extends Phaser.Scene {
     this.taught = 0;       // index into LESSONS: what the old master is asked for
     this.spar = null;      // the practice fight that is on, if one is: { style, lean, skill }
     this.wagon = null;     // the cart being smashed, if one is: src/wagon.js
-    this.outing = null;    // ...and { from }, the realm it comes after
+    this.outing = null;    // ...and { from }, the realm it comes after. Or with `master`, who is met on the road as well
+    this.visiting = false; // whether they have gone to see the old master in the middle of the story
     this.crier = new Crier((what, line, side) => this.announce(what, line, side));
     this.gossip = new Gossip(this); // the people watching the story, and what they think
     this.rival = null;     // a second player here, who has challenged the first: { from }, the page they were on
@@ -433,6 +435,7 @@ export class DuelScene extends Phaser.Scene {
     this.dummy.dismiss();
     this.showLine([]);
     this.trial = this.beaten = this.fell = this.rival = this.spar = this.outing = null;
+    this.visiting = false;
     this.leaveCart();
     if (this.textures.exists('cart')) this.textures.remove('cart'); // hardly ever wanted twice
     this.controls.settle();
@@ -594,13 +597,20 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Whom there is to practise against. The last of them is not for everybody yet: see secret.js. */
-  get sparrers() { return has('master') ? [...SPARRERS, 'Old Master'] : SPARRERS; }
+  get sparrers() { return this.known ? [...SPARRERS, 'Old Master'] : SPARRERS; }
 
   /** Whether that is who they have chosen. */
-  get mastered() { return this.sparrer === SPARRERS.length && has('master'); }
+  get mastered() { return this.sparrer === SPARRERS.length && this.known; }
+
+  /** Whether the old master will see them: they have met him in the story, or have the word. */
+  get known() { return has('master') || this.journey.met; }
+
+  /** Whether he will teach them this: he keeps the last of it for whoever has worn the crown, or made him work. */
+  taughtTo(i) { return LESSONS[i].key !== 'answer' || has('master') || this.journey.crowned || this.journey.keen; }
 
   /** With the old master, and wooden sticks, where he lives. There is nobody to watch, and no music. */
   startLesson() {
+    if (!this.taughtTo(this.taught)) this.taught = 0;
     this.setArena('yard');
     this.weather.set('none');
     this.music?.stop();
@@ -625,6 +635,44 @@ export class DuelScene extends Phaser.Scene {
     this.playMusic('battle');
     this.sfx.start();
     this.setYard(0);
+  }
+
+  // ---- the old master, on the road ----
+
+  /** He is in the way: src/meeting.js. `from`: the realm just won, if they are on their way from one. Otherwise they have just lost. */
+  startMeeting(from = null) {
+    this.toTitle('main', 'road');
+    this.outing = { from, master: true };
+    this.controls.seats.solo(performance.now());
+    this.takeField('none');
+    this.tape = this.last = null;
+    this.dress([this.journey.me, MASTER]);
+    this.knights[1].spear.setTexture('stick');
+    this.duel = new Meeting(from ? 'road' : 'loss');
+    this.shown = null;
+    this.playMusic('battle');
+    this.sfx.start();
+    this.show();
+  }
+
+  /** He has said what he had to say, and from now on they know where he lives. */
+  befriended() {
+    this.journey.meet();
+    this.sparrer = SPARRERS.length;
+    this.taught = 0;
+    this.remember(true);
+    this.mode = 'match';
+    this.show();
+    this.big.setText('The Old Master').setTint(wearer(MASTER).tint);
+    this.sub.setText('Visit him from the map, or in Practice');
+  }
+
+  /** To see him, from the map, and back to it afterwards. */
+  visit() {
+    this.toTitle('main', 'yard');
+    this.sparrer = SPARRERS.length;
+    this.visiting = true;
+    this.startLesson();
   }
 
   // ---- the tax cart ----
@@ -679,28 +727,33 @@ export class DuelScene extends Phaser.Scene {
   travel(from = null) {
     const { journey } = this;
     if (!journey.outing) { this.openMap(from); return; }
-    this.meetCart(from ?? road(journey.me)[journey.step - 1]);
+    const last = from ?? road(journey.me)[journey.step - 1];
+    if (journey.outing === 'master' && (journey.spared || !last)) this.startMeeting(); // they have just lost, and he is there before they know it
+    else this.meetOn(last, journey.outing);
   }
 
+  /** The next fight, unless something comes first. */
+  fightOn() { if (this.journey.outing) this.travel(); else this.startMatch(); }
+
   /** Half way to the next realm something is coming the other way. */
-  meetCart(from) {
+  meetOn(from, who) {
     const { me, step, trial } = this.journey;
-    this.fetchCart(); // so that it is here by the time they are
+    if (who === 'cart') this.fetchCart(); // so that it is here by the time they are
     this.toTitle('main', 'road'); // the map hides it
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, meet: () => {
-      this.mapText[1].setText("The King's tax cart!");
-      this.time.delayedCall(700, () => this.page === 'meeting' && this.startCart(from));
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, who, meet: () => {
+      this.mapText[1].setText(who === 'cart' ? "The King's tax cart!" : 'Somebody is in the way!');
+      this.time.delayedCall(700, () => this.page === 'meeting' && (who === 'cart' ? this.startCart(from) : this.startMeeting(from)));
     } });
     this.openMenu('meeting');
     this.mapText[0].setText(`The road to ${REALMS[trial.key].name}`).setTint(0xffe9a0).setY(this.mapY + 12);
     this.mapText[1].setText('').setY(this.mapY + 28);
   }
 
-  /** Past the cart, smashed or not. */
+  /** Past the cart, smashed or not, or the old master. */
   pass() {
-    const { from } = this.outing;
-    this.journey.passed();
-    this.openMap(from, true);
+    const { from, master } = this.outing;
+    if (master) this.journey.meet(); else this.journey.passed();
+    if (from) this.openMap(from, true); else this.openMap();
   }
 
   /** It is firewood, or the guards are here. What people say of it is all there is to tell them how much they got back. */
@@ -976,8 +1029,9 @@ export class DuelScene extends Phaser.Scene {
       y: this.mapY + 28,
       back: () => this.toTitle(),
       items: [
-        { text: this.journey.fight ? 'Go on!' : 'Fight!', spot: this.mapSpot(0), go: () => this.startMatch() },
-        { text: this.touching ? 'Menu' : 'Main Menu', spot: this.mapSpot(1), go: () => this.toTitle() },
+        { text: this.journey.fight ? 'Go on!' : 'Fight!', spot: this.mapSpot(0), go: () => this.fightOn() },
+        ...(this.visitable ? [{ text: this.touching ? 'Master' : 'Visit the Old Master', spot: this.mapSpot(1), go: () => this.visit() }] : []),
+        { text: this.touching ? 'Menu' : 'Main Menu', spot: this.mapSpot(this.visitable ? 2 : 1), go: () => this.toTitle() },
       ],
     }),
     crowned: () => ({
@@ -1038,10 +1092,11 @@ export class DuelScene extends Phaser.Scene {
       back: () => this.resume(),
       items: [
         { text: () => (this.changed ? 'Begin' : 'Resume'), go: () => this.resume() },
-        ...(this.duel.lesson ? [this.lessonItem()] : []),
+        ...(this.duel.lesson && !this.outing ? [this.lessonItem()] : []),
         { text: 'How to Play', go: () => this.openHelp() },
         ...(this.rival?.from === 'story' ? [{ text: 'Back to the Story', go: () => this.backToStory() }]
-          : this.outing ? [{ text: 'Leave it be', go: () => this.pass() }]
+          : this.outing ? [{ text: this.outing.master ? 'Walk away' : 'Leave it be', go: () => this.pass() }]
+            : this.visiting ? [{ text: 'Back to the Map', go: () => this.openMap() }]
             : this.practising ? [{ text: 'Back to Practice', go: () => this.quitPractice() }] : []),
         { text: 'Quit', go: () => this.toTitle() },
       ],
@@ -1053,7 +1108,7 @@ export class DuelScene extends Phaser.Scene {
         { across: true, ...(this.outing ? { text: 'Onward', go: () => this.pass() } : this.rival ? { text: 'Rematch', go: () => this.rematch() }
           : this.beaten ? { text: 'Onward', go: () => (this.beaten.end ? this.crown(this.beaten.end) : this.travel(this.beaten.key)) }
             : this.spar ? { text: 'Again', go: () => this.startSparring() } 
-              : this.fell ? { text: 'So be it', go: () => this.fall() } : { text: 'Fight Again', go: () => this.startMatch() }) },
+              : this.fell ? { text: 'So be it', go: () => this.fall() } : { text: 'Fight Again', go: () => this.fightOn() }) },
         ...(OFFERED && this.last ? [{ across: true, text: () => ({ SAVED: 'Saved', FULL: this.touching ? 'Full' : 'No room to save it', SAVE: this.touching ? 'Save' : 'Save this fight' })[this.keepLabel], go: () => this.keep() }] : []),
         { across: true, ...(this.trial && !this.beaten && !this.fell ? { text: this.touching ? 'Map' : 'Back to the Map', go: () => this.openMap() }
           : this.rival?.from === 'story' ? { text: this.touching ? 'Story' : 'Back to the Story', go: () => this.backToStory() }
@@ -1105,11 +1160,11 @@ export class DuelScene extends Phaser.Scene {
 
   /** What the old master is to teach, on the practice menu and whenever a lesson is paused. */
   lessonItem() {
-    return { text: () => `Lesson  < ${LESSONS[this.taught].name} >`, turn: (d) => { this.taught = Phaser.Math.Wrap(this.taught + d, 0, LESSONS.length); this.remember(true); } };
+    return { text: () => `Lesson  < ${LESSONS[this.taught].name} >`, turn: (d) => { do this.taught = Phaser.Math.Wrap(this.taught + d, 0, LESSONS.length); while (!this.taughtTo(this.taught)); this.remember(true); } };
   }
 
   /** Whether they have asked for another lesson than the one they are in the middle of. */
-  get changed() { return !!this.duel.lesson && this.duel.lesson !== LESSONS[this.taught].key; }
+  get changed() { return !!this.duel.lesson && !this.outing && this.duel.lesson !== LESSONS[this.taught].key; }
 
   resume() { if (this.changed) this.startLesson(); else this.pause(false); }
 
@@ -1129,7 +1184,7 @@ export class DuelScene extends Phaser.Scene {
   }
 
   /** Whether they came by way of the practice menu. */
-  get practising() { return !!this.spar || this.rival?.from === 'practice' || (this.yard && !this.online && !this.outing); }
+  get practising() { return !!this.spar || this.rival?.from === 'practice' || (this.yard && !this.online && !this.outing && !this.visiting); }
   /** Practising with nobody to beat: the dummy, or the master. */
   get yard() { return !!(this.duel.practice || this.duel.lesson); }
 
@@ -1210,7 +1265,7 @@ export class DuelScene extends Phaser.Scene {
     this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
     this.trial = trial;
     this.dress([me, trial.foe]);
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length });
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, rows: this.visitable && !this.touching ? 3 : 2 });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
     const { fight, spared } = this.journey;
@@ -1218,8 +1273,11 @@ export class DuelScene extends Phaser.Scene {
     this.mapText[1].setText(`${fight ? `Rounds  ${fight.wins[0]} - ${fight.wins[1]}` : realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
   }
 
-  /** For a finger: the two halves of the foot of the map's panel. */
-  mapSpot(i) { return { x: 85 + i * 75, y: this.mapY + 25, w: 75, h: 26 }; }
+  /** For a finger: the halves, or thirds, of the foot of the map's panel. */
+  mapSpot(i) { const w = this.visitable ? 50 : 75; return { x: 85 + i * w, y: this.mapY + 25, w, h: 26 }; }
+
+  /** Whether the old master is on their map. Nobody goes off to see him in the middle of a match. */
+  get visitable() { return this.known && !this.journey.fight; }
 
   /** The two of a fight in the story, and on the last day those they have beaten, come to see it. */
   dressTrial() {
@@ -1939,7 +1997,14 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(5, e.x, spotY);
         cam.shake(80, 0.004);
         break;
+      case 'hushed':
+        this.fadeMusic(0, 1.2);
+        break;
+      case 'met':
+        this.befriended();
+        break;
       case 'master':
+        if (e.what === 'harder') this.journey.impress();
         this.say(MASTERS[e.what][e.nth] ?? pick(MASTERS[e.what], Math.random()), { side: 1, lasts: e.lasts ?? 95, color: e.glad ? 0xffe25a : 0xffffff });
         break;
       case 'wound':
@@ -2018,7 +2083,7 @@ export class DuelScene extends Phaser.Scene {
           if (folk) this.journey.known(folk, this.company.word);
           if (e.who === 0) {
             this.beaten = { key: this.trial.key, end: this.journey.won() };
-            if (this.journey.outing) this.fetchCart(); // the tax cart is on the road ahead
+            if (this.journey.outing === 'cart') this.fetchCart(); // the tax cart is on the road ahead
           }
           else this.fell = this.journey.lost();
         }

@@ -105,7 +105,7 @@ test('it is met once a run, after two to four fights, oftenest after two, and wa
     const b = box(), j = new Journey(b), met = [];
     j.begin(0, seed);
     for (let step = 0; step < 11; step++) {
-      if (j.outing) {
+      if (j.outing === 'cart') {
         assert.equal(new Journey(b).outing, 'cart');
         met.push(j.step);
         j.passed();

@@ -152,6 +152,8 @@ export class Knight {
     const beat = Math.floor(clock / 5) % 2;
 
     if (this.haul && !this.haul.done) return this.haul.walk > 0 && this.haul.walk < 1 ? ['bare_run', Math.floor(this.haul.walked / 4) % 8] : [this.haul.way, this.haul.i];
+    if (f.floored >= 0 && state === 'guard') return this.at('kneel', clock, { loop: true }); // only winded, and thinking it over: see meeting.js
+    if (f.floored >= 0) return this.at('kneel_fall', t, { len: f.len });
     if (downed(f)) return this.pickLow(f, walking);
     if (this.wonAt !== null) return this.at(f.armed ? 'victory' : 'bare_win', clock - this.wonAt);
     switch (state) {

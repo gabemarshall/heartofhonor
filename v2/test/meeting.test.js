@@ -1,0 +1,87 @@
+// The first time they meet the old master, on the road: src/meeting.js, and when: src/story.js.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Meeting } from '../src/meeting.js';
+import { WORDS } from '../src/lesson.js';
+import { atLevel, makeBot } from '../src/bots.js';
+import { Journey, cartAfter, masterAfter } from '../src/story.js';
+
+const lucky = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const box = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }; };
+
+/** All of it, with `play` for hands: what was said, how it went and how long it took. */
+const meet = (play, seed, why = 'road', talk = {}) => {
+  const l = new Meeting(why, lucky(seed)), said = [];
+  let end = null, i = 0;
+  for (; !end && i < 5000; i++) for (const e of l.step(l.fighting ? play(l, i) : talk)) {
+    if (e.type === 'master') { assert.ok(WORDS[e.what], e.what); said.push(e.what); }
+    if (e.type === 'met') end = e;
+    assert.ok(!['hit', 'wound', 'glance', 'over', 'bind'].includes(e.type), e.type);
+  }
+  assert.ok(end, 'it always ends');
+  return { l, said, end, i };
+};
+const knight = (level, seed) => makeBot(0, seed, 'balanced', { ...atLevel('balanced', level), throws: 0 });
+
+test('nobody new to it touches him, it is over in no time, and it always ends in the same offer', () => {
+  let touched = 0, down = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const { l, said, i } = meet(knight(1, seed), seed * 991);
+    touched += l.touches > 0;
+    down += said.includes('meet_down');
+    assert.ok(l.clock <= 960 && i < 36 * 60, `${i}`);
+    assert.deepEqual(said.slice(-5), ['king', 'beaten', 'ready', 'come', 'goat'].map((w) => `meet_${w}`));
+    assert.equal(l.pupil.floored ?? null, null, 'and they are on their feet again');
+  }
+  assert.ok(touched <= 12 && down >= 54, `${touched} ${down}`);
+});
+
+test('nor whoever stands there, runs away or only hammers', () => {
+  for (const [name, play] of Object.entries({ stands: () => ({}), runs: () => ({ left: true }), hammers: (l, i) => ({ right: true, attack: i % 8 ? 0 : 1 }), charges: (l, i) => ({ sprint: i % 90 ? 0 : 1, attack: i % 90 === 20 ? 1 : 0 }) })) {
+    for (let seed = 1; seed <= 10; seed++) assert.equal(meet(play, seed * 77).l.touches, 0, name);
+  }
+});
+
+test('if he is touched he says so, and the rest is the same', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const { l, said, end } = meet(knight(3.6, seed), seed * 991);
+    assert.equal(end.touched, l.touches > 0);
+    assert.equal(said.includes('meet_touched'), l.touches > 0);
+    assert.equal(said.at(-1), 'meet_goat');
+    n += l.touches > 0;
+  }
+  assert.ok(n > 5);
+});
+
+test('whoever has lost is told that he knows, and whoever is in a hurry can hurry him', () => {
+  assert.equal(meet(() => ({}), 5, 'loss').said[0], 'meet_lost');
+  assert.equal(meet(() => ({}), 5).said[0], 'meet_hail');
+  const slow = meet(() => ({}), 5), quick = meet(() => ({}), 5, 'road', { attack: 1 });
+  assert.ok(quick.i < slow.i - 600 && quick.said.length === slow.said.length, `${quick.i} ${slow.i}`);
+});
+
+test('they meet him once ever: after the first match they lose, or else a realm or two after the cart', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const after = masterAfter(seed) - cartAfter(seed);
+    assert.ok(after === 1 || after === 2);
+    const b = box(), j = new Journey(b), met = [];
+    j.begin(0, seed);
+    for (let step = 0; step < 11; step++) {
+      for (let k = 0; j.outing && k < 3; k++) { met.push(`${j.outing}${j.step}`); assert.equal(new Journey(b).outing, j.outing); if (j.outing === 'cart') j.passed(); else j.meet(); }
+      j.won();
+    }
+    assert.deepEqual(met, [`cart${cartAfter(seed)}`, `master${masterAfter(seed)}`]);
+    j.begin(0, seed + 1);
+    j.lost();
+    assert.equal(j.outing, null, 'not in another run either');
+    assert.ok(new Journey(b).met);
+  }
+  const j = new Journey(box());
+  j.begin(2, 5);
+  assert.equal(j.outing, null);
+  j.score([1, 2], 4, false);
+  assert.equal(j.outing, null, 'not in the middle of a match');
+  j.lost();
+  assert.equal(j.outing, 'master');
+});

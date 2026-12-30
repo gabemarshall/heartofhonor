@@ -130,18 +130,18 @@ export class RealmMap {
   }
 
   /** `done`: keys of realms already won. `from` and `at`: where they come from, if they are on the move, and where they are. Returns the top of the panel.
-   *  `meet`: they meet the tax cart half way, and this is called once they have. `half`: they set off from there. `walkers`: how many come along behind. */
-  open({ me, done, at, from = null, meet = null, half = false, walkers = 0 }) {
+   *  `meet`: they meet the tax cart half way, or `who` else it is, and this is called once they have. `half`: they set off from there. `walkers`: how many come along behind. `rows`: how many things there are to choose. */
+  open({ me, done, at, from = null, meet = null, half = false, walkers = 0, who = 'cart', rows = 2 }) {
     this.make();
     const color = wearer(me).tint;
     this.pins.forEach((pair, i) => pair.forEach((pin) => { const [x, y] = PLACES[ORDER[i]]; pin.setVisible(done.includes(ORDER[i])).setPosition(x + 9 + pin.off, y + 5 + pin.off); if (!pin.off) pin.setTint(color); }));
     this.flag.setTint(color);
     this.way = { from: PLACES[from ?? at], to: PLACES[at], t: half ? HALF : from ? 0 : 1, stop: meet ? HALF : 1, meet, since: 0 };
     const about = meet ? (PLACES[from][1] + PLACES[at][1]) / 2 : PLACES[at][1], y = about > 78 ? 6 : 102; // never over the place it is about
-    this.cart.setVisible(false);
+    this.cart.setVisible(false).setTexture(who === 'cart' ? 'map_cart' : 'walker').setScale(who === 'cart' ? 1 : 2).setTint(who === 'cart' ? 0xffffff : 0xd8c8a8);
     this.alarm.forEach((a) => a.setVisible(false));
     this.walkers.forEach((w, i) => w.setVisible(i < walkers));
-    this.panel.forEach((p, i) => p.setPosition(160, y + i));
+    this.panel.forEach((p, i) => p.setPosition(160, y + i).setSize(PANEL.w - 2 * i, PANEL.h + (rows - 2) * 12 - 2 * i));
     this.box.setVisible(true);
     this.draw(0);
     return y;
