@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-29 | The old master gives three lessons: Blocking, The Parry and The Answer | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-29 | A script that makes any recording sound like the death cry of 2013 | 12.1 | 18.5 | 25.0 | 1.73 | 46 |
 | 2026-12-29 | A hush between the battle song and the deciding one, which have neither key nor beat in common | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-29 | The deciding song comes up under the end of the round before, and the wound cry is out for now | 12.1 | 18.5 | 24.7 | 1.69 | 46 |

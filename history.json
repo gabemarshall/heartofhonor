@@ -1222,5 +1222,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "d706cc1152b1c69ae3eef2dc77501756210a7867",
+  "date": "2026-12-29",
+  "title": "The old master gives three lessons: Blocking, The Parry and The Answer",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.729285,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.502,
+   "plain": 0.766,
+   "street": 0.834,
+   "snow": 0.987,
+   "rain": 0.89,
+   "thunderstorm": 0.955,
+   "fog": 0.82,
+   "city": 0.948,
+   "throne": 0.864
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
