@@ -8,6 +8,7 @@ import { Blocking, LESSONS, Parrying } from '../src/drills.js';
 import { SKILL, Sparring } from '../src/sparring.js';
 import { atLevel, makeBot } from '../src/bots.js';
 import { opens } from '../src/secret.js';
+import { pick } from '../src/banter.js';
 
 const lucky = (s = 5) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 /** Somebody who thrusts whenever they can, and into the counter `early` ticks before it lands (null: never). */
@@ -308,4 +309,8 @@ test('every lesson has words for all it can say', () => {
     assert.ok(WORDS[words.begin]);
     for (let s = 1; s < stages.length; s++) assert.ok(WORDS[`${words.on}${s}`], `${words.on}${s}`);
   }
+});
+
+test('he is never lost for words, even with only one way to say it', () => {
+  for (const lines of Object.values(WORDS)) for (let i = 0; i < 12; i++) assert.ok(lines.includes(pick(lines, (i * 0.37) % 1)), lines[0]);
 });

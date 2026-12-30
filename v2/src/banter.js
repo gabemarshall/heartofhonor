@@ -186,6 +186,7 @@ export class Mood {
 const last = new Map();
 /** A line from the list, never the same one twice running. `roll` is 0 to 1. */
 export function pick(list, roll) {
+  if (list.length === 1) return list[0]; // better the same again than nothing
   const fresh = list.filter((line) => line !== last.get(list));
   const line = fresh[Math.min(fresh.length - 1, Math.floor(roll * fresh.length))];
   last.set(list, line);
