@@ -94,6 +94,8 @@ const GLEAM = [
 const COIN = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..'];
 const GLINT = ['.#.', '###', '.#.'];
 
+const TRUMPETS = 8 * 20 * 60 / 230; // seconds into `decider` that its tune comes in. Half of these rounds are over in 8, and it takes 42 to build up to it
+
 /** "Red beat Blue, 3 to 2" */
 const told = ({ names, who, wins }) => { const n = names ?? NAMES; return `${n[who]} beat ${n[1 - who]}, ${wins[who]} to ${wins[1 - who]}`; };
 
@@ -1314,13 +1316,14 @@ export class DuelScene extends Phaser.Scene {
   /** One of the recorded sounds: those from 2013, and the wound. */
   play(key, volume, rate = 1) { if (!this.sfx.hushed) this.sound.play(key, { volume, rate }); }
 
-  playMusic(key) {
+  /** `from`: seconds into it to begin. It still comes round to the very beginning. */
+  playMusic(key, from = 0) {
     if (this.sfx.hushed) return;
     if (this.music?.key === key && this.music.isPlaying) return;
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
-    this.music.play();
+    this.music.play({ seek: from });
   }
 
   /** A song of its own for a round that decides a level match, fetched once it looks as if there could be one. Asked every frame, since anybody may start
@@ -1333,7 +1336,7 @@ export class DuelScene extends Phaser.Scene {
       this.wanted = duel;
       this.loadSounds('decider');
       this.load.start();
-    } else if (left === 1 && ['ready', 'fight'].includes(duel.phase) && this.music?.key === 'battle') this.playMusic('decider');
+    } else if (left === 1 && ['ready', 'fight'].includes(duel.phase) && this.music?.key === 'battle') this.playMusic('decider', TRUMPETS);
   }
 
   // ---- loop ----
