@@ -106,14 +106,30 @@ test('the street is in uproar at whoever will not finish it, louder the longer i
   assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
 });
 
-test('a knight cries out when crippled, once a round, and the two cries take turns', () => {
-  const pain = new Pain(() => 0.6), wound = (who, crippled) => pain.saw({ who, crippled });
+test('a knight cries out when crippled, and again, louder and deeper, when brought to their knees, each once a round', () => {
+  const pain = new Pain(() => 0.6), wound = (who, crippled, down = false) => pain.saw({ who, crippled, down });
   assert.equal(wound(0, false), null);
-  const first = wound(0, true), other = wound(1, true);
-  assert.ok(first && other && first.key !== other.key && first.rate > other.rate);
+  const lame = wound(0, true);
   assert.equal(wound(0, true), null, 'they were lame already');
+  const other = wound(1, true), down = wound(0, true, true);
+  assert.ok(other.rate < lame.rate && down.rate < lame.rate && down.volume > lame.volume);
+  assert.equal(wound(0, true, false), null, 'and it cannot get worse');
   pain.healed();
-  assert.equal(wound(0, true).key, first.key);
+  assert.ok(wound(0, true, true), 'all at once');
+  assert.equal(wound(0, true), null, 'which is one cry');
+});
+
+test('all three cries are heard, about as often, and never one twice running', () => {
+  let seed = 7, last;
+  const pain = new Pain(() => (seed = (seed * 16807) % 2147483647) / 2147483647), n = {};
+  for (let i = 0; i < 3000; i++) {
+    const { key } = pain.saw({ who: 0, crippled: true, down: false });
+    assert.notEqual(key, last);
+    n[last = key] = (n[key] ?? 0) + 1;
+    pain.healed();
+  }
+  assert.deepEqual(Object.keys(n).sort(), ['wound', 'wound2', 'wound3']);
+  assert.ok(Object.values(n).every((k) => k > 850), JSON.stringify(n));
 });
 
 test('about one death in four is the long scream, and never two running', () => {

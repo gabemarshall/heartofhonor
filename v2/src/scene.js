@@ -118,7 +118,7 @@ export class DuelScene extends Phaser.Scene {
     this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.image('spear', file('spear.png'));
     this.load.bitmapFont('font', file('font.png'), file('font.xml'));
-    this.loadSounds('battle', 'death', 'hit', 'die', 'wound', 'wound2', 'die2');
+    this.loadSounds('battle', 'death', 'hit', 'die', 'wound', 'wound2', 'wound3', 'die2');
   }
 
   loadSounds(...keys) { for (const key of keys) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]); }
@@ -1773,10 +1773,10 @@ export class DuelScene extends Phaser.Scene {
     this.light.flash(x, y, Math.min(1, 0.3 + sparks / 36));
   }
 
-  /** A wounded knight's own voice, when it cripples them. */
+  /** A wounded knight's own voice, when it cripples them or brings them to their knees. */
   howl(e) {
     const voice = this.pain.saw(e);
-    if (voice) this.play(voice.key, 0.6, voice.rate);
+    if (voice) this.play(voice.key, voice.volume, voice.rate);
   }
 
   /** A blow that kills. Bleeding to death is quieter, and always the sound from 2013. */
