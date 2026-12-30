@@ -23,11 +23,12 @@ export const newKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(
 
 /** Everybody out, and the door shut. */
 export function shut(room) {
-  for (const x of [...room.members]) {
+  const all = room.members;
+  room.members = []; // first, or each of them has their place kept for a while
+  for (const x of all) {
     clearTimeout(x.timer);
     try { x.sock?.close(4006, 'closed'); } catch { /* gone */ }
   }
-  room.members = [];
   room.hush();
 }
 
