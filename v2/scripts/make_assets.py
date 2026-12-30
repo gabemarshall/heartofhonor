@@ -6,13 +6,13 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "v2/public/assets"
-OUT.mkdir(parents=True, exist_ok=True)
+(OUT / "voices").mkdir(parents=True, exist_ok=True)
 
 for src, dst in [("media/redknight/red.png", "red.png"), ("media/blueknight/blue.png", "blue.png"),
                  ("media/weapon/spear.png", "spear.png"), ("media/ground_tile.png", "ground.png"),
                  ("media/battlefight.mp3", "battle.mp3"), ("media/battlefight.ogg", "battle.ogg"),
                  ("media/crappydeathsong.mp3", "death.mp3"), ("media/crappydeathsong.ogg", "death.ogg"),
-                 ("media/Hit1.ogg", "hit.ogg"), ("media/die.ogg", "die.ogg")]:
+                 ("media/Hit1.ogg", "hit.ogg"), ("media/die.ogg", "voices/WL_DEATH_1.ogg")]:
     shutil.copyfile(ROOT / src, OUT / dst)
 # The 2013 files carry a colour profile, which browsers apply: the knights would change shade between
 # these frames and the ones from draw_knights.py. Drop it; the pixels stay as drawn.
@@ -20,7 +20,7 @@ for n in ("red", "blue"):
     img = Image.open(OUT / f"{n}.png")
     img.info.clear()
     img.save(OUT / f"{n}.png")
-for n in ("hit", "die"):  # mp3 fallback for browsers without ogg
+for n in ("hit", "voices/WL_DEATH_1"):  # mp3 fallback for browsers without ogg
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / f"{n}.ogg", OUT / f"{n}.mp3"], check=True)
 
 # Impact.js fonts mark glyph widths with a line under each glyph; Phaser wants an XML file.

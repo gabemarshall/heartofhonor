@@ -7,7 +7,8 @@ import { paintHills, paintSky } from './backdrop.js';
 import { VIEW as W, View, WORLD } from './view.js';
 import { buildWalls, walled } from './walls.js';
 import { Ground } from './gore.js';
-import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Pain, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, urge, warcry } from './banter.js';
+import { Awe, DREAD, FETCHED, HEARD, HUSH, Mood, Outrage, Patience, ROTTEN, Scorn, cry, pick, plea, rearmed, remark, urge, warcry } from './banter.js';
+import { Pain } from './voices.js';
 import { Crowd } from './crowd.js';
 import { THATCH, Village } from './village.js';
 import { CHOICES, Weather, pick as pickWeather } from './weather.js';
@@ -118,10 +119,19 @@ export class DuelScene extends Phaser.Scene {
     this.load.spritesheet('ground', file('ground.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.image('spear', file('spear.png'));
     this.load.bitmapFont('font', file('font.png'), file('font.xml'));
-    this.loadSounds('battle', 'death', 'hit', 'die', 'wound', 'wound2', 'wound3', 'die2');
+    this.loadSounds('battle', 'death', 'hit');
   }
 
-  loadSounds(...keys) { for (const key of keys) this.load.audio(key, PACKED ? file(`${key}.mp3`) : [`${key}.ogg`, `${key}.mp3`]); }
+  /** A name may have a folder before it, which is no part of what it is called afterwards. */
+  loadSounds(...names) { for (const name of names) this.load.audio(name.split('/').pop(), PACKED ? file(`${name}.mp3`) : [`${name}.ogg`, `${name}.mp3`]); }
+
+  /** The voices of whoever is about to fight, and nobody else's. They are here long before anybody is hurt. */
+  loadVoices(fighting) {
+    const missing = this.pain.wear(fighting.map((i) => wearer(i).key)).filter((key) => !this.cache.audio.exists(key));
+    if (!missing.length) return;
+    this.loadSounds(...missing.map((key) => `voices/${key}`));
+    this.load.start();
+  }
 
   create() {
     this.stamp('px', ['#']);
@@ -223,7 +233,7 @@ export class DuelScene extends Phaser.Scene {
     this.came = knock();   // what the word on the address opened, if there was one
     this.remember();
     this.act = null;       // the demo act being shown
-    this.pain = new Pain();
+    this.pain = new Pain(import.meta.env.VITE_VOICES.split(' '));
     this.speech = [];      // what people are saying
     this.ghosts = new Set(); // afterimages still fading
     this.talker = new Chat(this);
@@ -464,6 +474,7 @@ export class DuelScene extends Phaser.Scene {
     this.gossip.leave();
     this.crowned = null;   // which side wears a crown who is not the King
     this.worn = fighting;
+    this.loadVoices(fighting);
     this.colors = fighting.map((i) => COLORS[i]);
     this.called = names ?? NAMES;
     this.ghosts.forEach((g) => { this.tweens.killTweensOf(g); g.destroy(); }); // they wear what is about to be thrown out
@@ -1389,7 +1400,7 @@ export class DuelScene extends Phaser.Scene {
    *  Nor are clicks on the online panel, which Phaser hears too. */
   get menuReady() { return !this.lobby?.isOpen && (this.mode !== 'match' || this.duel.t > 60); }
 
-  /** One of the recorded sounds: those from 2013, and Will's voice. */
+  /** One of the recorded sounds: those from 2013, and the knights' voices. */
   play(key, volume, rate = 1) { if (!this.sfx.hushed) this.sound.play(key, { volume, rate }); }
 
   /** `from`: seconds into it to begin. It still comes round to the very beginning. */
@@ -1775,16 +1786,15 @@ export class DuelScene extends Phaser.Scene {
 
   /** A wounded knight's own voice, when it cripples them or brings them to their knees. */
   howl(e) {
-    const voice = this.pain.saw(e);
-    if (voice) this.play(voice.key, voice.volume, voice.rate);
+    if (this.hurtIn !== this.duel) { this.hurtIn = this.duel; this.pain.healed(); } // a new match
+    this.utter(this.pain.saw(e));
   }
 
-  /** A blow that kills. Bleeding to death is quieter, and always the sound from 2013. */
-  scream(who) {
-    if (this.sfx.hushed) return;
-    const { key, rate } = this.pain.died(who);
-    this.play(key, 0.8, rate);
-  }
+  /** Unless it is still on its way. */
+  utter(voice) { if (voice && this.cache.audio.exists(voice.key)) this.play(voice.key, voice.volume, voice.rate); }
+
+  /** The last of them. Bleeding to death is quieter. */
+  scream(who, bled = false) { if (!this.sfx.hushed) this.utter(this.pain.died(who, bled)); }
 
   react(e) {
     this.crowd.react(e.type);
@@ -2058,7 +2068,7 @@ export class DuelScene extends Phaser.Scene {
         this.slow = 650;
         break;
       case 'bled': // no blow, and no flash: they have simply run out
-        this.play('die', 0.45);
+        this.scream(e.who, true);
         this.slow = 500;
         break;
       case 'over':

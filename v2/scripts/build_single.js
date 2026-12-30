@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.png': 'image/png', '.json': 'application/json', '.xml': 'text/xml', '.mp3': 'audio/mpeg' }; // mp3 plays everywhere, so no ogg
 
 const files = {};
-for (const name of (await readdir(`${root}public/assets`)).sort()) {
+for (const name of (await readdir(`${root}public/assets`, { recursive: true })).map((name) => name.replaceAll('\\', '/')).sort()) {
   const type = TYPES[extname(name)];
   if (type) files[name] = `data:${type};base64,${await readFile(`${root}public/assets/${name}`, 'base64')}`;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Pain, ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
+import { ABSENT, AWE, Awe, BORED, CRIES, DREAD, FED_UP, FETCHED, FINISH, HEARD, JEERS, LOVED, Mood, NOW, Outrage, PLEAS, Patience, REARMED, REMARKS, RIVETED, ROTTEN, SLOW, Scorn, WARCRIES, cry, pick, rearmed, remark } from '../src/banter.js';
 
 test('every line can be written in the game font, and is short enough to read mid-fight', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
@@ -106,40 +106,3 @@ test('the street is in uproar at whoever will not finish it, louder the longer i
   assert.ok(FINISH.every((l) => !/bleed|blood|dying/i.test(l)), 'nobody lets on what it changes');
 });
 
-test('a knight cries out when crippled, and again, louder and deeper, when brought to their knees, each once a round', () => {
-  const pain = new Pain(() => 0.6), wound = (who, crippled, down = false) => pain.saw({ who, crippled, down });
-  assert.equal(wound(0, false), null);
-  const lame = wound(0, true);
-  assert.equal(wound(0, true), null, 'they were lame already');
-  const other = wound(1, true), down = wound(0, true, true);
-  assert.ok(other.rate < lame.rate && down.rate < lame.rate && down.volume > lame.volume);
-  assert.equal(wound(0, true, false), null, 'and it cannot get worse');
-  pain.healed();
-  assert.ok(wound(0, true, true), 'all at once');
-  assert.equal(wound(0, true), null, 'which is one cry');
-});
-
-test('all three cries are heard, about as often, and never one twice running', () => {
-  let seed = 7, last;
-  const pain = new Pain(() => (seed = (seed * 16807) % 2147483647) / 2147483647), n = {};
-  for (let i = 0; i < 3000; i++) {
-    const { key } = pain.saw({ who: 0, crippled: true, down: false });
-    assert.notEqual(key, last);
-    n[last = key] = (n[key] ?? 0) + 1;
-    pain.healed();
-  }
-  assert.deepEqual(Object.keys(n).sort(), ['wound', 'wound2', 'wound3']);
-  assert.ok(Object.values(n).every((k) => k > 850), JSON.stringify(n));
-});
-
-test('about one death in four is the long scream, and never two running', () => {
-  let seed = 11, screams = 0, last;
-  const pain = new Pain(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 20000; i++) {
-    const { key, rate } = pain.died(i % 2);
-    if (key === 'die') assert.equal(rate, 1, 'the one from 2013 is left as it was');
-    else { screams++; assert.notEqual(last, key); }
-    last = key;
-  }
-  assert.ok(screams > 4400 && screams < 5400, `${screams}`);
-});

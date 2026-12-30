@@ -276,7 +276,9 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `src/livery.js`: the knights' colours. Add a line there for a new knight; no drawing needed. `src/crowd.js`: knights watching from behind,
   each with their own temper.
 - `src/banter.js`: what wounded knights cry and what the crowd shouts. Add lines freely; keep them short.
-  `Pain` decides when they are heard to (Will's voice): `wound`, `wound2` or `wound3` when a leg is finished, and again, louder and deeper, when they are brought to their knees, and `die2.ogg` for one death in four.
+- `src/voices.js`: the knights' own voices, which are real people's, crushed (`scripts/crush.py`). The files are in `public/assets/voices`, as `.ogg` and `.mp3`: `WL_WOUND_1` is the first wound of voice WL, and the other
+  kind is `DEATH`. Capitals matter. Add `WL_WOUND_4` and it is used. `SPEAKS` says who has which voice and how deep. A cry comes when a leg is finished, and again, louder and deeper, when they are brought to their knees.
+  `WL_DEATH_1` is the sound from 2013, which that voice still dies with three times in four. Only the voices of the two who are fighting are fetched.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.
 - `src/marshal.js`: the marshal who stops an online fight that cannot go on. Drawn in code, like the villagers.
 - `src/view.js`: the camera, and the planes that slide past at their own pace. `src/walls.js`: the ends of the field.

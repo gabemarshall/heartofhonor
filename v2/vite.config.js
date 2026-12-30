@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 // Two people can only fight online if their machines run the same rules and
@@ -11,8 +11,12 @@ const named = (files) => {
   return JSON.stringify(hash.digest('hex').slice(0, 12));
 };
 
+// Every voice there is: src/voices.js.
+const voices = readdirSync(new URL('public/assets/voices', import.meta.url)).filter((name) => name.endsWith('.mp3')).map((name) => name.slice(0, -4)).sort().join(' ');
+
 export default defineConfig({
   define: {
+    'import.meta.env.VITE_VOICES': JSON.stringify(voices),
     'import.meta.env.VITE_BUILD': named(RULES),
     'import.meta.env.VITE_RULES': named(['combat.js', 'trig.js']), // what a saved fight needs to come out the same: src/saved.js
   },
