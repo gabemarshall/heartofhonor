@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-29 | A hush between the battle song and the deciding one, which have neither key nor beat in common | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-29 | The deciding song comes up under the end of the round before, and the wound cry is out for now | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
 | 2026-12-29 | The deciding song begins at its trumpets, since few rounds last long enough to build up to them | 12.1 | 18.5 | 24.8 | 1.70 | 46 |
 | 2026-12-28 | The box for a room code also takes a link, or anything else that could be said on the address | 12.1 | 18.5 | 24.7 | 1.69 | 46 |
