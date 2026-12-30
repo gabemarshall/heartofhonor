@@ -1186,5 +1186,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "70ebc7322c64e08a2bf7d6fc192189a141772a1f",
+  "date": "2026-12-29",
+  "title": "A script that makes any recording sound like the death cry of 2013",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.041556,
+  "download": 1.727472,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.501,
+   "plain": 0.783,
+   "street": 0.849,
+   "snow": 1.03,
+   "rain": 0.945,
+   "thunderstorm": 0.989,
+   "fog": 0.812,
+   "city": 0.978,
+   "throne": 0.899
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
