@@ -93,10 +93,12 @@ thrust bleeds (heart rate stays high) and finishes anyone already wounded. A low
 is a limp, twice leaves them crippled and winded for the rest of the round, and the third brings them down on one knee. A parry
 leaves them helpless for long enough to be hit wherever you like, by the same rules: only a high counter kills outright.
 
-**The old master** gives three lessons, in practice, with wooden sticks: *Blocking*, *The Parry* and *The Answer* (`LESSONS` in `src/drills.js`), chosen on the practice menu or whenever one is paused.
+**The old master** gives three lessons and a friendly bout, in practice, with wooden sticks: *Blocking*, *The Parry*, *The Answer* and *Sparring* (`LESSONS` in `src/drills.js`), chosen on the practice menu or whenever one is paused.
 Each begins with three lines on what it is and what to do (`introduce` in `src/lesson.js`). A thrust hurries him on to the next.
-The names give nothing away, since the last is a secret. In the first two he does the thrusting, and calls each one: half a second before he winds up, then as he does, then not at all, so that whoever is
+The names give nothing away, since *The Answer* is a secret. In the first two he does the thrusting, and calls each one: half a second before he winds up, then as he does, then not at all, so that whoever is
 taught ends up watching his stick and not listening to him. Three missed running and he helps again. A parry counts once it has been followed by a thrust, and at first he says when to move.
+*Sparring* (`src/sparring.js`) has everything a fight has, breath and binds too, but the throwing and the dying: a touch only stings and knocks them back a step, and it goes on. He starts halfway between a medium
+knight and a hard one, and moves between the two by who is being touched (`SKILL`). That is not explained anywhere in the game.
 *The Answer* (`src/lesson.js`) is turning a counter aside: every thrust is parried and answered, at one height, then the next,
 then any of them, then after a pause (`STAGES`). Whoever turns one has a few seconds in which the master fights like any computer knight and leaves the first thrust unparried, to learn what comes after (`BOUT`). The timing is that of a real fight; only nobody is hurt. It is always in his own garden (`src/realms/yard.js`), by day, with
 nobody watching, no music and no helmets: there is no arena or weather to choose. The sparrows on the rail leave when the sticks crack, and come back (`src/garden.js`). Not everybody may see this yet: the choice is there only for

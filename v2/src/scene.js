@@ -1740,6 +1740,7 @@ export class DuelScene extends Phaser.Scene {
     if (!lesson) this.heckle(() => (e.surge || e.type === 'smash' ? this.awe.line() : null) ?? remark(e));
     const cam = this.cameras.main;
     const spotY = GROUND - [9, 17, 25][e.height ?? 1];
+    const clash = (hard) => (lesson ? this.sfx.knock(hard) : this.play('hit', hard)); // wood, or steel
     switch (e.type) {
       case 'fight':
         this.big.setText('Fight!');
@@ -1750,7 +1751,7 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(14, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'smash':
-        this.play('hit', 1);
+        clash(1);
         this.sfx.smash();
         this.strike(30, e.x, spotY);
         this.dust.explode(14, this.duel.fighters[1 - e.who].x, GROUND - 1);
@@ -1842,7 +1843,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'heard':
         this.heckle(() => pick(HEARD[e.how], Math.random()).replaceAll('@', this.called[e.who]));
-        if (e.how !== 'cheer') break;
+        if (e.how !== 'cheer' || lesson) break; // there is nobody in the garden to do it
         this.sfx.cheer();
         this.village.cheer(0.6);
         break;
@@ -1868,13 +1869,14 @@ export class DuelScene extends Phaser.Scene {
         this.knights[e.who].show('block');
       // falls through
       case 'clash':
-        if (lesson) this.sfx.knock(0.8); else this.play('hit', 0.7);
+        clash(0.7);
         this.strike(8, e.x, spotY);
         cam.shake(80, 0.004);
         break;
       case 'bind':
-        this.play('hit', 0.7);
-        this.sfx.lock();
+        clash(0.7);
+        if (lesson) this.speech.forEach((s) => { s.t = 9999; }); // his words would be in the way of the bar
+        else this.sfx.lock();
         this.strike(14, (this.duel.fighters[0].x + this.duel.fighters[1].x) / 2, GROUND - 24);
         cam.shake(90, 0.005);
         this.big.setText('');
@@ -1885,7 +1887,7 @@ export class DuelScene extends Phaser.Scene {
         cam.shake(40, 0.002);
         break;
       case 'shove':
-        this.play('hit', 0.8);
+        clash(0.8);
         this.sfx.shove();
         this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
         cam.shake(130, 0.008);
@@ -1893,11 +1895,11 @@ export class DuelScene extends Phaser.Scene {
         this.urge(e.who);
         break;
       case 'part':
-        this.play('hit', 0.5);
+        clash(0.5);
         break;
       case 'slip':
         this.sfx.dodge();
-        this.sfx.parry();
+        if (lesson) this.sfx.knock(); else this.sfx.parry();
         this.dust.explode(12, this.duel.fighters[1 - e.who].x, GROUND - 1);
         cam.shake(120, 0.006);
         this.slow = 160;

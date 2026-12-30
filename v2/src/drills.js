@@ -2,6 +2,7 @@
 // the less he says, until there is only his stick to watch: a fight has nobody calling in it, and whoever learns to listen has learnt the wrong thing.
 import { TUNE } from './combat.js';
 import { Lesson, Sticks } from './lesson.js';
+import { Sparring } from './sparring.js';
 
 const POSE = 10;               // he has his stick where it will come from for this long before it does
 const NOW = 25;                // ticks before it lands that he says when: long enough to hear it and move, and still be late enough for a parry
@@ -164,4 +165,5 @@ export const LESSONS = [
   { key: 'blocking', name: 'Blocking', begin: () => new Blocking().introduce() },
   { key: 'parry', name: 'The Parry', begin: () => new Parrying().introduce() },
   { key: 'answer', name: 'The Answer', begin: () => new Lesson().introduce() },
+  { key: 'spar', name: 'Sparring', begin: () => new Sparring().introduce() },
 ];

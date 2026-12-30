@@ -244,9 +244,10 @@ export class Lesson extends Sticks {
 
 /** What the master says. Not much. */
 export const WORDS = {
-  // What each lesson is, said in this order before it begins, and followed by `begin`, `beginBlock` or `beginParry`.
+  // What each lesson is, said in this order before it begins, and followed by `begin`, `beginBlock` and so on.
   about_blocking: ['Today: how to block.', 'I thrust low, middle or high.', 'Put your stick where mine is.'],
   about_parry: ['Today: how to parry.', 'A parry is a block, made late.', 'I stumble. Then you strike!'],
+  about_spar: ['Today: a friendly bout.', 'Only sticks. No harm done.', 'Show me what you know.'],
   about_answer: ['Today: how to answer a parry.', 'I will parry, then strike you.', 'Thrust just before it lands.'],
   begin: ['Come. Thrust at me.', 'Whenever you are ready.'],
   waiting: ['Well?', 'I am not getting younger.', 'Come on, then.'],
@@ -296,5 +297,8 @@ export const WORDS = {
   unused: ['You had me. Strike back!', 'I was wide open. Strike!'],
   wait: ['Not yet. Only guard.', 'Patience. Let me come to you.'],
   dodged: ['Stand your ground.', 'Do not run from it. Meet it.'],
+  // Sparring: sparring.js.
+  beginSpar: ['Guard up. Here I come.', 'Come, then. I am ready.'],
+  mine: ['Got you. Again.', 'Mine. Once more.', 'Touched you. Again.'],
   ready: ['You are ready for more.', 'I have little to add to that.'],
 };

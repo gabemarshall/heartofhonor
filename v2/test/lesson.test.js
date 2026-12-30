@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { NO_INPUT, TUNE } from '../src/combat.js';
 import { Lesson, STAGES, WORDS } from '../src/lesson.js';
 import { Blocking, LESSONS, Parrying } from '../src/drills.js';
+import { SKILL, Sparring } from '../src/sparring.js';
+import { atLevel, makeBot } from '../src/bots.js';
 import { opens } from '../src/secret.js';
 
 const lucky = (s = 5) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -210,9 +212,9 @@ test('thrusting out of turn gets them nowhere, and whatever is pressed nobody is
       const out = l.step({ ...held, up: rnd() < 0.05, down: rnd() < 0.05, dodge: rnd() < 0.02, sprint: rnd() < 0.02 ? 1 : rnd() < 0.02 ? -1 : 0, attack: rnd() < 0.07 ? 1 : 0 });
       for (const e of out) if (e.type === 'master') assert.ok(WORDS[e.what], e.what);
       assert.equal(l.phase, 'fight');
-      for (const f of l.fighters) assert.ok(f.armed && !f.winded && f.body + f.legs === 0 && !['dead', 'dazed'].includes(f.state));
+      for (const f of l.fighters) assert.ok(f.armed && (!f.winded || key === 'spar') && f.body + f.legs === 0 && !['dead', 'dazed'].includes(f.state));
     }
-    if (key === 'answer') continue;
+    if (key === 'answer' || key === 'spar') continue;
     const still = l.fighters.map((f) => f.state);
     for (let i = 0; i < 400; i++) l.step(NO_INPUT);
     assert.ok(l.plan || l.rest >= 0, `${still}`);
@@ -239,6 +241,44 @@ test('he says what each lesson is before it begins, in order, and can be hurried
     assert.ok(quick.next.i < 170, `${quick.next.i}`);
     assert.equal(run((i) => i < 3).next.i, next.i, 'the press that began it skips nothing');
   }
+});
+
+// ---- a friendly bout: src/sparring.js ----
+
+const bout = (level, seed, ticks = 5400) => {
+  const l = new Sparring(lucky(seed)), him = level && makeBot(0, seed, 'balanced', { ...atLevel('balanced', level), throws: 0 }), seen = [];
+  let last = -999;
+  for (let i = 0; i < ticks; i++) {
+    for (const e of l.step(him ? him(l) : NO_INPUT)) {
+      seen.push(e.type);
+      if (e.type === 'master') assert.ok(WORDS[e.what], e.what);
+      if (e.type === 'tap' && e.who === 0) { assert.ok(i === last || i - last > 60, 'he lets them get up'); last = i; }
+      if (e.type === 'tap' && e.who === 1) last = i;
+    }
+    assert.ok(l.skill >= SKILL.from && l.skill <= SKILL.to);
+  }
+  return { l, seen };
+};
+
+test('sparring has all the moves of a fight, and nobody is hurt or loses their stick', () => {
+  const seen = new Set();
+  let astray = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const { l, seen: s } = bout(2.5, seed * 991);
+    s.forEach((type) => seen.add(type));
+    astray += ((l.pupil.x + l.master.x) / 2 - l.home) / 12;
+    for (const f of l.fighters) assert.ok(f.armed && f.body + f.legs === 0);
+  }
+  assert.ok(Math.abs(astray) < 270, `they stay about where they began, and off the walls: ${astray}`);
+  for (const type of ['tap', 'block', 'parry', 'bind', 'shove', 'slip', 'leap', 'foil', 'winded']) assert.ok(seen.has(type), type);
+  for (const type of ['hit', 'wound', 'glance', 'over', 'throw', 'bled']) assert.ok(!seen.has(type), type);
+});
+
+test('he is as good as they are, between medium and hard', () => {
+  const skill = (level) => { let sum = 0; for (let seed = 1; seed <= 12; seed++) sum += bout(level, seed * 991, 7200).l.skill / 12; return sum; };
+  const [poor, fair, fine] = [1, 2.5, 3.5].map(skill);
+  assert.ok(poor < 2.2 && fair > poor + 0.15 && fine > poor + 0.4, `${poor} ${fair} ${fine}`);
+  assert.equal(bout(null, 5).l.skill, SKILL.from, 'and as easy as he gets for whoever only stands there');
 });
 
 test('every lesson has words for all it can say', () => {
