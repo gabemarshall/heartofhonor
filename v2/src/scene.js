@@ -412,6 +412,7 @@ export class DuelScene extends Phaser.Scene {
     }));
     this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
     this.note = this.text(W / 2, 171, '');
+    this.bars = [0, 1].map((i) => this.add.rectangle(0, i * 180, W, 17, 0x000000).setOrigin(0, i).setScale(1, 0).setDepth(9).setScrollFactor(0)); // for a scene to be watched, and not played
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
     this.prompt = this.text(W / 2, 155 - LIFT, '');
     // The title asks one thing. Under it is the way to the help, which can be tapped.
@@ -447,6 +448,8 @@ export class DuelScene extends Phaser.Scene {
     this.trial = this.beaten = this.fell = this.rival = this.spar = this.outing = null;
     this.visiting = false;
     this.leaveCart();
+    this.tweens.killTweensOf(this.bars);
+    this.bars.forEach((b) => b.setScale(1, 0));
     if (this.textures.exists('cart')) this.textures.remove('cart'); // hardly ever wanted twice
     this.controls.settle();
     this.setArena(arena);
@@ -660,10 +663,12 @@ export class DuelScene extends Phaser.Scene {
     this.dress([this.journey.me, MASTER]);
     this.knights[1].spear.setTexture('stick');
     this.duel = new Meeting(from ? 'road' : 'loss');
+    const { me, folk } = this.journey; // nobody else is about but whoever has come along
+    this.village.trail(folk.filter((p) => !p.away).sort((a, b) => b.regard - a.regard), this.duel.halt - 24, { theirs: this.colors[0], lords: null, land: LIVERIES[me].key });
     this.shown = null;
-    this.playMusic('battle');
-    this.sfx.start();
+    this.music?.stop(); // nothing but their footsteps, until it comes to sticks
     this.show();
+    this.bars.forEach((b) => b.setScale(1, 1));
   }
 
   /** He has said what he had to say, and from now on they know where he lives. */
@@ -968,10 +973,10 @@ export class DuelScene extends Phaser.Scene {
     this.dim.setVisible(title || this.mode === 'match');
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
-    const { me } = this.duel, practice = this.yard; // nobody keeps score here
-    this.hud.forEach((h) => [h.heart, h.bpm, h.note].forEach((o) => o.setVisible(!title && !(practice && h.side !== me))));
+    const { me } = this.duel, practice = this.yard, plain = title || !!this.duel.opening; // nobody keeps score here, and there may be nothing to show yet
+    this.hud.forEach((h) => [h.heart, h.bpm, h.note].forEach((o) => o.setVisible(!plain && !(practice && h.side !== me))));
     this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && !practice && i < this.duel.winsNeeded)));
-    this.ecg.setVisible(!title);
+    this.ecg.setVisible(!plain);
     this.roundText.setVisible(!title && !practice);
     this.big.setText('');
     this.sub.setText('');
@@ -1807,6 +1812,7 @@ export class DuelScene extends Phaser.Scene {
     const loud = { hit: 1, glance: 0.9, slip: 0.7, parry: 0.5, foil: 0.7, wound: 0.4, shove: 0.35, throw: 0.8, lob: 0.7, clonk: 0.8 }[e.type];
     const { lesson } = this.duel;
     if (loud && (!lesson || e.type === 'foil')) this.village.cheer(loud, ['hit', 'glance', 'wound', 'clonk'].includes(e.type) ? 1 - e.who : e.who);
+    if (lesson === 'meeting' && e.type === 'tap') this.village.cheer(0.8, 1 - e.who); // those who came along can hardly look
     this.patience.saw(e.type);
     if (this.awedBy !== this.duel) { // a new match: lunges are news again
       this.awedBy = this.duel;
@@ -2011,6 +2017,15 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.thud(0.5);
         this.dust.explode(5, e.x, spotY);
         cam.shake(80, 0.004);
+        break;
+      case 'noticed':
+        this.dust.explode(5, this.duel.master.x, GROUND - 1);
+        break;
+      case 'begun': // and now it is a fight
+        this.playMusic('battle');
+        this.sfx.start();
+        this.show();
+        this.tweens.add({ targets: this.bars, scaleY: 0, duration: 420, ease: 'Sine.easeIn' });
         break;
       case 'hushed':
         this.fadeMusic(0, 1.2);

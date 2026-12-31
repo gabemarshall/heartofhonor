@@ -298,6 +298,7 @@ export const WORDS = {
   wait: ['Not yet. Only guard.', 'Patience. Let me come to you.'],
   dodged: ['Stand your ground.', 'Do not run from it. Meet it.'],
   // The first time they meet, on the road: meeting.js. A madman...
+  meet_goat0: ['Goat? Here, goat...', 'Goat! Where are you, goat?'],
   meet_hail: ['You there! Get off my road!', 'You! Shiny one! My road!'],
   meet_lost: ['Ha! You lost! I can smell it!'],
   meet_grip: ['Is that how you hold a spear?', 'You call that a grip? Show me!'],

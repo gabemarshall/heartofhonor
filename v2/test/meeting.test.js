@@ -29,7 +29,7 @@ test('nobody new to it touches him, it is over in no time, and it always ends in
     const { l, said, i } = meet(knight(1, seed), seed * 991);
     touched += l.touches > 0;
     down += said.includes('meet_down');
-    assert.ok(l.clock <= 960 && i < 36 * 60, `${i}`);
+    assert.ok(l.clock <= 960 && i < 46 * 60, `${i}`);
     assert.deepEqual(said.slice(-5), ['king', 'beaten', 'ready', 'come', 'goat'].map((w) => `meet_${w}`));
     assert.equal(l.pupil.floored ?? null, null, 'and they are on their feet again');
   }
@@ -55,10 +55,23 @@ test('if he is touched he says so, and the rest is the same', () => {
 });
 
 test('whoever has lost is told that he knows, and whoever is in a hurry can hurry him', () => {
-  assert.equal(meet(() => ({}), 5, 'loss').said[0], 'meet_lost');
-  assert.equal(meet(() => ({}), 5).said[0], 'meet_hail');
+  assert.equal(meet(() => ({}), 5, 'loss').said[1], 'meet_lost');
+  assert.equal(meet(() => ({}), 5).said[1], 'meet_hail');
   const slow = meet(() => ({}), 5), quick = meet(() => ({}), 5, 'road', { attack: 1 });
   assert.ok(quick.i < slow.i - 600 && quick.said.length === slow.said.length, `${quick.i} ${slow.i}`);
+});
+
+test('they come walking up while his back is turned, and nothing they press matters until he wants to see it', () => {
+  const l = new Meeting('road', lucky(9)), x = l.pupil.x, far = l.master.x;
+  let turned = null, i = 0;
+  for (; l.opening && i < 2000; i++) {
+    for (const e of l.step({ left: true, up: true })) if (e.type === 'noticed') turned = i;
+    assert.equal(l.pupil.state, 'guard');
+    if (l.master.turned) assert.equal(l.master.x, far, 'he has not seen them');
+  }
+  assert.ok(l.pupil.x > x + 60 && turned > 150 && !l.master.turned, `${l.pupil.x} ${turned}`);
+  assert.ok(i > 7 * 60 && i < 12 * 60, `${i}`);
+  assert.ok(l.gap < 64, 'and he has come up to them by then');
 });
 
 test('they meet him once ever: after the first match they lose, or else a realm or two after the cart', () => {

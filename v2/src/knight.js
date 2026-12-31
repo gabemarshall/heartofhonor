@@ -255,6 +255,7 @@ export class Knight {
       f = { ...f, state: 'guard', begging: false };
       if (!haul.done) this.wonAt = null;
     }
+    this.dir = (this.side === 0 ? 1 : -1) * (f.turned ? -1 : 1); // somebody may have their back to it: see meeting.js
     this.clock += ticks;
     if (this.lastWalked !== undefined && Math.abs(f.walked - this.lastWalked) > 0.01 && f.state === 'guard') this.movedAt = this.clock;
     this.lastWalked = f.walked;
@@ -276,7 +277,7 @@ export class Knight {
     this.clinks = false;
     this.lost = !!f.bare;
     this.open = bareheaded(f) || (f.state === 'dead' && f.fate.way === 'head'); // or a killing blow has just taken it
-    this.body.setFlipX(this.open ? this.side === 1 : this.outfit.flip); // Blue's own art already faces left; without a helmet everyone's faces right
+    this.body.setFlipX((this.open ? this.side === 1 : this.outfit.flip) !== !!f.turned); // Blue's own art already faces left; without a helmet everyone's faces right
     if (!f.bare) this.off = null;
     else if (!f.flung) this.drawHelmet((this.off ??= { x, t: 0 }).x, this.off.t, this.off.t += ticks);
     if (f.state !== 'dead') this.entered = null;

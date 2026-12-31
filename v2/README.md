@@ -60,7 +60,8 @@ not the match, since phones close games by themselves. A fight picked up from it
 There is only a little story, and the King has no moves of his own.
 
 **The old master on the road** (`src/meeting.js`): once ever, a mad old man with a stick will not let the knight by. It is after the first match they lose, or else one or two realms after the tax cart (`outing` and `masterAfter` in
-`src/story.js`). He plays by the rules, but he moves his stick at the last moment and his counters come at once, so an untrained hand hardly ever touches him. Five raps (or sixteen seconds) and the knight is on one knee, the music stops,
+`src/story.js`). It opens as a scene to be watched (`opening`): no music, black bars, the knight walking up by themselves, and the old man with his back turned. A thrust
+hurries what he says. Whoever follows the knight comes walking up behind them (`trail` in `src/village.js`), and nobody else is there. He plays by the rules, but he moves his stick at the last moment and his counters come at once, so an untrained hand hardly ever touches him. Five raps (or sixteen seconds) and the knight is on one knee, the music stops,
 and he turns out not to be mad: he knows what the King is, and offers to teach. It costs nothing, and goes much the same way if they do touch him. From then on (`met` in `Journey`, kept for good) he is an opponent in practice and can be
 visited from the map between fights. *Walk away* on the pause menu counts as having met him.
 

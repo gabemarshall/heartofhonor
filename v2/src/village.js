@@ -13,6 +13,7 @@ const WALL = '#3a2640';
 const DARK = '#24162b';
 export const THATCH = ['#2f1d35', '#3b2539', '#4b3040'];
 const LIGHT = '#eaa850';
+const PACE = 0.62;                   // how fast whoever comes along on the road walks
 const BEHIND = 3;                    // and how much further up the second row is
 
 // x, feet offset, look, and how excitable (0 to 1).
@@ -261,7 +262,7 @@ export class Village {
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
     this.hangings = Object.hasOwn(ARMS, scene.arena) ? this.hang(scene, groundY) : [];
     const stand = (f) => ({
-      ...f, y: groundY - STREET - (f.behind ? BEHIND : 0), act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
+      ...f, home: f.x, far: 0, y: groundY - STREET - (f.behind ? BEHIND : 0), act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
       sprite: scene.add.sprite(f.x, groundY - STREET - (f.behind ? BEHIND : 0), `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(f.behind ? 0xa896b4 : 0xc9b6cc).setVisible(!f.behind), was: f.look, person: null, here: !f.behind,
     });
     // The little flag they hold for whoever they have come to see. See `cast`.
@@ -349,11 +350,33 @@ export class Village {
     this.cap.forEach((c) => { c.deep = 0; });
     this.folk.forEach((p, i) => {
       const who = people?.[i] ?? null, look = who?.look ?? p.was;
-      Object.assign(p, { person: who, here: people ? !!who : !p.behind, look, wore: undefined, act: null });
+      Object.assign(p, { person: who, here: people ? !!who : !p.behind, look, wore: undefined, act: null, x: p.home, far: 0 });
+      p.sprite.x = p.x;
       p.sprite.setTexture(`folk_${look}`, REST).setVisible(p.here);
       this.dress(p);
     });
     this.hoist();
+  }
+
+  /** Only those who walk with the knight, strung out along the road and coming up behind. They stop a little way back, the keenest nearest to `x`. */
+  trail(people, x, colors) {
+    const row = this.folk.filter((p) => !p.behind), back = this.folk.filter((p) => p.behind), all = Array(this.folk.length).fill(null), spots = [];
+    people.slice(0, this.folk.length).forEach((who, i) => {
+      const p = (i % 3 === 2 && back.shift()) || row.shift() || back.shift();
+      all[this.folk.indexOf(p)] = who;
+      spots.push(p);
+    });
+    this.cast(all, colors);
+    spots.forEach((p, i) => { p.x = Math.round(x - i * 9 - (i * 5) % 4); p.far = 70 + i * 7 + (i * 11) % 9; });
+    this.walk(0);
+  }
+
+  walk(ticks) {
+    for (const p of this.folk) {
+      if (!p.far) continue;
+      p.far = Math.max(0, p.far - PACE * ticks);
+      p.sprite.setPosition(Math.round(p.x - p.far), p.y - (p.far && Math.floor((this.clock + p.phase) / 9) % 2));
+    }
   }
 
   /** Takes up, or puts down, somebody's flag. */
@@ -396,7 +419,7 @@ export class Village {
   fly(ticks) {
     const { clock, sky, held: p, banner: [pole, cloth], cap, shed } = this, seen = !!p && p.sprite.visible;
     const { tall, wide } = LOOKS[p?.look ?? 'maid'], waved = !!p && (p.act === HANDS || p.act === SHOUT), up = waved ? 4 + Math.round(1.5 * Math.sin(clock / 5)) : 0;
-    const x = !p ? 0 : p.x + (p.sprite.flipX ? -1 : 1) * ((wide >> 1) + 2) - (WIDE >> 1), y = !p ? 0 : p.y - tall - TALL - up;
+    const x = !p ? 0 : p.sprite.x + (p.sprite.flipX ? -1 : 1) * ((wide >> 1) + 2) - (WIDE >> 1), y = !p ? 0 : p.sprite.y - tall - TALL - up;
     const storm = sky === 'thunderstorm', raining = storm || sky === 'rain';
     for (let i = 0; i < ticks; i++) {
       const want = wind(clock, p?.x ?? 0) + (storm ? 0.7 : { rain: 0.1, fog: -0.8 }[sky] ?? 0.1) - this.wet * 0.5 + (waved ? 0.6 : 0);
@@ -415,7 +438,7 @@ export class Village {
     }
     for (const s of shed) {
       if (s.t > 0) { s.t -= ticks; s.vy += s.pull * ticks; s.x += s.vx * ticks; s.y += s.vy * ticks; }
-      s.setVisible(seen && s.t > 0 && s.y < p.y).setPosition(Math.round(s.x), Math.round(s.y));
+      s.setVisible(seen && s.t > 0 && s.y < p.sprite.y).setPosition(Math.round(s.x), Math.round(s.y));
     }
     [pole, cloth].forEach((o) => o.setVisible(seen));
     cap.forEach((c, i) => c.setVisible(seen && c.deep > 0).setSize(1, Math.max(1, c.deep)).setPosition(x + i, y - c.deep));
@@ -433,9 +456,9 @@ export class Village {
       const shown = p.here && p.dyed && p.sprite.visible && p !== this.held;
       p.flag.forEach((o) => o.setVisible(shown));
       if (!shown) continue;
-      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], neck = p.y - tall + 4 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
+      const f = Number(p.sprite.frame.name), { tall, wide } = LOOKS[p.look], neck = p.sprite.y - tall + 4 + (f === BREATHE ? 1 : 0) - (f === SHOUT ? 1 : 0);
       const back = p.sprite.flipX !== (p.look === 'elder'); // whose other hand is for the stick
-      const up = f >= HANDS ? 7 : 0, x = back ? p.x - (wide >> 1) - 2 : p.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / (this.blow > 0.9 ? 3.5 : 7) + p.phase) > 0 ? 1 : 0;
+      const up = f >= HANDS ? 7 : 0, x = back ? p.sprite.x - (wide >> 1) - 2 : p.sprite.x + (wide >> 1) + 2, y = neck - 9 - up, wave = Math.sin(clock / (this.blow > 0.9 ? 3.5 : 7) + p.phase) > 0 ? 1 : 0;
       p.flag[0].setPosition(x, y);
       p.flag[1].setPosition(back ? x - 6 : x + 1, y);
       p.flag[2].setPosition(back ? x - 6 + wave : x + 2 + wave, y + 4);
@@ -446,6 +469,7 @@ export class Village {
   draw(ticks, at) {
     this.clock += ticks;
     const { clock } = this;
+    this.walk(ticks);
     for (const p of this.folk) {
       if (!p.here) continue;
       if (p.person) this.dress(p);
