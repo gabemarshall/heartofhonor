@@ -1582,5 +1582,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "c7e7348151246fad183e00e3d875ccc02280bd95",
+  "date": "2026-12-30",
+  "title": "Meeting the old master opens like a scene, and whoever follows the knight comes walking up behind",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.802773,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.727,
+   "plain": 1.07,
+   "street": 1.13,
+   "snow": 1.373,
+   "rain": 1.248,
+   "thunderstorm": 1.338,
+   "fog": 1.109,
+   "city": 1.343,
+   "throne": 1.172
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
