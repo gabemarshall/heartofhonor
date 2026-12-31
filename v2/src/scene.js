@@ -30,7 +30,7 @@ import { Garden } from './garden.js';
 import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
-import { BACK, FORFEIT, OFFER, put, stakeOf } from './wager.js';
+import { BACK, FORFEIT, OFFER, STAKE, put } from './wager.js';
 import { Gossip } from './gossip.js';
 import { Crier, MORE, bearing, calls, lasting, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
@@ -526,7 +526,7 @@ export class DuelScene extends Phaser.Scene {
   gather(key) {
     const { journey: { me, step, seed, folk, word, pledge } } = this, was = this.company;
     if (was?.key === key && was.step === step && was.seed === seed) return was;
-    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed, stake: stakeOf(seed), ...(key !== 'road' && { pledge, again: pledge === 'again' }) });
+    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed, stake: STAKE, ...(key !== 'road' && { pledge, again: pledge === 'again' }) });
   }
 
   keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }

@@ -51,8 +51,8 @@ or patient, though only late on, and never the same way twice running. It is abo
 again.
 
 A knight who loses a match may wager something and fight it again (`src/wager.js`). Winning that keeps them on the road, and winning the next realm as well buys
-back what they wagered, which they may then wager again. Losing before it is theirs again ends the run (`pledge` in `src/story.js`). Each run has one stake, and the
-offer after the loss, the marshal and the street all speak of the same one. The heart on the map is red while they have it, and grey while they do not. The best run is
+back what they wagered, which they may then wager again. Losing before it is theirs again ends the run (`pledge` in `src/story.js`). It is always their manor, and the
+offer after the loss, the marshal and the street all speak of it. The heart on the map is red while they have it, and grey while they do not. The best run is
 remembered, and taking the crown without losing a single match has an ending of its own. There is no way out of a losing fight: quitting to the menu, or a second player
 breaking in, keeps it to the instant (`holdFight` in `src/scene.js`), and closing the game in the middle of a round loses that round (`Journey` in `src/story.js`),
 not the match, since phones close games by themselves. A fight picked up from its score alone cannot be saved to watch again.

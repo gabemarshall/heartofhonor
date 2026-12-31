@@ -1,11 +1,7 @@
 // Why a knight who has lost a match of the story may fight it once more: they put up something of their own against another try. A beaten
 // knight really did forfeit horse and armor, and had to buy them back, and so do they, by winning the match after that one too. Then it is theirs to wager again.
-// Will's idea. Each run has one thing to wager, and everyone speaks of the same one.
-import { dice } from './following.js';
-
-export const STAKES = ['horse', 'manor', 'armor', 'land', 'family sword', 'good name'];
-/** What it is in this run. */
-export const stakeOf = (seed) => STAKES[Math.floor(dice(seed, 'stake')() * STAKES.length)];
+// Will's idea. It is always the manor: a horse is never seen, and nobody can have lost the armor they are standing in.
+export const STAKE = 'manor';
 
 // In all of these `$` is the stake.
 /** To the player, who has just lost. */
