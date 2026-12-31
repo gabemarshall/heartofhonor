@@ -10,7 +10,7 @@ const NAME = /^([A-Z0-9]+)_(DEATH|WOUND|THRUST)_(\d+)$/; // only some voices hav
 const SHARED = 'OG_DEATH_1';         // the death of 2013. It is nobody's voice and everybody's, and is always played just as it was
 const LENT = ['GB'];                 // voices whose deaths every knight may die, as well as their own, until there are more voices
 const OFTEN = 0.5;                   // how many of those struck down die with it. Whoever bleeds to death always does
-const LATE = { AN_THRUST_2: 0.15 };  // how many seconds after the spear a THRUST begins, if not with it
+const TURN = { AN_THRUST_2: 0.53 };   // "hiii-yah": the first part goes with the spear being drawn back, and the rest, which begins this many seconds in, with it going out
 const SOMETIMES = 1 / 3;             // how many thrusts are cried out over, by those who do
 const TWINS = 0.93;                  // if both are the same knight, the second is this much deeper
 
@@ -60,10 +60,11 @@ export class Pain {
     return cry && { ...cry, rate: cry.rate - (bad > 1 ? 0.06 : 0), volume: bad > 1 ? 0.75 : 0.6 };
   }
 
-  /** The spear goes out. Never sooner, as they draw it back: that would tell a feint from a thrust. Returns { key, rate, volume, delay }, or null, which it mostly is. */
+  /** The spear is drawn back, and will go out. Returns { key, rate, volume, turn }, or null, which it mostly is. With a `turn` it begins now, and is at its turn as the spear
+   *  goes out, however long that takes. Without, it waits for the spear. */
   thrust(who) {
     const cry = this.luck() < SOMETIMES ? this.say(who, 'THRUST') : null;
-    return cry && { ...cry, volume: 0.45, delay: LATE[cry.key] ?? 0 };
+    return cry && { ...cry, volume: 0.45, turn: TURN[cry.key] ?? 0 };
   }
 
   /** A death, or running out of blood, which is quieter. Returns { key, rate, volume }. */

@@ -1546,6 +1546,7 @@ export class DuelScene extends Phaser.Scene {
    *  duel itself was stopped. */
   drawFight(ticks, idle = 0) {
     this.suspense();
+    this.heaves?.forEach((h, i) => { if (h && !h.out && !['windup', 'leap', 'strike'].includes(this.duel.fighters[i].state)) this.breathless(i); }); // the spear never went out
     const all = ticks + idle;
     const lead = this.duel.bind ? this.duel.bind.push / TUNE.bindLead : 0;
     this.knights.forEach((k, i) => { k.away = !!this.duel.practice && i !== this.duel.me; });
@@ -1812,19 +1813,30 @@ export class DuelScene extends Phaser.Scene {
   /** Unless it is still on its way. */
   utter(voice) { if (voice && this.cache.audio.exists(voice.key)) this.play(voice.key, voice.volume, voice.rate); }
 
-  /** The cry that goes with some thrusts, for those who have one. It ends with the next one, or when they are hurt. */
-  heave(who) {
+  /** The cry that goes with some thrusts, for those who have one: the spear is drawn back. It ends with the next one, or when they are hurt. */
+  inhale(who) {
+    if (this.heaves?.[who]?.out === false) return; // online, the same one may be told of twice
     const voice = this.pain.thrust(who);
     if (!voice || this.sfx.hushed || !this.cache.audio.exists(voice.key)) return;
     this.breathless(who);
-    const cry = (this.heaves ??= [])[who] = this.sound.add(voice.key, { volume: voice.volume, rate: voice.rate, delay: voice.delay });
-    cry.once('complete', () => { if (this.heaves[who] === cry) this.breathless(who); });
-    cry.play();
+    const cry = this.sound.add(voice.key, { volume: voice.volume, rate: voice.rate });
+    const heave = (this.heaves ??= [])[who] = { cry, turn: voice.turn, out: false };
+    cry.once('complete', () => { if (this.heaves[who] === heave) this.breathless(who); });
+    if (voice.turn) cry.play();
+  }
+
+  /** ...and the spear goes out. */
+  heave(who) {
+    const heave = this.heaves?.[who];
+    if (!heave || heave.out) return;
+    heave.out = true;
+    if (!heave.turn) heave.cry.play();
+    else if (heave.cry.seek < heave.turn) heave.cry.seek = heave.turn;
   }
 
   /** Whatever they were crying, they stop. */
   breathless(who) {
-    this.heaves?.[who]?.destroy();
+    this.heaves?.[who]?.cry.destroy();
     if (this.heaves) this.heaves[who] = null;
   }
 
@@ -1880,6 +1892,9 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'return':
         this.heckle(() => pick(FETCHED, Math.random()));
+        break;
+      case 'windup':
+        this.inhale(e.who);
         break;
       case 'strike':
         this.sfx.thrust();

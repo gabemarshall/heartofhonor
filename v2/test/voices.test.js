@@ -88,7 +88,7 @@ test('some cry out over a thrust now and then, and those who have no such cry ar
   const may = pain.wear(['pink', 'red']);
   const all = Array.from({ length: 3000 }, () => pain.thrust(0)), cries = all.filter(Boolean);
   assert.ok(cries.length > 850 && cries.length < 1150, `${cries.length}`);
-  assert.ok(cries.every(({ key, delay }) => /_THRUST_/.test(key) && may.includes(key) && delay >= 0 && delay < 0.3));
+  assert.ok(cries.every(({ key, turn }) => /_THRUST_/.test(key) && may.includes(key) && turn === (key === 'AN_THRUST_2' ? 0.53 : 0)));
   assert.equal(new Set(cries.map(({ key }) => key)).size, 2);
   assert.ok(cries.every(({ volume }) => volume < pain.saw({ who: 0, crippled: true, down: !pain.healed() }).volume), 'quieter than being hurt');
   assert.ok(Array.from({ length: 50 }, () => pain.thrust(1)).every((cry) => cry === null));
