@@ -1,6 +1,6 @@
-// How the old master is met in the story: a mad old man in the road, with a stick, who will not let them by. Nothing they do gets through to him, or hardly ever, and he is rude about it. After a few raps they are
-// on one knee, and then he is somebody else: he knows what the King is, and he offers to teach them. It opens slowly: they come walking up, he has his back to them and is after his goat, and only then
-// does he see them. Nobody has their hands on anything until he wants to see how they hold a spear. It is over in less than a minute, costs nothing, and goes the same way if they do touch him.
+// How the old master is met in the story: an old man in the road, with a stick, looking for his goat. They come marching down the road, a good way of it, before he is even in sight. He has heard of them. They mean
+// to fight the King, and he bets that they cannot beat him first. Nothing they do gets through to him, or hardly ever, and he has a joke for each. After a few raps they are on one knee, and then he is somebody
+// else: he wants the King gone, and he offers to teach them. Until the fight, and after it, it is a scene to be watched, and a thrust hurries it. It costs nothing, and goes the same way if they do touch him.
 // No Phaser in here. When and where: `outing` in story.js. The sticks are in lesson.js, and the lessons in drills.js.
 import { TUNE } from './combat.js';
 import { Sticks } from './lesson.js';
@@ -8,8 +8,10 @@ import { Sticks } from './lesson.js';
 const RAPS = 5, TIRED = 660;   // this many and they are down, or one fewer after so long...
 const ENOUGH = 3;              // ...or this many the other way, which hardly anybody will manage...
 const LONG = 960;              // ...or this long, whatever has happened
-const GRAVE = 130;             // how long each thing he says is left up after the fight
-const COMES = 72;              // how far off they are when it begins
+const COMES = 285;             // how far off they are when it begins
+const MARCH = 0.68;            // and how fast they come, next to somebody in a fight
+const STRIDE = 11;             // how far from one footfall to the next
+const LOOK = 50;               // how far ahead of them there is to see
 const BREATH = 42;             // between one rap and the next, for the joke
 const BORED = [30, 65];        // how long he waits for them to try something
 const LATE = 5;                // ticks before a thrust lands that he moves his stick: late enough for a parry
@@ -17,11 +19,14 @@ const FARTHEST = 64;           // he can reach them from here
 const GONE = 130;              // so far off, he thinks they are running away
 const DOWN = 110;              // how long they stay down
 
-/** What happens before it, in order, and for how long: what he says, and `turn`, when he sees them. */
-const BEFORE = (greets) => [['goat0', 150], ['turn', 55], [greets, 150], ['grip', 135]];
-const STANDS = 45;             // a moment, once they have stopped
-/** What he says after it. */
-const AFTER = ['up', 'king', 'beaten', 'ready', 'come', 'goat'];
+/** What happens before it, in order, and for how long: what is said, by the knight if it begins with `k_`, and `turn`, when he sees them. */
+const BEFORE = {
+  road: [['goat0', 150], ['turn', 60], ['hail', 135], ['k_huh', 80], ['talk', 135], ['k_king', 135], ['first', 140], ['k_fair', 135], ['trust', 130], ['k_well', 95]],
+  loss: [['goat0', 150], ['turn', 60], ['lost', 135], ['k_huh', 80], ['still', 135], ['k_king', 135], ['first', 140], ['k_fair', 135], ['trust', 130], ['k_well', 95]],
+};
+const STANDS = 50;             // a moment, once they have stopped
+/** And after it. */
+const AFTER = [['up', 140], ['k_who', 90], ['king', 145], ['beaten', 145], ['k_teach', 105], ['come', 140], ['goat', 140]];
 
 export class Meeting extends Sticks {
   lesson = 'meeting';
@@ -29,8 +34,9 @@ export class Meeting extends Sticks {
   /** `why`: 'loss' if they have just lost a match, or 'road'. */
   constructor(why = 'road', luck = Math.random) {
     super(luck);
-    Object.assign(this, { script: BEFORE(why === 'loss' ? 'lost' : 'hail'), pause: STANDS, line: 0, halt: this.pupil.x, said: 0, act2: false, over: false, clock: 0, raps: 0, touches: 0, breath: 20, bored: this.wait(), plan: null, floored: 0, teased: false });
+    Object.assign(this, { script: [...BEFORE[why]], pause: STANDS, line: 0, halt: this.pupil.x, said: 0, act2: false, over: false, clock: 0, raps: 0, touches: 0, breath: 20, bored: this.wait(), plan: null, floored: 0, teased: false, brisk: false, near: false });
     this.pupil.x -= COMES;
+    this.fighters.forEach((f) => { f.easy = true; }); // the spear and the stick are only carried: see src/knight.js
     this.master.turned = true; // only for show: see src/knight.js
   }
 
@@ -44,27 +50,45 @@ export class Meeting extends Sticks {
 
   step(input) {
     if (this.fighting) return super.step(input);
-    const comes = this.opening && this.pupil.x < this.halt;
-    const out = super.step(comes ? { right: true } : {});
-    if (!comes) this.tellOn(input);
+    if (!this.comes) {
+      const out = super.step();
+      this.tellOn(input);
+      return out;
+    }
+    const { pupil } = this, { x, walked } = pupil, out = super.step({ right: true });
+    if (input.attack && pupil.x > this.halt - COMES + 20) this.brisk = true; // and not with the press that set them off
+    if (!this.brisk) Object.assign(pupil, { x: x + (pupil.x - x) * MARCH, walked: walked + (pupil.walked - walked) * MARCH });
+    if (Math.floor(pupil.walked / STRIDE) !== Math.floor(walked / STRIDE)) this.emit('tread');
     return out;
+  }
+
+  /** Whether they are still on their way. */
+  get comes() { return this.opening && this.pupil.x < this.halt; }
+
+  /** What there is to look at: the road ahead of them, until he is in the picture as well. */
+  get eyes() {
+    if (!this.opening) return undefined;
+    const middle = Math.min(this.pupil.x + LOOK, (this.halt + this.master.x) / 2);
+    return [middle, middle];
   }
 
   /** The next thing he has to say. A thrust hurries him. */
   tellOn({ attack }) {
     if (this.over) return;
     const { pupil } = this;
-    if (this.floored > 0 && --this.floored === 0) pupil.floored = null;
-    else if (pupil.floored !== null && pupil.floored !== undefined) pupil.floored++;
+    if (this.floored > 0 && --this.floored === 0) pupil.floored = undefined;
+    else if (pupil.floored !== undefined) pupil.floored++;
     if (attack && this.said > 0 && this.pause < this.line - 25) this.pause = 0;
     if (this.pause-- > 0) return;
-    const next = this.script.shift(), [what, lasts] = Array.isArray(next) ? next : [next, GRAVE];
+    const [what, lasts] = this.script.shift() ?? [];
     if (what) {
       this.said++;
       this.pause = this.line = lasts;
       if (what === 'turn') { this.master.turned = false; this.emit('noticed'); return; }
       if (what === 'up' || what === 'touched') this.floored = Math.min(this.floored, 1);
-      this.say(`meet_${what}`, { lasts: this.pause - 5 });
+      if (what === 'first') this.near = true;
+      if (what === 'k_well') this.pupil.easy = this.master.easy = false;
+      if (what.startsWith('k_')) this.emit('pupil', { what: `meet_${what}`, lasts: lasts - 8 }); else this.say(`meet_${what}`, { lasts: lasts - 8 });
     } else if (this.act2) {
       this.over = true;
       this.emit('met', { touched: this.touches > 0 });
@@ -75,7 +99,7 @@ export class Meeting extends Sticks {
 
   think() {
     const { master: me, pupil } = this, out = {};
-    if (!this.fighting) { if (!this.act2 && !me.turned) this.close(out); return out; }
+    if (!this.fighting) { if (this.near && !this.act2) this.close(out); return out; }
     if (me.state === 'windup' && me.t < me.len - TUNE.windupLock && pupil.guard === me.guard && pupil.state === 'guard') out[me.guard === 0 ? 'up' : 'down'] = true; // not where they are waiting for it
     if (me.state !== 'guard' || this.freeze > 0) return out;
     if (['windup', 'leap'].includes(pupil.state)) {
@@ -119,7 +143,7 @@ export class Meeting extends Sticks {
   finish(down) {
     this.act2 = true;
     this.said = 0;
-    this.script = [...(this.touches ? ['touched'] : []), ...AFTER.slice(down && !this.touches ? 0 : 1)];
+    this.script = [...(this.touches ? [['touched', 140]] : []), ...AFTER.slice(down && !this.touches ? 0 : 1)];
     this.pause = down ? DOWN : 70;
     if (down) { this.pupil.floored = 0; this.floored = 9999; this.say('meet_down', { lasts: DOWN - 20 }); }
     this.emit('hushed'); // the music stops, and so does the joke

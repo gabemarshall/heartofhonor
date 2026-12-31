@@ -59,10 +59,11 @@ not the match, since phones close games by themselves. A fight picked up from it
 
 There is only a little story, and the King has no moves of his own.
 
-**The old master on the road** (`src/meeting.js`): once ever, a mad old man with a stick will not let the knight by. It is after the first match they lose, or else one or two realms after the tax cart (`outing` and `masterAfter` in
-`src/story.js`). It opens as a scene to be watched (`opening`): no music, black bars, the knight walking up by themselves, and the old man with his back turned. A thrust
-hurries what he says. Whoever follows the knight comes walking up behind them (`trail` in `src/village.js`), and nobody else is there. He plays by the rules, but he moves his stick at the last moment and his counters come at once, so an untrained hand hardly ever touches him. Five raps (or sixteen seconds) and the knight is on one knee, the music stops,
-and he turns out not to be mad: he knows what the King is, and offers to teach. It costs nothing, and goes much the same way if they do touch him. From then on (`met` in `Journey`, kept for good) he is an opponent in practice and can be
+**The old master on the road** (`src/meeting.js`): once ever, an odd old man with a stick will not let the knight by. It is after the first match they lose, or else one or two realms after the tax cart (`outing` and `masterAfter` in
+`src/story.js`). It is a scene to be watched (`opening`, and `act2` after the fight): black bars, no music, and the knight marching a good way down the road, spear
+upright, before he is in sight (`COMES`, `eyes`). He is looking for his goat, has heard of them, and bets that they cannot beat him. The two talk in turn (`BEFORE`, `AFTER`; what the knight says begins with `k_`), and a thrust
+hurries it. Whoever follows the knight walks behind them (`trail` in `src/village.js`), and nobody else is there. He plays by the rules, but he moves his stick at the last moment and his counters come at once, so an untrained hand hardly ever touches him. Five raps (or sixteen seconds) and the knight is on one knee, the music stops,
+and he turns out not to be so odd: he wants the King gone, and offers to teach. It costs nothing, and goes much the same way if they do touch him. From then on (`met` in `Journey`, kept for good) he is an opponent in practice and can be
 visited from the map between fights. *Walk away* on the pause menu counts as having met him.
 
 **The introduction:** before the first round of a fight in the story, or online, the marshal says who the two are (`src/crier.js`). In the story what he says of the knight

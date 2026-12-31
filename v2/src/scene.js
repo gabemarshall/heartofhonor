@@ -412,7 +412,7 @@ export class DuelScene extends Phaser.Scene {
     }));
     this.caption = this.text(W / 2, 154, '', { size: 16, color: 0xffe9a0 });
     this.note = this.text(W / 2, 171, '');
-    this.bars = [0, 1].map((i) => this.add.rectangle(0, i * 180, W, 17, 0x000000).setOrigin(0, i).setScale(1, 0).setDepth(9).setScrollFactor(0)); // for a scene to be watched, and not played
+    this.bars = [0, 1].map((i) => this.add.rectangle(0, i * 180, W, i && LIFT ? 27 : 17, 0x000000).setOrigin(0, i).setScale(1, 0).setDepth(9).setScrollFactor(0)); // for a scene to be watched, and not played. A phone has less of the floor to begin with
     this.curtain = this.add.rectangle(0, 0, W, 180, 0x000000).setOrigin(0).setAlpha(0).setDepth(10).setScrollFactor(0);
     this.prompt = this.text(W / 2, 155 - LIFT, '');
     // The title asks one thing. Under it is the way to the help, which can be tapped.
@@ -664,11 +664,13 @@ export class DuelScene extends Phaser.Scene {
     this.knights[1].spear.setTexture('stick');
     this.duel = new Meeting(from ? 'road' : 'loss');
     const { me, folk } = this.journey; // nobody else is about but whoever has come along
-    this.village.trail(folk.filter((p) => !p.away).sort((a, b) => b.regard - a.regard), this.duel.halt - 24, { theirs: this.colors[0], lords: null, land: LIVERIES[me].key });
+    this.village.trail(folk.filter((p) => !p.away).sort((a, b) => b.regard - a.regard), { theirs: this.colors[0], lords: null, land: LIVERIES[me].key });
     this.shown = null;
     this.music?.stop(); // nothing but their footsteps, until it comes to sticks
     this.show();
     this.bars.forEach((b) => b.setScale(1, 1));
+    this.tweens.killTweensOf(this.curtain);
+    this.tweens.add({ targets: this.curtain, alpha: { from: 1, to: 0 }, duration: 1100 });
   }
 
   /** He has said what he had to say, and from now on they know where he lives. */
@@ -973,7 +975,7 @@ export class DuelScene extends Phaser.Scene {
     this.dim.setVisible(title || this.mode === 'match');
     this.caption.setText(this.act && !this.act.spec.card ? this.act.spec.title : '');
     this.note.setText(this.act?.spec.note ?? '');
-    const { me } = this.duel, practice = this.yard, plain = title || !!this.duel.opening; // nobody keeps score here, and there may be nothing to show yet
+    const { me } = this.duel, practice = this.yard, plain = title || !!this.duel.opening || !!this.duel.act2; // nobody keeps score here, and there may be nothing to show yet
     this.hud.forEach((h) => [h.heart, h.bpm, h.note].forEach((o) => o.setVisible(!plain && !(practice && h.side !== me))));
     this.hud.forEach((h) => h.pips.forEach((p, i) => p.setVisible(!title && !practice && i < this.duel.winsNeeded)));
     this.ecg.setVisible(!plain);
@@ -1557,6 +1559,7 @@ export class DuelScene extends Phaser.Scene {
     this.crier.tick(this.duel);
     this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
     this.village.sky = this.weather.kind;
+    this.village.lead = this.duel.opening ? red.x - town.x : null; // whoever is walking with them
     this.village.draw(all, at);
     this.sky.draw();
     this.shade();
@@ -2020,6 +2023,13 @@ export class DuelScene extends Phaser.Scene {
         this.dust.explode(5, e.x, spotY);
         cam.shake(80, 0.004);
         break;
+      case 'tread':
+        this.sfx.clank();
+        this.dust.explode(2, this.duel.pupil.x, GROUND - 1);
+        break;
+      case 'pupil':
+        this.say(pick(MASTERS[e.what], Math.random()), { side: 0, lasts: e.lasts, color: this.colors[0] });
+        break;
       case 'noticed':
         this.dust.explode(5, this.duel.master.x, GROUND - 1);
         break;
@@ -2031,6 +2041,8 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'hushed':
         this.fadeMusic(0, 1.2);
+        this.tweens.add({ targets: this.bars, scaleY: 1, duration: 900, ease: 'Sine.easeInOut' });
+        [...this.hud.flatMap((h) => [h.heart, h.bpm, h.note]), this.ecg].forEach((o) => o.setVisible(false));
         break;
       case 'met':
         this.befriended();
@@ -2255,7 +2267,7 @@ export class DuelScene extends Phaser.Scene {
       if (s.real && t >= 0) {
         for (let i = 0; i < 12 && said.some((o) => Math.abs(o.at - at) < o.half + half && o.y - y < 10 && y - o.y < (o.tall ?? 10)); i++) y -= 5;
         said.push({ at, y, half });
-      } else if (side === 1 && this.duel.lesson) y = GROUND - 66; // the old master has a lot to say: above the sticks and the bar, and it stays where it is
+      } else if (this.duel.lesson && (side === 1 || !this.duel.fighting && this.duel.lesson === 'meeting')) y = GROUND - 66; // the old master has a lot to say: above the sticks and the bar, and it stays where it is
       else {
         y -= Math.max(0, t) / 14;
         if (on?.lift && t >= 0) said.push({ at, y, half, tall: text.text.includes('\n') ? 20 : 10 }); // people talk over the marshal, but not on top of him

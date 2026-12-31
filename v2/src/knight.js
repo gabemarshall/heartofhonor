@@ -36,6 +36,7 @@ const GRIP = 17;                      // spear height above the ground when on g
 const TILT = [11, 0, -11];            // spear angle for low / mid / high
 const GLEAM = 7;                      // ticks the start-of-thrust gleam lasts
 const sum = (ns) => ns.reduce((a, b) => a + b, 0);
+const CARRIED = -82;           // how a spear is held by somebody who is only walking with it
 
 /** The flight of something knocked off them: up and backwards, two bounces, then it lies there. */
 function flight(y, vx, vy, spring, rest) {
@@ -330,7 +331,7 @@ export class Knight {
 
     // Glide between guard heights; every other pose is snapped to.
     const glide = f.state === 'guard' && this.wonAt === null;
-    this.tilt += (spear[2] - this.tilt) * (glide ? 1 - Math.pow(0.6, ticks) : 1);
+    this.tilt += ((f.easy ? CARRIED : spear[2]) - this.tilt) * (glide ? 1 - Math.pow(0.6, ticks) : 1);
     this.shiver = Math.max(0, this.shiver - this.scene.game.loop.delta * 0.06); // by the clock, since the fight itself stands still for a moment
     const shake = this.shiver ? 3.2 * (this.shiver / 30) * Math.sin(this.shiver * 1.9) : 0;
     this.spear.setPosition(x + spear[0] * this.dir, this.groundY + spear[1]).setRotation((this.tilt + shake) * DEG * this.dir);

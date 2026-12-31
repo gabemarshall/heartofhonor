@@ -262,7 +262,7 @@ export class Village {
     for (const [name, look] of Object.entries(LOOKS)) drawFolk(scene, `folk_${name}`, look);
     this.hangings = Object.hasOwn(ARMS, scene.arena) ? this.hang(scene, groundY) : [];
     const stand = (f) => ({
-      ...f, home: f.x, far: 0, y: groundY - STREET - (f.behind ? BEHIND : 0), act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
+      ...f, home: f.x, far: 0, behindBy: 0, y: groundY - STREET - (f.behind ? BEHIND : 0), act: null, t: 0, phase: Math.random() * 90, next: 60 + Math.random() * 400,
       sprite: scene.add.sprite(f.x, groundY - STREET - (f.behind ? BEHIND : 0), `folk_${f.look}`, 0).setOrigin(0.5, 1).setTint(f.behind ? 0xa896b4 : 0xc9b6cc).setVisible(!f.behind), was: f.look, person: null, here: !f.behind,
     });
     // The little flag they hold for whoever they have come to see. See `cast`.
@@ -345,21 +345,22 @@ export class Village {
     if (this.scene.realm?.lonely) people = []; // nobody comes here
     this.dyes = { theirs, lords };
     this.land = Object.hasOwn(ARMS, land ?? '') ? land : null;
-    this.held = null;
+    this.held = this.lead = this.led = null;
     this.wet = 0;
     this.cap.forEach((c) => { c.deep = 0; });
     this.folk.forEach((p, i) => {
       const who = people?.[i] ?? null, look = who?.look ?? p.was;
-      Object.assign(p, { person: who, here: people ? !!who : !p.behind, look, wore: undefined, act: null, x: p.home, far: 0 });
-      p.sprite.x = p.x;
+      Object.assign(p, { person: who, here: people ? !!who : !p.behind, look, wore: undefined, act: null, x: p.home, far: 0, behindBy: 0 });
+      p.sprite.setPosition(p.x, p.y);
       p.sprite.setTexture(`folk_${look}`, REST).setVisible(p.here);
       this.dress(p);
     });
     this.hoist();
   }
 
-  /** Only those who walk with the knight, strung out along the road and coming up behind. They stop a little way back, the keenest nearest to `x`. */
-  trail(people, x, colors) {
+  /** Only those who walk with the knight, strung out along the road behind them. They gather a little way back whenever the knight stops, the keenest nearest. `lead` is where the knight is,
+   *  and is told every frame for as long as they are to follow. */
+  trail(people, colors) {
     const row = this.folk.filter((p) => !p.behind), back = this.folk.filter((p) => p.behind), all = Array(this.folk.length).fill(null), spots = [];
     people.slice(0, this.folk.length).forEach((who, i) => {
       const p = (i % 3 === 2 && back.shift()) || row.shift() || back.shift();
@@ -367,15 +368,18 @@ export class Village {
       spots.push(p);
     });
     this.cast(all, colors);
-    spots.forEach((p, i) => { p.x = Math.round(x - i * 9 - (i * 5) % 4); p.far = 70 + i * 7 + (i * 11) % 9; });
-    this.walk(0);
+    spots.forEach((p, i) => { p.behindBy = 24 + i * 9 + (i * 5) % 4; p.far = 14 + i * 6 + (i * 11) % 9; });
   }
 
   walk(ticks) {
+    const { lead, led } = this, going = lead !== null && led !== null && Math.abs(lead - led) > 0.05 * ticks;
+    this.led = lead;
+    if (lead === null) return;
     for (const p of this.folk) {
-      if (!p.far) continue;
-      p.far = Math.max(0, p.far - PACE * ticks);
-      p.sprite.setPosition(Math.round(p.x - p.far), p.y - (p.far && Math.floor((this.clock + p.phase) / 9) % 2));
+      if (!p.behindBy) continue;
+      if (!going) p.far = Math.max(0, p.far - PACE * ticks);
+      p.x = Math.round(lead - p.behindBy - p.far);
+      p.sprite.setPosition(p.x, p.y - ((going || p.far) && Math.floor((this.clock + p.phase) / 9) % 2));
     }
   }
 

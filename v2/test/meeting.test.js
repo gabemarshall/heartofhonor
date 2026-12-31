@@ -11,15 +11,16 @@ const box = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, s
 
 /** All of it, with `play` for hands: what was said, how it went and how long it took. */
 const meet = (play, seed, why = 'road', talk = {}) => {
-  const l = new Meeting(why, lucky(seed)), said = [];
+  const l = new Meeting(why, lucky(seed)), said = [], heard = [];
   let end = null, i = 0;
   for (; !end && i < 5000; i++) for (const e of l.step(l.fighting ? play(l, i) : talk)) {
     if (e.type === 'master') { assert.ok(WORDS[e.what], e.what); said.push(e.what); }
+    if (e.type === 'pupil') { assert.ok(WORDS[e.what], e.what); heard.push(e.what); }
     if (e.type === 'met') end = e;
     assert.ok(!['hit', 'wound', 'glance', 'over', 'bind'].includes(e.type), e.type);
   }
   assert.ok(end, 'it always ends');
-  return { l, said, end, i };
+  return { l, said, heard, end, i };
 };
 const knight = (level, seed) => makeBot(0, seed, 'balanced', { ...atLevel('balanced', level), throws: 0 });
 
@@ -29,9 +30,9 @@ test('nobody new to it touches him, it is over in no time, and it always ends in
     const { l, said, i } = meet(knight(1, seed), seed * 991);
     touched += l.touches > 0;
     down += said.includes('meet_down');
-    assert.ok(l.clock <= 960 && i < 46 * 60, `${i}`);
-    assert.deepEqual(said.slice(-5), ['king', 'beaten', 'ready', 'come', 'goat'].map((w) => `meet_${w}`));
-    assert.equal(l.pupil.floored ?? null, null, 'and they are on their feet again');
+    assert.ok(l.clock <= 960 && i < 65 * 60, `${i}`);
+    assert.deepEqual(said.slice(l.touches || !said.includes('meet_down') ? -4 : -5), ['up', 'king', 'beaten', 'come', 'goat'].slice(l.touches || !said.includes('meet_down') ? 1 : 0).map((w) => `meet_${w}`));
+    assert.ok(!(l.pupil.floored >= 0), 'and they are on their feet again');
   }
   assert.ok(touched <= 12 && down >= 54, `${touched} ${down}`);
 });
@@ -45,10 +46,11 @@ test('nor whoever stands there, runs away or only hammers', () => {
 test('if he is touched he says so, and the rest is the same', () => {
   let n = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const { l, said, end } = meet(knight(3.6, seed), seed * 991);
+    const { l, said, end, heard } = meet(knight(3.6, seed), seed * 991);
     assert.equal(end.touched, l.touches > 0);
     assert.equal(said.includes('meet_touched'), l.touches > 0);
     assert.equal(said.at(-1), 'meet_goat');
+    assert.ok(heard.includes('meet_k_teach'));
     n += l.touches > 0;
   }
   assert.ok(n > 5);
@@ -69,8 +71,8 @@ test('they come walking up while his back is turned, and nothing they press matt
     assert.equal(l.pupil.state, 'guard');
     if (l.master.turned) assert.equal(l.master.x, far, 'he has not seen them');
   }
-  assert.ok(l.pupil.x > x + 60 && turned > 150 && !l.master.turned, `${l.pupil.x} ${turned}`);
-  assert.ok(i > 7 * 60 && i < 12 * 60, `${i}`);
+  assert.ok(l.pupil.x > x + 250 && turned > 400 && !l.master.turned, `${l.pupil.x} ${turned}`);
+  assert.ok(i > 22 * 60 && i < 34 * 60, `${i}`);
   assert.ok(l.gap < 64, 'and he has come up to them by then');
 });
 
