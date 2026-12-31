@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-31 | The pink knight has a voice of their own, and cries out with every thrust | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | Whoever wins the deciding round keeps its song until the next fight | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The old master's last lesson is for everybody who has met him, and is called The Counter | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The old master is met once a run, and a tap anywhere skips what he has to say | 12.1 | 18.5 | 25.8 | 1.80 | 46 |

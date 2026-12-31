@@ -1834,5 +1834,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "711e7e1c6b2b1c30746fd246143bc784d31cefaa",
+  "date": "2026-12-31",
+  "title": "The pink knight has a voice of their own, and cries out with every thrust",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804079,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.763,
+   "plain": 1.163,
+   "street": 1.212,
+   "snow": 1.394,
+   "rain": 1.264,
+   "thunderstorm": 1.295,
+   "fog": 1.13,
+   "city": 1.291,
+   "throne": 1.206
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
