@@ -83,18 +83,15 @@ test('only what the two may say is fetched, and two of the same knight can be to
   assert.deepEqual(pain.wear(['red', 'master']), pain.wear(['red', 'gold']), 'the old master is never hurt');
 });
 
-test('some cry out as they leap, loudest as the spear lands, and those who have no such cry are silent', () => {
+test('some cry out over a thrust now and then, and those who have no such cry are silent', () => {
   const pain = new Pain(names, lucky(5));
   const may = pain.wear(['pink', 'red']);
-  const cries = Array.from({ length: 50 }, () => pain.thrust(0, 0.3));
-  for (const { key, rate, seek, delay } of cries) {
-    assert.ok(seek >= 0 && delay >= 0 && (seek === 0 || delay === 0));
-    assert.ok(Math.abs(delay + ({ AN_THRUST_1: 0.08, AN_THRUST_2: 0.57 }[key] - seek) / rate - 0.3) < 1e-9, key);
-  }
-  assert.ok(cries.every(({ key }) => /_THRUST_/.test(key) && may.includes(key)));
+  const all = Array.from({ length: 3000 }, () => pain.thrust(0)), cries = all.filter(Boolean);
+  assert.ok(cries.length > 850 && cries.length < 1150, `${cries.length}`);
+  assert.ok(cries.every(({ key, delay }) => /_THRUST_/.test(key) && may.includes(key) && delay >= 0 && delay < 0.3));
   assert.equal(new Set(cries.map(({ key }) => key)).size, 2);
   assert.ok(cries.every(({ volume }) => volume < pain.saw({ who: 0, crippled: true, down: !pain.healed() }).volume), 'quieter than being hurt');
-  assert.equal(pain.thrust(1, 0.3), null);
+  assert.ok(Array.from({ length: 50 }, () => pain.thrust(1)).every((cry) => cry === null));
 });
 
 test('a voice with only one cry is heard every time', () => {

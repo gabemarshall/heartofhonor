@@ -280,7 +280,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   each with their own temper.
 - `src/banter.js`: what wounded knights cry and what the crowd shouts. Add lines freely; keep them short.
 - `src/voices.js`: the knights' own voices, which are real people's, crushed (`scripts/crush.py`). The files are in `public/assets/voices`, as `.ogg` and `.mp3`: `WL_WOUND_1` is the first wound of voice WL, and the other
-  kinds are `DEATH` and `THRUST`, which a voice need not have: the cry of a leap or a lunge. `SHOUT` says how far into it the loudest part is, so that it comes as the spear lands. Capitals matter. Add `WL_WOUND_4` and it is used. `SPEAKS` says who has which voice and how deep. A cry comes when a leg is finished, and again, louder and deeper, when they are brought to their knees.
+  kinds are `DEATH` and `THRUST`, which a voice need not have: the cry of one thrust in three. `LATE` says which begin a little after the spear. Capitals matter. Add `WL_WOUND_4` and it is used. `SPEAKS` says who has which voice and how deep. A cry comes when a leg is finished, and again, louder and deeper, when they are brought to their knees.
   `OG_DEATH_1` is the sound from 2013, which is everybody's: half of those struck down die with it, whoever they are, and all who bleed to death. The deaths of the voices in `LENT` are for
   every knight, besides their own. Only what the two who are fighting may say is fetched.
 - `src/village.js`: the square behind the fight, with its torches, smoke and villagers. Only for show: nothing in it touches the rules.

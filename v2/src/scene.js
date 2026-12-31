@@ -103,8 +103,6 @@ const PICKUP = 5 * 60 / 230; // ...and the bar before that, to lead into it
 /** "Red beat Blue, 3 to 2" */
 const told = ({ names, who, wins }) => { const n = names ?? NAMES; return `${n[who]} beat ${n[1 - who]}, ${wins[who]} to ${wins[1 - who]}`; };
 
-const LANDS = 4; // ticks from a spear going out to it being all the way there
-
 export class DuelScene extends Phaser.Scene {
   constructor() { super('duel'); }
 
@@ -1814,12 +1812,12 @@ export class DuelScene extends Phaser.Scene {
   /** Unless it is still on its way. */
   utter(voice) { if (voice && this.cache.audio.exists(voice.key)) this.play(voice.key, voice.volume, voice.rate); }
 
-  /** The cry that goes with a leap or a lunge, for those who have one. It ends when they do it again, or are hurt. */
+  /** The cry that goes with some thrusts, for those who have one. It ends with the next one, or when they are hurt. */
   heave(who) {
-    this.breathless(who);
-    const f = this.duel.fighters[who], voice = this.pain.thrust(who, (f.len - f.t + LANDS) / 60);
+    const voice = this.pain.thrust(who);
     if (!voice || this.sfx.hushed || !this.cache.audio.exists(voice.key)) return;
-    const cry = (this.heaves ??= [])[who] = this.sound.add(voice.key, { volume: voice.volume, rate: voice.rate, seek: voice.seek, delay: voice.delay });
+    this.breathless(who);
+    const cry = (this.heaves ??= [])[who] = this.sound.add(voice.key, { volume: voice.volume, rate: voice.rate, delay: voice.delay });
     cry.once('complete', () => { if (this.heaves[who] === cry) this.breathless(who); });
     cry.play();
   }
@@ -1856,7 +1854,6 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'surge':
         this.sfx.surge();
-        this.heave(e.who);
         this.dust.explode(14, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'smash':
@@ -1886,6 +1883,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'strike':
         this.sfx.thrust();
+        this.heave(e.who);
         this.dust.explode(4, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'throw':
@@ -1964,7 +1962,6 @@ export class DuelScene extends Phaser.Scene {
       }
       case 'leap':
         this.sfx.dodge();
-        this.heave(e.who);
         this.dust.explode(12, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'sprint':
