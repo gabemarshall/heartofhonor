@@ -756,7 +756,7 @@ export class DuelScene extends Phaser.Scene {
   meetOn(from, who) {
     const { me, step, trial } = this.journey;
     if (who === 'cart') this.fetchCart(); // so that it is here by the time they are
-    this.toTitle('main', 'road'); // the map hides it
+    this.toTitle('main', 'road', this.glorious); // the map hides it
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, who, floor: LIFT ? 155 : 177, meet: () => {
       this.mapText[1].setText(who === 'cart' ? "The King's tax cart!" : 'Somebody is in the way!');
       this.time.delayedCall(700, () => this.page === 'meeting' && (who === 'cart' ? this.startCart(from) : this.startMeeting(from)));
@@ -1280,7 +1280,7 @@ export class DuelScene extends Phaser.Scene {
   /** `from`: the realm they have just won, if they are on their way from it, and `half` if they are half way already. */
   openMap(from = null, half = false) {
     const { me, step, trial } = this.journey, realm = REALMS[trial.key];
-    this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
+    this.toTitle('main', trial.key, this.glorious); // the map hides it, and then the fight can start at once
     this.trial = trial;
     this.dress([me, trial.foe]);
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, floor: LIFT ? 155 : 177, tall: this.touching ? 26 + this.mapRow * (this.visitable ? 3 : 2) : this.visitable ? 64 : 52 });
@@ -1420,12 +1420,15 @@ export class DuelScene extends Phaser.Scene {
   playMusic(key, from = 0) {
     if (this.sfx.hushed) return;
     if (this.music?.key === key && this.music.isPlaying && !this.sunk) return;
-    this.sunk = false; // see suspense
+    this.sunk = this.glory = false; // see suspense, and the end of a match
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
     this.music.play({ seek: from });
   }
+
+  /** Whether the song of a deciding round is still playing for whoever won it. */
+  get glorious() { return !!this.glory && this.music?.key === 'decider' && this.music.isPlaying; }
 
   /** To another volume, in so many seconds. */
   fadeMusic(volume, secs) {
@@ -2139,7 +2142,10 @@ export class DuelScene extends Phaser.Scene {
           else this.fell = this.journey.lost();
         }
         this.mode = 'match';
-        this.playMusic(this.beaten?.end && this.cache.audio.exists('crowned') ? 'crowned' : 'death');
+        // Whoever has just won the round that decided it keeps its song, on over the map as well, until the next fight has one of its own.
+        this.glory = this.music?.key === 'decider' && this.music.isPlaying && (this.hears(e.who) || this.online?.seat === null);
+        if (this.beaten?.end && this.cache.audio.exists('crowned')) this.playMusic('crowned');
+        else if (!this.glory) this.playMusic('death');
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`

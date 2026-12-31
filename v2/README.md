@@ -306,7 +306,7 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
   `scripts/report.js` makes a note of it after each push, which GitHub leaves on the commit if something really changed (`.github/workflows/report.yml`).
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
 - `scripts/crush.py`: makes any recording sound like the death cry of 2013. `python3 v2/scripts/crush.py scream.m4a`; `--help` says what can be changed.
-- `scripts/make_music.py`: writes and plays the newer songs. `crowned` is for beating the King. `decider` is Stephen Baker's *Battlefight 2* on the instruments of
+- `scripts/make_music.py`: writes and plays the newer songs. `crowned` is for beating the King. Whoever wins a round with `decider` playing keeps it until their next fight (`glory` in `src/scene.js`). `decider` is Stephen Baker's *Battlefight 2* on the instruments of
   2013, for the round that decides a level match (`suspense` in `src/scene.js`). The battle song dies away with whoever just fell, and after a hush
   this one comes in a bar early, so that its trumpets land on *Fight!*: few rounds last long enough to build up to them. Each is fetched when it may soon be needed, and forgotten afterwards. Change a note,
   rerun it. They are as plain as the battle song on purpose.
