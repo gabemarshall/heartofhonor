@@ -1870,5 +1870,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "b91805a7268313af7de20dfc73222702e7807f26",
+  "date": "2026-12-31",
+  "title": "The pink knight cries out only on a leap or a lunge, loudest as the spear lands",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804172,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.678,
+   "plain": 0.977,
+   "street": 1.079,
+   "snow": 1.272,
+   "rain": 1.167,
+   "thunderstorm": 1.204,
+   "fog": 1.064,
+   "city": 1.19,
+   "throne": 1.095
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
