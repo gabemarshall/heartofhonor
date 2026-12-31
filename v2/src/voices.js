@@ -6,10 +6,11 @@ export const SPEAKS = {
   red: ['WL', 1], blue: ['GB', 1], green: ['GB', 0.95], gold: ['WL', 0.95], violet: ['GB', 1.05], black: ['WL', 0.9], silver: ['GB', 0.91], orange: ['WL', 1.05],
   teal: ['WL', 0.98], pink: ['AN', 1], rust: ['GB', 0.88], king: ['WL', 0.86],
 };
-const NAME = /^([A-Z0-9]+)_(DEATH|WOUND|THRUST)_(\d+)$/; // only some voices have a THRUST, and whoever has none thrusts in silence
+const NAME = /^([A-Z0-9]+)_(DEATH|WOUND|THRUST)_(\d+)$/; // only some voices have a THRUST, and whoever has none leaps in silence
 const SHARED = 'OG_DEATH_1';         // the death of 2013. It is nobody's voice and everybody's, and is always played just as it was
 const LENT = ['GB'];                 // voices whose deaths every knight may die, as well as their own, until there are more voices
 const OFTEN = 0.5;                   // how many of those struck down die with it. Whoever bleeds to death always does
+const SHOUT = { AN_THRUST_1: 0.08, AN_THRUST_2: 0.57 }; // how many seconds into a THRUST its loudest part is, which is what the spear should land with
 const TWINS = 0.93;                  // if both are the same knight, the second is this much deeper
 
 const pick = (list, roll) => list[Math.min(list.length - 1, Math.floor(roll * list.length))]; // not the one in banter.js, which would rather say nothing than repeat itself
@@ -58,10 +59,13 @@ export class Pain {
     return cry && { ...cry, rate: cry.rate - (bad > 1 ? 0.06 : 0), volume: bad > 1 ? 0.75 : 0.6 };
   }
 
-  /** The spear goes out. Never sooner, as they draw it back: that would tell a feint from a thrust. Returns { key, rate, volume }, or null if they do it in silence. */
-  thrust(who) {
+  /** They leap, or lunge at the end of a run, and the spear lands in so many seconds. A plain thrust is silent: a cry as it is drawn back would tell it from a feint.
+   *  The loudest part comes as it lands, so a long cry begins partway in (`seek`), and a short one waits (`delay`). Returns { key, rate, volume, seek, delay }, or null. */
+  thrust(who, lands) {
     const cry = this.say(who, 'THRUST');
-    return cry && { ...cry, volume: 0.45 };
+    if (!cry) return null;
+    const early = (SHOUT[cry.key] ?? 0) - lands * cry.rate; // in seconds of the recording
+    return { ...cry, volume: 0.45, seek: Math.max(0, early), delay: Math.max(0, -early / cry.rate) };
   }
 
   /** A death, or running out of blood, which is quieter. Returns { key, rate, volume }. */
