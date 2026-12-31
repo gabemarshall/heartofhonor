@@ -1654,5 +1654,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "c19b63c96fe09c33f4c5aa4c6c85a73a47e80132",
+  "date": "2026-12-30",
+  "title": "The knight marches down the road to the old master, and the two of them talk before and after they fight",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.803635,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.335,
+   "plain": 0.565,
+   "street": 0.64,
+   "snow": 0.733,
+   "rain": 0.63,
+   "thunderstorm": 0.674,
+   "fog": 0.581,
+   "city": 0.655,
+   "throne": 0.619
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]

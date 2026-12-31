@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | The knight marches down the road to the old master, and the two of them talk before and after they fight | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The map's choices are one under another on a phone, and say what they are | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | Meeting the old master opens like a scene, and whoever follows the knight comes walking up behind | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | What a knight wagers can be won back, by the match after the one it was wagered on | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
