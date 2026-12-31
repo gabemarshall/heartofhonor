@@ -1690,5 +1690,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "276b8d40cdb484894697caa9f2b7424c81ea05c5",
+  "date": "2026-12-30",
+  "title": "Every knight may die any of the three GB deaths, besides their own",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.803679,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.681,
+   "plain": 1.068,
+   "street": 1.125,
+   "snow": 1.327,
+   "rain": 1.219,
+   "thunderstorm": 1.275,
+   "fog": 1.066,
+   "city": 1.22,
+   "throne": 1.158
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
