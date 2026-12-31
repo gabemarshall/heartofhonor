@@ -11,7 +11,7 @@ const lucky = (s = 11) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 test('every file is named as it should be, and there is an ogg and an mp3 of each', () => {
   for (const name of names) {
-    assert.match(name, /^[A-Z0-9]+_(DEATH|WOUND)_[1-9]\d*$/);
+    assert.match(name, /^[A-Z0-9]+_(DEATH|WOUND|THRUST)_[1-9]\d*$/);
     for (const kind of ['ogg', 'mp3']) assert.ok(files.includes(`${name}.${kind}`), `${name}.${kind}`);
   }
   assert.equal(files.length, names.length * 2);
@@ -78,9 +78,19 @@ test('only what the two may say is fetched, and two of the same knight can be to
   const pain = new Pain(names, () => 0.5);
   assert.deepEqual(pain.wear(['red', 'gold']).filter((k) => !/^WL_|^GB_DEATH/.test(k)), ['OG_DEATH_1']);
   assert.ok(pain.wear(['red', 'blue']).length > pain.wear(['red', 'gold']).length);
-  pain.wear(['pink', 'pink']);
+  pain.wear(['blue', 'blue']);
   assert.ok(pain.say(1, 'WOUND').rate < pain.say(0, 'WOUND').rate);
   assert.deepEqual(pain.wear(['red', 'master']), pain.wear(['red', 'gold']), 'the old master is never hurt');
+});
+
+test('some cry out as they thrust, and those who have no such cry are silent', () => {
+  const pain = new Pain(names, lucky(5));
+  const may = pain.wear(['pink', 'red']);
+  const cries = Array.from({ length: 50 }, () => pain.thrust(0));
+  assert.ok(cries.every(({ key }) => /_THRUST_/.test(key) && may.includes(key)));
+  assert.equal(new Set(cries.map(({ key }) => key)).size, 2);
+  assert.ok(cries.every(({ volume }) => volume < pain.saw({ who: 0, crippled: true, down: !pain.healed() }).volume), 'quieter than being hurt');
+  assert.equal(pain.thrust(1), null);
 });
 
 test('a voice with only one cry is heard every time', () => {

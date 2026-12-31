@@ -1805,14 +1805,31 @@ export class DuelScene extends Phaser.Scene {
   /** A wounded knight's own voice, when it cripples them or brings them to their knees. */
   howl(e) {
     if (this.hurtIn !== this.duel) { this.hurtIn = this.duel; this.pain.healed(); } // a new match
+    this.breathless(e.who);
     this.utter(this.pain.saw(e));
   }
 
   /** Unless it is still on its way. */
   utter(voice) { if (voice && this.cache.audio.exists(voice.key)) this.play(voice.key, voice.volume, voice.rate); }
 
+  /** The cry that goes with a thrust, for those who have one. It ends when they thrust again, or are hurt. */
+  heave(who) {
+    this.breathless(who);
+    const voice = this.pain.thrust(who);
+    if (!voice || this.sfx.hushed || !this.cache.audio.exists(voice.key)) return;
+    const cry = (this.heaves ??= [])[who] = this.sound.add(voice.key, { volume: voice.volume, rate: voice.rate });
+    cry.once('complete', () => { if (this.heaves[who] === cry) this.breathless(who); });
+    cry.play();
+  }
+
+  /** Whatever they were crying, they stop. */
+  breathless(who) {
+    this.heaves?.[who]?.destroy();
+    if (this.heaves) this.heaves[who] = null;
+  }
+
   /** The last of them. Bleeding to death is quieter. */
-  scream(who, bled = false) { if (!this.sfx.hushed) this.utter(this.pain.died(who, bled)); }
+  scream(who, bled = false) { this.breathless(who); if (!this.sfx.hushed) this.utter(this.pain.died(who, bled)); }
 
   react(e) {
     this.crowd.react(e.type);
@@ -1866,6 +1883,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'strike':
         this.sfx.thrust();
+        this.heave(e.who);
         this.dust.explode(4, this.duel.fighters[e.who].x, GROUND - 1);
         break;
       case 'throw':

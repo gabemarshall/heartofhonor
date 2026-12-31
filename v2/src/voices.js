@@ -4,9 +4,9 @@
 /** Whose voice each knight has, by their key in livery.js, and how fast to play it, which is also how deep: one voice can be several people. */
 export const SPEAKS = {
   red: ['WL', 1], blue: ['GB', 1], green: ['GB', 0.95], gold: ['WL', 0.95], violet: ['GB', 1.05], black: ['WL', 0.9], silver: ['GB', 0.91], orange: ['WL', 1.05],
-  teal: ['WL', 0.98], pink: ['GB', 1.08], rust: ['GB', 0.88], king: ['WL', 0.86],
+  teal: ['WL', 0.98], pink: ['AN', 1], rust: ['GB', 0.88], king: ['WL', 0.86],
 };
-const NAME = /^([A-Z0-9]+)_(DEATH|WOUND)_(\d+)$/;
+const NAME = /^([A-Z0-9]+)_(DEATH|WOUND|THRUST)_(\d+)$/; // only some voices have a THRUST, and whoever has none thrusts in silence
 const SHARED = 'OG_DEATH_1';         // the death of 2013. It is nobody's voice and everybody's, and is always played just as it was
 const LENT = ['GB'];                 // voices whose deaths every knight may die, as well as their own, until there are more voices
 const OFTEN = 0.5;                   // how many of those struck down die with it. Whoever bleeds to death always does
@@ -14,12 +14,12 @@ const TWINS = 0.93;                  // if both are the same knight, the second 
 
 const pick = (list, roll) => list[Math.min(list.length - 1, Math.floor(roll * list.length))]; // not the one in banter.js, which would rather say nothing than repeat itself
 
-/** What there is, from the names of the files: { WL: { DEATH: [...], WOUND: [...] } }. */
+/** What there is, from the names of the files: { WL: { DEATH: [...], WOUND: [...], THRUST: [...] } }. */
 export function takes(names) {
   const all = {};
   for (const name of names) {
     const [, voice, kind] = NAME.exec(name) ?? [];
-    if (voice) ((all[voice] ??= { DEATH: [], WOUND: [] })[kind]).push(name);
+    if (voice) ((all[voice] ??= { DEATH: [], WOUND: [], THRUST: [] })[kind]).push(name);
   }
   return all;
 }
@@ -32,7 +32,7 @@ export class Pain {
   /** Who the two are: keys from livery.js. Returns the names of all they may say. */
   wear(keys) {
     this.voices = keys.map((key, i) => { const [voice, rate] = SPEAKS[key] ?? []; return { voice, rate: i && key === keys[0] ? rate * TWINS : rate }; });
-    return [...new Set([SHARED, ...this.voices.flatMap(({ voice }) => ['DEATH', 'WOUND'].flatMap((kind) => this.may(voice, kind)))])];
+    return [...new Set([SHARED, ...this.voices.flatMap(({ voice }) => ['DEATH', 'WOUND', 'THRUST'].flatMap((kind) => this.may(voice, kind)))])];
   }
 
   /** What a voice has of a kind, and what it is lent. */
@@ -56,6 +56,12 @@ export class Pain {
     this.worst[e.who] = bad;
     const cry = this.say(e.who, 'WOUND');
     return cry && { ...cry, rate: cry.rate - (bad > 1 ? 0.06 : 0), volume: bad > 1 ? 0.75 : 0.6 };
+  }
+
+  /** The spear goes out. Never sooner, as they draw it back: that would tell a feint from a thrust. Returns { key, rate, volume }, or null if they do it in silence. */
+  thrust(who) {
+    const cry = this.say(who, 'THRUST');
+    return cry && { ...cry, volume: 0.45 };
   }
 
   /** A death, or running out of blood, which is quieter. Returns { key, rate, volume }. */
