@@ -756,7 +756,7 @@ export class DuelScene extends Phaser.Scene {
     const { me, step, trial } = this.journey;
     if (who === 'cart') this.fetchCart(); // so that it is here by the time they are
     this.toTitle('main', 'road'); // the map hides it
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, who, meet: () => {
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, who, floor: LIFT ? 155 : 177, meet: () => {
       this.mapText[1].setText(who === 'cart' ? "The King's tax cart!" : 'Somebody is in the way!');
       this.time.delayedCall(700, () => this.page === 'meeting' && (who === 'cart' ? this.startCart(from) : this.startMeeting(from)));
     } });
@@ -1042,12 +1042,13 @@ export class DuelScene extends Phaser.Scene {
       ],
     }),
     map: () => ({
+      x: this.map.mid,
       y: this.mapY + 28,
       back: () => this.toTitle(),
       items: [
-        { text: this.journey.fight ? 'Go on!' : 'Fight!', spot: this.mapSpot(0), go: () => this.fightOn() },
-        ...(this.visitable ? [{ text: this.touching ? 'Master' : 'Visit the Old Master', spot: this.mapSpot(1), go: () => this.visit() }] : []),
-        { text: this.touching ? 'Menu' : 'Main Menu', spot: this.mapSpot(this.visitable ? 2 : 1), go: () => this.toTitle() },
+        { text: this.journey.fight ? 'Go on!' : 'Fight!', small: true, spot: this.mapSpot(0), go: () => this.fightOn() },
+        ...(this.visitable ? [{ text: 'Visit the Old Master', small: true, spot: this.mapSpot(1), go: () => this.visit() }] : []),
+        { text: 'Main Menu', small: true, spot: this.mapSpot(this.visitable ? 2 : 1), go: () => this.toTitle() },
       ],
     }),
     crowned: () => ({
@@ -1143,7 +1144,7 @@ export class DuelScene extends Phaser.Scene {
     if (name === 'title') this.hintZone.setInteractive(); else this.hintZone.disableInteractive();
     const mapped = name === 'map' || name === 'meeting';
     if (!mapped) this.map.close();
-    this.mapText.forEach((t) => t.setVisible(mapped));
+    this.mapText.forEach((t) => t.setVisible(mapped).setX(this.map.mid ?? W / 2));
     this.mercy.setVisible(name === 'map');
     this.runText.setVisible(name === 'story' || name === 'fallen').setY(name !== 'story' ? 96 : this.touching ? 140 : 126);
     if (name === 'story') this.runText.setText(this.record);
@@ -1281,12 +1282,12 @@ export class DuelScene extends Phaser.Scene {
     this.toTitle('main', trial.key); // the map hides it, and then the fight can start at once
     this.trial = trial;
     this.dress([me, trial.foe]);
-    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, rows: this.visitable && !this.touching ? 3 : 2 });
+    this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, floor: LIFT ? 155 : 177, tall: this.touching ? 26 + this.mapRow * (this.visitable ? 3 : 2) : this.visitable ? 64 : 52 });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
     const { fight, spared, pledge } = this.journey;
     this.tweens.killTweensOf(this.mercy);
-    this.mercy.setPosition(94, this.mapY + 9).setScale(1).setTint(spared ? 0x4a3450 : 0xff3b3b); // whether they have anything left to wager
+    this.mercy.setPosition(this.map.mid - 66, this.mapY + 9).setScale(1).setTint(spared ? 0x4a3450 : 0xff3b3b); // whether they have anything left to wager
     if (from && pledge === 'freed') { // it was grey when they were last here
       this.mercy.setTint(0x4a3450);
       this.tweens.add({ targets: this.mercy, scale: 1.6, duration: 160, delay: 700, yoyo: true, onStart: () => this.mercy.setTint(0xff3b3b) });
@@ -1294,8 +1295,9 @@ export class DuelScene extends Phaser.Scene {
     this.mapText[1].setText(`${fight ? `Rounds  ${fight.wins[0]} - ${fight.wins[1]}` : realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
   }
 
-  /** For a finger: the halves, or thirds, of the foot of the map's panel. */
-  mapSpot(i) { const w = this.visitable ? 50 : 75; return { x: 85 + i * w, y: this.mapY + 25, w, h: 26 }; }
+  /** For a finger: rows one under another, all across the map's panel. The words are small, so that they can say what they mean. */
+  get mapRow() { return this.visitable ? 14 : 18; }
+  mapSpot(i) { return { x: this.map.mid - 74, y: this.mapY + 25 + i * this.mapRow, w: 148, h: this.mapRow }; }
 
   /** Whether the old master is on their map. Nobody goes off to see him in the middle of a match. */
   get visitable() { return this.known && !this.journey.fight; }

@@ -150,7 +150,7 @@ export class MenuView {
     listen('pointerup', (f, p) => (p.wasCanceled ? f.cancel() : f.up(p.x, p.y, performance.now())));
   }
 
-  /** `screen` is for Menu, with `y` for the first row, or null to put the menu away. For a finger, `top` is where the room for it begins. */
+  /** `screen` is for Menu, with `y` for the first row and `x` for their middle if it is not that of the screen, or null to put the menu away. For a finger, `top` is where the room for it begins. */
   open(screen) {
     this.menu = screen && new Menu(screen);
     this.big = this.scene.controls.device === 'touch';
@@ -162,7 +162,7 @@ export class MenuView {
       text.setVisible(!!item);
       if (!item) { zone.disableInteractive(); return; }
       const size = spots && !item.small ? 16 : 8, s = spots?.[i], y = s ? s.y + Math.round((s.h - size) / 2) : item.y ?? screen.y + i * ROW;
-      text.setFontSize(size).setPosition(s ? s.x + Math.floor(s.w / 2) : this.mid, y);
+      text.setFontSize(size).setPosition(s ? s.x + Math.floor(s.w / 2) : screen.x ?? this.mid, y);
       text.setDropShadow?.(size / 8, size / 8, 0x000000, 0.8);
       zone.setPosition(text.x, s ? s.y : y - 2).setSize(s ? s.w : 130, s ? s.h : ROW).setInteractive();
       zone.input.hitArea.setSize(zone.width, zone.height);
@@ -185,7 +185,7 @@ export class MenuView {
       row.setText(typeof text === 'function' ? text() : text).setTint(i === this.menu.at ? 0xffe9a0 : 0xffffff);
       if (i !== this.menu.at) return;
       const n = row.fontSize / 8;
-      this.heart.setVisible(!(this.spots && (this.menu.item.across || this.menu.item.spot))); // no room for it there, and the bar says enough
+      this.heart.setVisible(!(this.spots && (this.menu.item.across || (this.menu.item.spot && !this.menu.item.small)))); // no room for it there, and the bar says enough
       this.heart.setPosition(Math.round(row.x - row.width / 2) - 10 * (n > 1 ? 1.4 : 1), row.y + 3 * n).setScale((now % 900 < 160 ? 1.3 : 1) * (n > 1 ? 1.5 : 1));
       if (this.spots) { const s = this.spots[i]; this.bar.setPosition(s.x, s.y).setSize(s.w, s.h); }
     });

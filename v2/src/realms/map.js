@@ -80,6 +80,13 @@ export const tint = (k) => wearer(place(k)).tint;
 const FLAG = ['##.....', '#####..', '#######', '#####..', '##.....', '#......', '#......', '#......', '#......'];
 const PIN = ['#...', '###.', '#...', '#...'];
 const PANEL = { w: 150, h: 52 };
+/** Where the panel goes, by its top and its middle, so as not to hide the castle at [px, py] or the flag over it. `floor`: how far down can be seen, which on a phone is not
+ *  all the way. It may cover the castle's name, which is written on it. */
+export function panelAt([px, py], tall = PANEL.h, floor = H - 3) {
+  const y = py > 95 ? 6 : Math.min(108, floor - tall), beside = PANEL.w / 2 + 32;
+  const hides = y > 6 && py + 4 > y && Math.abs(px - 160) < PANEL.w / 2 + 10;
+  return { x: hides ? px + (px > 160 ? -beside : beside) : 160, y };
+}
 // The King's tax cart, as small as a castle.
 const CART = ['..wwwwwwww..........', '.wwwggwwwww.........', '.wwwwwwwwww......hh.', '.rrrrrrrrrr....hhhhh', '.nnnnnnnnnnnnhhhhh..', '..kok...kok..hhhhh..', '..oko...oko..h..h...', '..kok...kok..h..h...'];
 const DYES = { w: '#f6eed8', g: '#f0c850', r: '#b02c42', n: '#a06e42', k: '#3b2329', o: '#c4935a', h: '#7a5238' };
@@ -130,18 +137,19 @@ export class RealmMap {
   }
 
   /** `done`: keys of realms already won. `from` and `at`: where they come from, if they are on the move, and where they are. Returns the top of the panel.
-   *  `meet`: they meet the tax cart half way, or `who` else it is, and this is called once they have. `half`: they set off from there. `walkers`: how many come along behind. `rows`: how many things there are to choose. */
-  open({ me, done, at, from = null, meet = null, half = false, walkers = 0, who = 'cart', rows = 2 }) {
+   *  `meet`: they meet the tax cart half way, or `who` else it is, and this is called once they have. `half`: they set off from there. `walkers`: how many come along behind. `tall` and `floor`: see panelAt. Where its middle is is left in `mid`. */
+  open({ me, done, at, from = null, meet = null, half = false, walkers = 0, who = 'cart', tall = PANEL.h, floor = H - 3 }) {
     this.make();
     const color = wearer(me).tint;
     this.pins.forEach((pair, i) => pair.forEach((pin) => { const [x, y] = PLACES[ORDER[i]]; pin.setVisible(done.includes(ORDER[i])).setPosition(x + 9 + pin.off, y + 5 + pin.off); if (!pin.off) pin.setTint(color); }));
     this.flag.setTint(color);
     this.way = { from: PLACES[from ?? at], to: PLACES[at], t: half ? HALF : from ? 0 : 1, stop: meet ? HALF : 1, meet, since: 0 };
-    const about = meet ? (PLACES[from][1] + PLACES[at][1]) / 2 : PLACES[at][1], y = about > 78 ? 6 : 102; // never over the place it is about
+    const about = meet ? PLACES[from].map((n, i) => (n + PLACES[at][i]) / 2) : PLACES[at], { x: mid, y } = panelAt(about, tall, floor);
+    this.mid = mid;
     this.cart.setVisible(false).setTexture(who === 'cart' ? 'map_cart' : 'walker').setScale(who === 'cart' ? 1 : 2).setTint(who === 'cart' ? 0xffffff : 0xd8c8a8);
     this.alarm.forEach((a) => a.setVisible(false));
     this.walkers.forEach((w, i) => w.setVisible(i < walkers));
-    this.panel.forEach((p, i) => p.setPosition(160, y + i).setSize(PANEL.w - 2 * i, PANEL.h + (rows - 2) * 12 - 2 * i));
+    this.panel.forEach((p, i) => p.setPosition(mid, y + i).setSize(PANEL.w - 2 * i, tall - 2 * i));
     this.box.setVisible(true);
     this.draw(0);
     return y;

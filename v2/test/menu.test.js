@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Finger, Menu, bands } from '../src/menu.js';
 import { HELP } from '../src/help.js';
+import { PLACES, panelAt } from '../src/realms/map.js';
 
 const make = (extra = {}) => {
   const did = [];
@@ -127,4 +128,12 @@ test('a row with a spot of its own keeps it, and leaves the room to the others',
   const [mine, other] = bands([{ text: 'a', spot }, { text: 'b' }]);
   assert.deepEqual(mine, spot);
   assert.equal(other.w, 320);
+});
+
+test("the map's panel stays where a phone can show it, and never hides the castle it is about", () => {
+  for (const [tall, floor] of [[68, 155], [62, 155], [52, 155], [64, 177], [52, 177]]) for (const [key, [px, py]] of Object.entries(PLACES)) {
+    const { x, y } = panelAt([px, py], tall, floor), left = x - 75;
+    assert.ok(y >= 4 && y + tall <= floor && left >= 0 && left + 150 <= 320, `${key} ${x} ${y}`);
+    assert.ok(px + 9 < left || px - 9 > left + 150 || py + 4 <= y || py - 32 >= y + tall, `${key} is hidden at ${x} ${y}, ${tall} tall`);
+  }
 });
