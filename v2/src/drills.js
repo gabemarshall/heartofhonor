@@ -165,5 +165,5 @@ export const LESSONS = [
   { key: 'spar', name: 'Sparring', begin: () => new Sparring().introduce() },
   { key: 'blocking', name: 'Blocking', begin: () => new Blocking().introduce() },
   { key: 'parry', name: 'The Parry', begin: () => new Parrying().introduce() },
-  { key: 'answer', name: 'The Answer', begin: () => new Lesson().introduce() },
+  { key: 'answer', name: 'The Counter', begin: () => new Lesson().introduce() },
 ];

@@ -1,4 +1,4 @@
-// Lessons with the old master, who has wooden sticks. What they all share is in `Sticks`; blocking and parrying are in drills.js. The one here is called The Answer:
+// Lessons with the old master, who has wooden sticks. What they all share is in `Sticks`; blocking and parrying are in drills.js. The one here is called The Counter:
 // it is to turn a counter aside (`foil` in combat.js). They parry whatever is thrust at
 // them and answer it at once, over and over, until it can be done without thinking. Each time it is, they fight as anybody would for a few seconds, so that what comes after
 // it can be learnt as well: nothing is won by it but an even chance. The rules and the timing are those of a real fight, so that what is
@@ -248,7 +248,7 @@ export const WORDS = {
   about_blocking: ['Today: how to block.', 'I thrust low, middle or high.', 'Put your stick where mine is.'],
   about_parry: ['Today: how to parry.', 'A parry is a block, made late.', 'I stumble. Then you strike!'],
   about_spar: ['Today: a friendly bout.', 'Only sticks. No harm done.', 'Show me what you know.'],
-  about_answer: ['Today: how to answer a parry.', 'I will parry, then strike you.', 'Thrust just before it lands.'],
+  about_answer: ['Today: how to turn a counter.', 'I will parry, then strike back.', 'Thrust just before it lands.'],
   begin: ['Come. Thrust at me.', 'Whenever you are ready.'],
   waiting: ['Well?', 'I am not getting younger.', 'Come on, then.'],
   soon: ['Too soon.', 'Soon. Wait for it.', 'Too early.'],

@@ -619,12 +619,8 @@ export class DuelScene extends Phaser.Scene {
   /** Whether the old master will see them: they have met him in the story, or have the word. */
   get known() { return has('master') || this.journey.met; }
 
-  /** Whether he will teach them this: he keeps the last of it for whoever has worn the crown, or made him work. */
-  taughtTo(i) { return LESSONS[i].key !== 'answer' || has('master') || this.journey.crowned || this.journey.keen; }
-
   /** With the old master, and wooden sticks, where he lives. There is nobody to watch, and no music. */
   startLesson() {
-    if (!this.taughtTo(this.taught)) this.taught = 0;
     this.setArena('yard');
     this.weather.set('none');
     this.music?.stop();
@@ -1182,7 +1178,7 @@ export class DuelScene extends Phaser.Scene {
 
   /** What the old master is to teach, on the practice menu and whenever a lesson is paused. */
   lessonItem() {
-    return { text: () => `Lesson  < ${LESSONS[this.taught].name} >`, turn: (d) => { do this.taught = Phaser.Math.Wrap(this.taught + d, 0, LESSONS.length); while (!this.taughtTo(this.taught)); this.remember(true); } };
+    return { text: () => `Lesson  < ${LESSONS[this.taught].name} >`, turn: (d) => { this.taught = Phaser.Math.Wrap(this.taught + d, 0, LESSONS.length); this.remember(true); } };
   }
 
   /** Whether they have asked for another lesson than the one they are in the middle of. */
@@ -2059,7 +2055,6 @@ export class DuelScene extends Phaser.Scene {
         this.befriended();
         break;
       case 'master':
-        if (e.what === 'harder') this.journey.impress();
         this.say(MASTERS[e.what][e.nth] ?? pick(MASTERS[e.what], Math.random()), { side: 1, lasts: e.lasts ?? 95, color: e.glad ? 0xffe25a : 0xffffff });
         break;
       case 'wound':

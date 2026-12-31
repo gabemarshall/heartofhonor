@@ -72,10 +72,10 @@ export class Journey {
     // `folk`: the people who know them by now, and `word`: what is said of them, both for src/following.js and never to be shown.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
     // `outed`: how many realms were behind them when they met it, or 0. `feats`: their best time at each of OUTINGS, in ticks, from any run.
-    // `met`: the old master, in any run, which is what opens his lessons in practice. `friend`: and in this one, which is what puts him on the map. `keen`: did well enough against him for the last of them.
-    Object.assign(this, { met: false, friend: false, keen: false, me: 0, step: 0, seed: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
+    // `met`: the old master, in any run, which is what opens his lessons in practice. `friend`: and in this one, which is what puts him on the map.
+    Object.assign(this, { met: false, friend: false, me: 0, step: 0, seed: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
     try {
-      const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
       if (whole(step, LADDER.length)) this.step = step;
       if (whole(seed, SEEDS)) this.seed = seed;
@@ -89,7 +89,6 @@ export class Journey {
       this.crowned = crowned === true;
       this.met = met === true;
       this.friend = this.met && (friend ?? (this.step > 0 || this.spared || !!fight)) === true; // from when once was enough: whoever is on their way keeps him
-      this.keen = keen === true;
       this.perfect = perfect === true;
       this.folk = mend(folk);
       if (tally?.length === 2 && tally.every((n) => whole(n, 1000))) this.tally = [...tally];
@@ -113,8 +112,8 @@ export class Journey {
   }
 
   save() {
-    const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen } = this;
-    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen })); } catch { /* private browsing */ }
+    const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend })); } catch { /* private browsing */ }
   }
 
   /** Where the fight has got to. `live`: a round is starting, and not just over. */
@@ -138,7 +137,6 @@ export class Journey {
 
   /** They have met the old master. */
   meet() { this.met = this.friend = true; this.save(); }
-  impress() { if (!this.keen) { this.keen = true; this.save(); } }
 
   /** They have been through it, or gone round it. */
   passed() { this.outed = this.step; this.save(); }
