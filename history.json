@@ -1618,5 +1618,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "2afb4670fdd90878e2443f14406defa2daee6022",
+  "date": "2026-12-30",
+  "title": "The map's choices are one under another on a phone, and say what they are",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.802925,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.741,
+   "plain": 1.086,
+   "street": 1.149,
+   "snow": 1.399,
+   "rain": 1.283,
+   "thunderstorm": 1.344,
+   "fog": 1.144,
+   "city": 1.318,
+   "throne": 1.2
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
