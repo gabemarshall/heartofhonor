@@ -8,6 +8,7 @@ export const SPEAKS = {
 };
 const NAME = /^([A-Z0-9]+)_(DEATH|WOUND)_(\d+)$/;
 const SHARED = 'OG_DEATH_1';         // the death of 2013. It is nobody's voice and everybody's, and is always played just as it was
+const LENT = ['GB'];                 // voices whose deaths every knight may die, as well as their own, until there are more voices
 const OFTEN = 0.5;                   // how many of those struck down die with it. Whoever bleeds to death always does
 const TWINS = 0.93;                  // if both are the same knight, the second is this much deeper
 
@@ -31,15 +32,18 @@ export class Pain {
   /** Who the two are: keys from livery.js. Returns the names of all they may say. */
   wear(keys) {
     this.voices = keys.map((key, i) => { const [voice, rate] = SPEAKS[key] ?? []; return { voice, rate: i && key === keys[0] ? rate * TWINS : rate }; });
-    return [...new Set([SHARED, ...this.voices.flatMap(({ voice }) => Object.values(this.takes[voice] ?? {}).flat())])];
+    return [...new Set([SHARED, ...this.voices.flatMap(({ voice }) => ['DEATH', 'WOUND'].flatMap((kind) => this.may(voice, kind)))])];
   }
+
+  /** What a voice has of a kind, and what it is lent. */
+  may(voice, kind) { return [...new Set([voice, ...(kind === 'DEATH' ? LENT : [])])].flatMap((v) => this.takes[v]?.[kind] ?? []); }
 
   /** A round begins, and both can walk. */
   healed() { this.worst = [0, 0]; }
 
   /** One of a kind, but never the same one twice running if there is another. { key, rate }, or null if they have none. */
   say(who, kind) {
-    const { voice, rate } = this.voices[who], all = this.takes[voice]?.[kind] ?? [], slot = `${voice}_${kind}`;
+    const { voice, rate } = this.voices[who], all = this.may(voice, kind), slot = kind === 'DEATH' ? kind : `${voice}_${kind}`;
     if (!all.length) return null;
     const others = all.filter((key) => key !== this.last[slot]), key = this.last[slot] = pick(others.length ? others : all, this.luck());
     return { key, rate: rate + (this.luck() - 0.5) * 0.08 };

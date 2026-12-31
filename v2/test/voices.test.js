@@ -50,7 +50,8 @@ test('all of a voice is heard, and never the same twice running if there is anot
   assert.equal(Object.keys(n).length, 6);
   assert.ok(Object.values(n).every((k) => k > 850), JSON.stringify(n));
   assert.equal(pain.say(1, 'WOUND').key, pain.say(1, 'WOUND').key, 'if there is only one, that');
-  assert.equal(pain.say(0, 'DEATH'), null, 'and if there is none, nothing');
+  assert.match(pain.say(0, 'DEATH').key, /^GB_DEATH/, 'and if there is none, one that is lent');
+  assert.equal(new Pain(['WL_WOUND_1']).say(0, 'DEATH'), null, 'or else nothing');
 });
 
 test('half of those struck down die with the sound of 2013, whoever they are, and all who bleed to death, and it is always as it was', () => {
@@ -59,11 +60,13 @@ test('half of those struck down die with the sound of 2013, whoever they are, an
     pain.wear([key, key]);
     for (const who of [0, 1]) {
       let shared = 0;
+      const heard = new Set();
       for (let i = 0; i < 4000; i++) {
         const { key: played, rate } = pain.died(who);
-        if (played === 'OG_DEATH_1') { shared++; assert.equal(rate, 1); } else assert.ok(played.startsWith(`${SPEAKS[key][0]}_DEATH`));
+        if (played === 'OG_DEATH_1') { shared++; assert.equal(rate, 1); } else { heard.add(played); assert.match(played, new RegExp(`^(GB|${SPEAKS[key][0]})_DEATH`)); }
       }
       assert.ok(shared > 1850 && shared < 2150, `${key} ${shared}`);
+      assert.equal(heard.size, names.filter((n) => n.startsWith('GB_DEATH') || n.startsWith(`${SPEAKS[key][0]}_DEATH`)).length, `${key} can die all of them`);
       const bled = pain.died(who, true);
       assert.deepEqual([bled.key, bled.rate], ['OG_DEATH_1', 1]);
       assert.ok(bled.volume < pain.died(who).volume);
@@ -73,7 +76,7 @@ test('half of those struck down die with the sound of 2013, whoever they are, an
 
 test('only what the two may say is fetched, and two of the same knight can be told apart', () => {
   const pain = new Pain(names, () => 0.5);
-  assert.deepEqual(pain.wear(['red', 'gold']).filter((k) => !k.startsWith('WL_')), ['OG_DEATH_1']);
+  assert.deepEqual(pain.wear(['red', 'gold']).filter((k) => !/^WL_|^GB_DEATH/.test(k)), ['OG_DEATH_1']);
   assert.ok(pain.wear(['red', 'blue']).length > pain.wear(['red', 'gold']).length);
   pain.wear(['pink', 'pink']);
   assert.ok(pain.say(1, 'WOUND').rate < pain.say(0, 'WOUND').rate);
