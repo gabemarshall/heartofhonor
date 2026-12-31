@@ -1726,5 +1726,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "bab9bdbe9b77661ab45405317016842cd8fd7bf7",
+  "date": "2026-12-30",
+  "title": "The old master is met once a run, and a tap anywhere skips what he has to say",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.803953,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.507,
+   "plain": 0.789,
+   "street": 0.881,
+   "snow": 1.026,
+   "rain": 0.907,
+   "thunderstorm": 0.944,
+   "fog": 0.793,
+   "city": 0.938,
+   "throne": 0.858
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
