@@ -1942,5 +1942,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "1135202e16d59c743df8c58b8634deb2b90950a7",
+  "date": "2026-12-31",
+  "title": "The pink knight's longer cry begins as the spear is drawn back, and turns as it goes out",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804215,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.366,
+   "plain": 0.582,
+   "street": 0.588,
+   "snow": 0.704,
+   "rain": 0.629,
+   "thunderstorm": 0.673,
+   "fog": 0.554,
+   "city": 0.636,
+   "throne": 0.588
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
