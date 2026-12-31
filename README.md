@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | What a knight wagers can be won back, by the match after the one it was wagered on | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The old master no longer falls silent when he has only one way to say it | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The death of 2013 is everybody's again, half the time | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | Knights have voices of their own: two so far, and room for as many as there are knights | 12.1 | 18.5 | 25.8 | 1.80 | 46 |

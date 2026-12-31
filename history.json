@@ -1546,5 +1546,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "dac199c34d44a2518b7cc5c7852628f3060c2886",
+  "date": "2026-12-30",
+  "title": "What a knight wagers can be won back, by the match after the one it was wagered on",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.802231,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.398,
+   "plain": 0.632,
+   "street": 0.778,
+   "snow": 0.844,
+   "rain": 0.762,
+   "thunderstorm": 0.831,
+   "fog": 0.643,
+   "city": 0.759,
+   "throne": 0.719
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
