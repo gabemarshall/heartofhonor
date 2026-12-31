@@ -673,16 +673,19 @@ export class DuelScene extends Phaser.Scene {
     this.tweens.add({ targets: this.curtain, alpha: { from: 1, to: 0 }, duration: 1100 });
   }
 
-  /** He has said what he had to say, and from now on they know where he lives. */
+  /** He has said what he had to say, and for as long as this run lasts they know where he lives. */
   befriended() {
+    const first = !this.known;
     this.journey.meet();
-    this.sparrer = SPARRERS.length;
-    this.taught = 0;
-    this.remember(true);
+    if (first) {
+      this.sparrer = SPARRERS.length;
+      this.taught = 0;
+      this.remember(true);
+    }
     this.mode = 'match';
     this.show();
     this.big.setText('The Old Master').setTint(wearer(MASTER).tint);
-    this.sub.setText('Visit him from the map, or in Practice');
+    this.sub.setText(first ? 'Visit him from the map, or in Practice' : 'Visit him from the map');
   }
 
   /** To see him, from the map, and back to it afterwards. */
@@ -1139,7 +1142,7 @@ export class DuelScene extends Phaser.Scene {
   /** Shows a menu, or none, and whatever belongs behind it. */
   openMenu(name = null, at = 0) {
     this.page = name;
-    this.controls.system.delete('any'); // the press that brought them here is spent
+    ['any', 'tap'].forEach((k) => this.controls.system.delete(k)); // the press that brought them here is spent
     const screen = this.screens[name]?.(); // the title has nothing to choose from
     this.menu.open(screen ? { at, ...screen } : null);
     if (name === 'main' && !this.carrying) this.playMusic('battle');
@@ -1302,7 +1305,7 @@ export class DuelScene extends Phaser.Scene {
   mapSpot(i) { return { x: this.map.mid - 74, y: this.mapY + 25 + i * this.mapRow, w: 148, h: this.mapRow }; }
 
   /** Whether the old master is on their map. Nobody goes off to see him in the middle of a match. */
-  get visitable() { return this.known && !this.journey.fight; }
+  get visitable() { return (has('master') || this.journey.friend) && !this.journey.fight; }
 
   /** The two of a fight in the story, and on the last day those they have beaten, come to see it. */
   dressTrial() {
@@ -1487,6 +1490,7 @@ export class DuelScene extends Phaser.Scene {
       this.challenge();
     } else if (this.mode === 'play') {
       if (['pause', 'padstart', 'blur'].some((k) => sys.has(k))) this.pause(true);
+      else if (sys.has('tap') || sys.has('start')) this.duel.skip?.(); // whoever has seen it, or cannot wait
     } else if (!this.lobby.isOpen) {
       const nav = this.nav(sys), front = ['title', 'main'].includes(this.page);
       const due = this.attract.tick(Math.min(delta, 100), this.page);
@@ -1559,7 +1563,7 @@ export class DuelScene extends Phaser.Scene {
     this.crier.tick(this.duel);
     this.marshal.draw(all, (red.x + blue.x) / 2, this.view.scroll, this.view.scroll + W);
     this.village.sky = this.weather.kind;
-    this.village.lead = this.duel.opening ? red.x - town.x : null; // whoever is walking with them
+    this.village.lead = this.duel.opening || this.village.gathering ? red.x - town.x : null; // whoever is walking with them
     this.village.draw(all, at);
     this.sky.draw();
     this.shade();
@@ -2022,6 +2026,13 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.thud(0.5);
         this.dust.explode(5, e.x, spotY);
         cam.shake(80, 0.004);
+        break;
+      case 'skipped':
+        this.speech.forEach((line) => { line.t = 9999; });
+        this.shown = null; // the camera goes straight there
+        this.village.gather();
+        this.tweens.killTweensOf(this.curtain);
+        this.tweens.add({ targets: this.curtain, alpha: { from: 1, to: 0 }, duration: 420 });
         break;
       case 'tread':
         this.sfx.clank();

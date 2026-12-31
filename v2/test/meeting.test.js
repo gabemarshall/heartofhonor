@@ -56,11 +56,9 @@ test('if he is touched he says so, and the rest is the same', () => {
   assert.ok(n > 5);
 });
 
-test('whoever has lost is told that he knows, and whoever is in a hurry can hurry him', () => {
+test('whoever has lost is told that he knows', () => {
   assert.equal(meet(() => ({}), 5, 'loss').said[1], 'meet_lost');
   assert.equal(meet(() => ({}), 5).said[1], 'meet_hail');
-  const slow = meet(() => ({}), 5), quick = meet(() => ({}), 5, 'road', { attack: 1 });
-  assert.ok(quick.i < slow.i - 600 && quick.said.length === slow.said.length, `${quick.i} ${slow.i}`);
 });
 
 test('they come walking up while his back is turned, and nothing they press matters until he wants to see it', () => {
@@ -76,7 +74,29 @@ test('they come walking up while his back is turned, and nothing they press matt
   assert.ok(l.gap < 64, 'and he has come up to them by then');
 });
 
-test('they meet him once ever: after the first match they lose, or else a realm or two after the cart', () => {
+test('a tap or a thrust skips to the fight, and afterwards to the end, but not one meant for something else', () => {
+  for (const press of ['attack', 'tap']) for (const at of [60, 300, 900, 1500]) {
+    const l = new Meeting('road', lucky(3)), seen = [];
+    const go = (n, input = {}) => { for (let i = 0; i < n; i++) seen.push(...l.step(input).map((e) => e.type)); }, hit = () => { if (press === 'tap') l.skip(); go(1, press === 'tap' ? {} : { attack: 1 }); };
+    go(5); hit();
+    assert.ok(l.opening, 'the press that brought them here');
+    go(at, { right: true, up: true });
+    assert.ok(l.opening && l.watched, 'walking is not skipping');
+    hit();
+    assert.ok(l.fighting && !l.watched && seen.includes('skipped') && seen.at(-1) === 'begun');
+    assert.ok(Math.abs(l.gap - 57) < 2 && !l.pupil.easy && !l.master.easy && !l.master.turned);
+    for (let i = 0; !l.act2; i++) { assert.ok(l.fighting && !l.watched); l.skip(); assert.ok(!l.hasty, 'a tap in the fight is nothing'); go(1); }
+    assert.ok(l.clock > 300 && seen.filter((t) => t === 'skipped').length === 1, 'and the fight is fought');
+    go(60, { attack: 1 });
+    assert.ok(l.watched && !l.over, 'they were only thrusting still');
+    go(100); hit();
+    assert.ok(l.over && seen.at(-1) === 'met' && !(l.pupil.floored >= 0));
+    l.skip(); go(30, { attack: 1 });
+    assert.equal(seen.filter((t) => t === 'met').length, 1);
+  }
+});
+
+test('they meet him once a run: after the first match they lose, or else a realm or two after the cart', () => {
   for (let seed = 0; seed < 300; seed++) {
     const after = masterAfter(seed) - cartAfter(seed);
     assert.ok(after === 1 || after === 2);
@@ -89,8 +109,12 @@ test('they meet him once ever: after the first match they lose, or else a realm 
     assert.deepEqual(met, [`cart${cartAfter(seed)}`, `master${masterAfter(seed)}`]);
     j.begin(0, seed + 1);
     j.lost();
-    assert.equal(j.outing, null, 'not in another run either');
-    assert.ok(new Journey(b).met);
+    assert.ok(new Journey(b).met && !new Journey(b).friend, 'he is in practice for good, and on the map for as long as the run');
+    assert.equal(j.outing, 'master', 'and in the next run again');
+    j.meet();
+    assert.equal(new Journey(b).outing, null);
+    j.lost();
+    assert.deepEqual([new Journey(b).met, new Journey(b).friend], [true, false]);
   }
   const j = new Journey(box());
   j.begin(2, 5);
@@ -99,4 +123,12 @@ test('they meet him once ever: after the first match they lose, or else a realm 
   assert.equal(j.outing, null, 'not in the middle of a match');
   j.lost();
   assert.equal(j.outing, 'master');
+});
+
+test('whoever had met him before it was once a run keeps him for the run they are on', () => {
+  for (const [more, friend] of [[{ step: 5 }, true], [{ step: 0, spared: true }, true], [{ step: 0 }, false], [{ step: 5, met: false }, false], [{ step: 5, friend: false }, false]]) {
+    const b = box();
+    b.setItem('heart-of-honor-story', JSON.stringify({ me: 1, seed: 9, met: true, ...more }));
+    assert.equal(new Journey(b).friend, friend, JSON.stringify(more));
+  }
 });

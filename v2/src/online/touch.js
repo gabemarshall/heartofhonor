@@ -111,9 +111,10 @@ export function addTouch(scene) {
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { once: true, passive: true });
   scene.events.on('update', () => {
-    root.classList.toggle('watch', scene.online?.seat === null || !!scene.act); // nothing to steer in a replay
+    const idle = scene.mode === 'play' && !!scene.duel?.watched; // the whole screen is for a tap that skips it: see meeting.js
+    root.classList.toggle('watch', scene.online?.seat === null || !!scene.act || idle); // nothing to steer in a replay
     root.classList.toggle('away', !!scene.page || scene.showing);
-    if (scene.page || scene.talker.isOpen) letGo();
+    if (scene.page || scene.talker.isOpen || idle) letGo();
     const playing = scene.mode === 'play';
     const label = playing ? 'THRUST' : 'FIGHT';
     if (thrust.textContent !== label) thrust.textContent = label;

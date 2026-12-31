@@ -40,7 +40,7 @@ export class Controls {
     window.addEventListener('touchstart', () => { this.device = 'touch'; }, { passive: true });
 
     // 'any' is for a title that wants nothing in particular. Taps on what lies over the game are not for it.
-    window.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#lobby,#chat,#cheer,#home,#turn,#touch')) this.system.add('any'); });
+    window.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#lobby,#chat,#cheer,#home,#turn,#touch')) ['any', 'tap'].forEach((k) => this.system.add(k)); });
 
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;

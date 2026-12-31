@@ -50,7 +50,7 @@ export const OUTINGS = ['cart', 'master'];
 /** How many realms are behind them when they meet the tax cart: two, more often than not, or else three or four. It comes from the journey's `seed`, so
  *  that leaving and coming back changes nothing. */
 export const cartAfter = (seed) => { const luck = (seed * 7907 + 31) % 100; return luck < 50 ? 2 : luck < 80 ? 3 : 4; };
-/** And when they meet the old master, if they never have in any run (src/meeting.js): one or two realms after the cart. Whoever loses a match before that meets him there and then. */
+/** And when they meet the old master, if they have not in this run (src/meeting.js): one or two realms after the cart. Whoever loses a match before that meets him there and then. */
 export const masterAfter = (seed) => cartAfter(seed) + 1 + (seed * 6151 + 17) % 2;
 
 const KEY = 'heart-of-honor-story';
@@ -72,10 +72,10 @@ export class Journey {
     // `folk`: the people who know them by now, and `word`: what is said of them, both for src/following.js and never to be shown.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
     // `outed`: how many realms were behind them when they met it, or 0. `feats`: their best time at each of OUTINGS, in ticks, from any run.
-    // `met`: the old master, in any run, which is what opens his lessons. `keen`: did well enough against him for the last of them.
-    Object.assign(this, { met: false, keen: false, me: 0, step: 0, seed: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
+    // `met`: the old master, in any run, which is what opens his lessons in practice. `friend`: and in this one, which is what puts him on the map. `keen`: did well enough against him for the last of them.
+    Object.assign(this, { met: false, friend: false, keen: false, me: 0, step: 0, seed: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
     try {
-      const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
       if (whole(step, LADDER.length)) this.step = step;
       if (whole(seed, SEEDS)) this.seed = seed;
@@ -88,6 +88,7 @@ export class Journey {
       for (const k of OUTINGS) if (whole(feats?.[k], 1e6)) this.feats[k] = feats[k];
       this.crowned = crowned === true;
       this.met = met === true;
+      this.friend = this.met && (friend ?? (this.step > 0 || this.spared || !!fight)) === true; // from when once was enough: whoever is on their way keeps him
       this.keen = keen === true;
       this.perfect = perfect === true;
       this.folk = mend(folk);
@@ -112,8 +113,8 @@ export class Journey {
   }
 
   save() {
-    const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = this;
-    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen })); } catch { /* private browsing */ }
+    const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, friend, keen })); } catch { /* private browsing */ }
   }
 
   /** Where the fight has got to. `live`: a round is starting, and not just over. */
@@ -124,7 +125,7 @@ export class Journey {
   /** The run is over, however it went, and the next one would start from the beginning. */
   end() {
     this.best = Math.max(this.best, this.step);
-    Object.assign(this, { step: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, outed: 0, folk: [], word: 0, tally: [0, 0], seed: Math.floor(Math.random() * SEEDS) });
+    Object.assign(this, { step: 0, spared: false, pledged: null, freed: 0, beaten: false, friend: false, fight: null, outed: 0, folk: [], word: 0, tally: [0, 0], seed: Math.floor(Math.random() * SEEDS) });
   }
 
   get trial() { return trial(this.me, this.step, this.seed); }
@@ -132,11 +133,11 @@ export class Journey {
   get outing() {
     if (this.fight) return null;
     if (!this.outed && this.step === cartAfter(this.seed)) return 'cart';
-    return !this.met && (this.spared || (this.step >= masterAfter(this.seed) && this.outed !== this.step)) ? 'master' : null;
+    return !this.friend && (this.spared || (this.step >= masterAfter(this.seed) && this.outed !== this.step)) ? 'master' : null;
   }
 
-  /** They have met the old master, and he does not forget them. */
-  meet() { this.met = true; this.save(); }
+  /** They have met the old master. */
+  meet() { this.met = this.friend = true; this.save(); }
   impress() { if (!this.keen) { this.keen = true; this.save(); } }
 
   /** They have been through it, or gone round it. */

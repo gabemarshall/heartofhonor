@@ -371,9 +371,17 @@ export class Village {
     spots.forEach((p, i) => { p.behindBy = 24 + i * 9 + (i * 5) % 4; p.far = 14 + i * 6 + (i * 11) % 9; });
   }
 
+  /** They are with the knight already, wherever that is by now. */
+  gather() {
+    this.folk.forEach((p) => { p.far = 0; });
+    this.gathering = true;
+    this.led = null;
+  }
+
   walk(ticks) {
     const { lead, led } = this, going = lead !== null && led !== null && Math.abs(lead - led) > 0.05 * ticks;
     this.led = lead;
+    this.gathering = false;
     if (lead === null) return;
     for (const p of this.folk) {
       if (!p.behindBy) continue;

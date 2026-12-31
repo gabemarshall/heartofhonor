@@ -1,6 +1,6 @@
 // How the old master is met in the story: an old man in the road, with a stick, looking for his goat. They come marching down the road, a good way of it, before he is even in sight. He has heard of them. They mean
 // to fight the King, and he bets that they cannot beat him first. Nothing they do gets through to him, or hardly ever, and he has a joke for each. After a few raps they are on one knee, and then he is somebody
-// else: he wants the King gone, and he offers to teach them. Until the fight, and after it, it is a scene to be watched, and a thrust hurries it. It costs nothing, and goes the same way if they do touch him.
+// else: he wants the King gone, and he offers to teach them. Until the fight, and after it, it is a scene to be watched. A thrust, or a tap anywhere, skips to the end of it, which nobody is told. It costs nothing, and goes the same way if they do touch him.
 // No Phaser in here. When and where: `outing` in story.js. The sticks are in lesson.js, and the lessons in drills.js.
 import { TUNE } from './combat.js';
 import { Sticks } from './lesson.js';
@@ -18,6 +18,8 @@ const LATE = 5;                // ticks before a thrust lands that he moves his 
 const FARTHEST = 64;           // he can reach them from here
 const GONE = 130;              // so far off, he thinks they are running away
 const DOWN = 110;              // how long they stay down
+const DEAF = { before: 40, after: 150 }; // for so long nothing skips it: they may only be thrusting still, or have just come from the map
+const READY = 57;              // how far apart they are when it comes to sticks
 
 /** What happens before it, in order, and for how long: what is said, by the knight if it begins with `k_`, and `turn`, when he sees them. */
 const BEFORE = {
@@ -34,7 +36,7 @@ export class Meeting extends Sticks {
   /** `why`: 'loss' if they have just lost a match, or 'road'. */
   constructor(why = 'road', luck = Math.random) {
     super(luck);
-    Object.assign(this, { script: [...BEFORE[why]], pause: STANDS, line: 0, halt: this.pupil.x, said: 0, act2: false, over: false, clock: 0, raps: 0, touches: 0, breath: 20, bored: this.wait(), plan: null, floored: 0, teased: false, brisk: false, near: false });
+    Object.assign(this, { script: [...BEFORE[why]], pause: STANDS, halt: this.pupil.x, act2: false, over: false, clock: 0, raps: 0, touches: 0, breath: 20, bored: this.wait(), plan: null, floored: 0, teased: false, near: false, age: 0, hasty: false });
     this.pupil.x -= COMES;
     this.fighters.forEach((f) => { f.easy = true; }); // the spear and the stick are only carried: see src/knight.js
     this.master.turned = true; // only for show: see src/knight.js
@@ -50,16 +52,40 @@ export class Meeting extends Sticks {
 
   step(input) {
     if (this.fighting) return super.step(input);
-    if (!this.comes) {
+    const hasty = (this.hasty || input.attack || input.dodge || input.cry) && this.watched && this.age >= DEAF[this.act2 ? 'after' : 'before'];
+    this.hasty = false;
+    this.age++;
+    if (hasty || !this.comes) {
       const out = super.step();
-      this.tellOn(input);
+      if (hasty) this.leap(); else this.tellOn();
       return out;
     }
     const { pupil } = this, { x, walked } = pupil, out = super.step({ right: true });
-    if (input.attack && pupil.x > this.halt - COMES + 20) this.brisk = true; // and not with the press that set them off
-    if (!this.brisk) Object.assign(pupil, { x: x + (pupil.x - x) * MARCH, walked: walked + (pupil.walked - walked) * MARCH });
+    Object.assign(pupil, { x: x + (pupil.x - x) * MARCH, walked: walked + (pupil.walked - walked) * MARCH });
     if (Math.floor(pupil.walked / STRIDE) !== Math.floor(walked / STRIDE)) this.emit('tread');
     return out;
+  }
+
+  /** Whether there is nothing to do but watch. */
+  get watched() { return this.opening || (this.act2 && !this.over); }
+
+  /** Somebody would rather not. While they are fighting it means nothing. */
+  skip() { this.hasty = this.watched; }
+
+  /** To the end of what they are watching. */
+  leap() {
+    const { pupil, master } = this;
+    this.emit('skipped');
+    if (this.act2) {
+      this.floored = Math.min(this.floored, 1);
+    } else {
+      pupil.x = this.halt;
+      master.x = this.halt + READY;
+      pupil.easy = master.easy = master.turned = false;
+    }
+    this.script = [];
+    this.pause = 0;
+    this.tellOn();
   }
 
   /** Whether they are still on their way. */
@@ -72,18 +98,16 @@ export class Meeting extends Sticks {
     return [middle, middle];
   }
 
-  /** The next thing he has to say. A thrust hurries him. */
-  tellOn({ attack }) {
+  /** The next thing there is to say. */
+  tellOn() {
     if (this.over) return;
     const { pupil } = this;
     if (this.floored > 0 && --this.floored === 0) pupil.floored = undefined;
     else if (pupil.floored !== undefined) pupil.floored++;
-    if (attack && this.said > 0 && this.pause < this.line - 25) this.pause = 0;
     if (this.pause-- > 0) return;
     const [what, lasts] = this.script.shift() ?? [];
     if (what) {
-      this.said++;
-      this.pause = this.line = lasts;
+      this.pause = lasts;
       if (what === 'turn') { this.master.turned = false; this.emit('noticed'); return; }
       if (what === 'up' || what === 'touched') this.floored = Math.min(this.floored, 1);
       if (what === 'first') this.near = true;
@@ -142,7 +166,7 @@ export class Meeting extends Sticks {
   /** He has seen what he wanted to. */
   finish(down) {
     this.act2 = true;
-    this.said = 0;
+    this.age = 0;
     this.script = [...(this.touches ? [['touched', 140]] : []), ...AFTER.slice(down && !this.touches ? 0 : 1)];
     this.pause = down ? DOWN : 70;
     if (down) { this.pupil.floored = 0; this.floored = 9999; this.say('meet_down', { lasts: DOWN - 20 }); }
