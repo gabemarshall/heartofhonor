@@ -1798,5 +1798,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "3c18beb1fc82c5e1f56b01bbc72205e809d93945",
+  "date": "2026-12-30",
+  "title": "Whoever wins the deciding round keeps its song until the next fight",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.803879,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.739,
+   "plain": 1.104,
+   "street": 1.197,
+   "snow": 1.324,
+   "rain": 1.261,
+   "thunderstorm": 1.29,
+   "fog": 1.132,
+   "city": 1.233,
+   "throne": 1.156
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
