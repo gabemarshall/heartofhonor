@@ -1906,5 +1906,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "479f65f99babce321d0f0d248231f3132d82a432",
+  "date": "2026-12-31",
+  "title": "The pink knight cries out over one thrust in three, of any kind, and the longer cry comes later",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804105,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.506,
+   "plain": 0.796,
+   "street": 0.863,
+   "snow": 0.995,
+   "rain": 0.901,
+   "thunderstorm": 0.955,
+   "fog": 0.824,
+   "city": 0.919,
+   "throne": 0.88
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
