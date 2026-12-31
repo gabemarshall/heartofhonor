@@ -58,24 +58,32 @@ const SEEDS = 1e5;
 const WINS = 3; // rounds to a match
 const whole = (n, below) => Number.isInteger(n) && n >= 0 && n < below;
 
-/** One run at the crown, kept between visits where the browser allows it. Losing once is forgiven, and losing twice is the end of it.
+/** One run at the crown, kept between visits where the browser allows it. Whoever loses a match may wager
+ *  something and fight it again. Winning that keeps them on the road, winning the one after it as well buys back what they wagered, and losing before then is
+ *  the end of the run.
  *  `box` is localStorage, or anything like it. */
 export class Journey {
   constructor(box) {
     try { this.box = box ?? localStorage; } catch { this.box = null; }
-    // `spared`: has had the one mercy. `best`: most realms won in a run that is over. `perfect`: has taken the crown without mercy, some time.
+    // `spared`: what they had to wager is wagered, and not won back yet. `pledged`: the step they wagered it at, or null. `freed`: how many realms were behind them
+    // when they last won it back, or 0. `beaten`: has lost a match in this run, whatever came of it.
+    // `best`: most realms won in a run that is over. `perfect`: has taken the crown without losing a match, some time.
     // `tally`: rounds won and lost in all the matches of this run that are over.
     // `folk`: the people who know them by now, and `word`: what is said of them, both for src/following.js and never to be shown.
     // `fight`: the one under way, { wins, round, live }, where `live` is that a round of it is being fought at this moment.
     // `outed`: how many realms were behind them when they met it, or 0. `feats`: their best time at each of OUTINGS, in ticks, from any run.
     // `met`: the old master, in any run, which is what opens his lessons. `keen`: did well enough against him for the last of them.
-    Object.assign(this, { met: false, keen: false, me: 0, step: 0, seed: 0, spared: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
+    Object.assign(this, { met: false, keen: false, me: 0, step: 0, seed: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, best: 0, crowned: false, perfect: false, outed: 0, feats: {}, folk: [], word: 0, tally: [0, 0] });
     try {
-      const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = JSON.parse(this.box.getItem(KEY)) ?? {};
+      const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = JSON.parse(this.box.getItem(KEY)) ?? {};
       if (LIVERIES[me]) this.me = me;
       if (whole(step, LADDER.length)) this.step = step;
       if (whole(seed, SEEDS)) this.seed = seed;
       this.spared = spared === true;
+      // Kept from when it could not be won back: nobody knows where it was wagered, so say the last realm.
+      if (this.spared) this.pledged = whole(pledged, this.step + 1) ? pledged : Math.max(0, this.step - 1);
+      if (whole(freed, LADDER.length)) this.freed = freed;
+      this.beaten = beaten === true || this.spared;
       this.outed = whole(outed, LADDER.length) ? outed : fight ? this.step : 0; // in the middle of a fight kept from before there were any
       for (const k of OUTINGS) if (whole(feats?.[k], 1e6)) this.feats[k] = feats[k];
       this.crowned = crowned === true;
@@ -104,8 +112,8 @@ export class Journey {
   }
 
   save() {
-    const { me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = this;
-    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen })); } catch { /* private browsing */ }
+    const { me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen } = this;
+    try { this.box.setItem(KEY, JSON.stringify({ me, step, seed, spared, pledged, freed, beaten, fight, best, crowned, perfect, outed, feats, folk, word, tally, met, keen })); } catch { /* private browsing */ }
   }
 
   /** Where the fight has got to. `live`: a round is starting, and not just over. */
@@ -116,7 +124,7 @@ export class Journey {
   /** The run is over, however it went, and the next one would start from the beginning. */
   end() {
     this.best = Math.max(this.best, this.step);
-    Object.assign(this, { step: 0, spared: false, fight: null, outed: 0, folk: [], word: 0, tally: [0, 0], seed: Math.floor(Math.random() * SEEDS) });
+    Object.assign(this, { step: 0, spared: false, pledged: null, freed: 0, beaten: false, fight: null, outed: 0, folk: [], word: 0, tally: [0, 0], seed: Math.floor(Math.random() * SEEDS) });
   }
 
   get trial() { return trial(this.me, this.step, this.seed); }
@@ -143,6 +151,12 @@ export class Journey {
   /** What people make of them now. It is kept the next time anything is. */
   known(folk, word) { Object.assign(this, { folk, word }); }
 
+  /** What there is to say of their wager at this step: 'again' if this is the match they wagered it on, 'owing' if winning this one buys it back, 'freed' if the last one did, or null. */
+  get pledge() {
+    if (this.spared) return this.pledged === this.step ? 'again' : 'owing';
+    return this.freed && this.freed === this.step ? 'freed' : null;
+  }
+
   get under() { return this.step > 0 || this.spared || !!this.fight; }
 
   /** The match they were in is over: its rounds go on their record. */
@@ -150,18 +164,19 @@ export class Journey {
 
   /** They won. Null, or if that was the King, { perfect }, and the road starts again from the beginning. */
   won() {
-    const last = this.step >= LADDER.length - 1, perfect = !this.spared;
+    const last = this.step >= LADDER.length - 1, perfect = !this.beaten, bought = this.pledge === 'owing';
     this.step++;
+    if (bought) Object.assign(this, { spared: false, pledged: null, freed: this.step });
     this.count();
     if (last) { this.end(); this.crowned = true; this.perfect ||= perfect; }
     this.save();
     return last ? { perfect } : null;
   }
 
-  /** They lost. Null if they are spared, or else how the run ended: { key, step, best, fresh }, where `fresh` is further than ever before. */
+  /** They lost. Null if they have something to wager, or else how the run ended: { key, step, best, fresh }, where `fresh` is further than ever before. */
   lost() {
     this.count();
-    if (!this.spared) { this.spared = true; this.save(); return null; }
+    if (!this.spared) { Object.assign(this, { spared: true, pledged: this.step, beaten: true }); this.save(); return null; }
     const { step, best } = this, { key } = this.trial;
     this.end();
     this.save();

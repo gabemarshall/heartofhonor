@@ -30,7 +30,7 @@ import { Garden } from './garden.js';
 import { ROAD, paintTrack } from './realms/road.js';
 import { Journey, LADDER, natural, road } from './story.js';
 import { Company, befriend } from './following.js';
-import { FORFEIT, OFFER, put, stakeOf } from './wager.js';
+import { BACK, FORFEIT, OFFER, put, stakeOf } from './wager.js';
 import { Gossip } from './gossip.js';
 import { Crier, MORE, bearing, calls, lasting, names as callNames } from './crier.js';
 import { Brush } from './realms/brush.js';
@@ -521,9 +521,9 @@ export class DuelScene extends Phaser.Scene {
 
   /** The people at the next fight, or on the road to it. If this is the same fight again, they are the same people, and have not forgotten the last one. */
   gather(key) {
-    const { journey: { me, step, seed, folk, word } } = this, was = this.company;
+    const { journey: { me, step, seed, folk, word, pledge } } = this, was = this.company;
     if (was?.key === key && was.step === step && was.seed === seed) return was;
-    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed, stake: stakeOf(seed) });
+    return this.company = Object.assign(new Company({ seed, step, key, folk, word, last: road(me)[step - 1] ?? null }), { seed, stake: stakeOf(seed), ...(key !== 'road' && { pledge, again: pledge === 'again' }) });
   }
 
   keepScore(live) { if (this.trial && !this.act && !this.online) this.journey.score(this.duel.fighters.map((f) => f.wins), this.duel.round, live); }
@@ -800,7 +800,7 @@ export class DuelScene extends Phaser.Scene {
   /** What the marshal will say before this fight of the story. */
   told() {
     const { trial, company, journey: { me, step, word, crowned, tally } } = this, { key } = LIVERIES[me];
-    return calls({ name: wearer(me).name, home: REALMS[key].name, step, word, crowned, tally, again: company.again, stake: company.stake, ...bearing(PLACES[trial.key], PLACES[key]) },
+    return calls({ name: wearer(me).name, home: REALMS[key].name, step, word, crowned, tally, again: company.again, owing: company.pledge === 'owing', stake: company.stake, ...bearing(PLACES[trial.key], PLACES[key]) },
       { name: wearer(trial.foe).name, home: REALMS[trial.key].name, king: trial.foe === KING });
   }
 
@@ -1279,8 +1279,13 @@ export class DuelScene extends Phaser.Scene {
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, rows: this.visitable && !this.touching ? 3 : 2 });
     this.openMenu('map');
     this.mapText[0].setText(realm.name).setTint(wearer(trial.foe).tint).setY(this.mapY + 5);
-    const { fight, spared } = this.journey;
-    this.mercy.setPosition(94, this.mapY + 9).setTint(spared ? 0x4a3450 : 0xff3b3b); // the one mercy, while they have it
+    const { fight, spared, pledge } = this.journey;
+    this.tweens.killTweensOf(this.mercy);
+    this.mercy.setPosition(94, this.mapY + 9).setScale(1).setTint(spared ? 0x4a3450 : 0xff3b3b); // whether they have anything left to wager
+    if (from && pledge === 'freed') { // it was grey when they were last here
+      this.mercy.setTint(0x4a3450);
+      this.tweens.add({ targets: this.mercy, scale: 1.6, duration: 160, delay: 700, yoyo: true, onStart: () => this.mercy.setTint(0xff3b3b) });
+    }
     this.mapText[1].setText(`${fight ? `Rounds  ${fight.wins[0]} - ${fight.wins[1]}` : realm.arena}   ${trial.foe === KING ? 'The King' : `${step + 1} of ${road(me).length}`}`).setY(this.mapY + 15);
   }
 
@@ -2093,6 +2098,7 @@ export class DuelScene extends Phaser.Scene {
           if (folk) this.journey.known(folk, this.company.word);
           if (e.who === 0) {
             this.beaten = { key: this.trial.key, end: this.journey.won() };
+            this.beaten.back = !this.beaten.end && this.journey.pledge === 'freed';
             if (this.journey.outing === 'cart') this.fetchCart(); // the tax cart is on the road ahead
           }
           else this.fell = this.journey.lost();
@@ -2102,7 +2108,7 @@ export class DuelScene extends Phaser.Scene {
         this.show();
         this.big.setText(this.called === NAMES ? `${NAMES[e.who]} is victorious` : `${this.called[e.who]} wins`).setTint(this.colors[e.who]);
         this.sub.setText(!this.bot || this.act ? `${this.called[1 - e.who]}, thou hast died...`
-          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}${this.trial && e.who === 1 && !this.fell ? `\n${put(pick(OFFER, Math.random()), this.company.stake)}` : ''}`);
+          : `${e.who === 0 ? 'You beat' : 'You fell to'} ${this.trial?.foe === KING ? 'the King' : `${MANNER[this.mind.style][LEANS[this.mind.style].indexOf(this.mind.lean)]} knight`}${this.trial && !this.fell && (e.who === 1 || this.beaten?.back) ? `\n${put(pick(e.who === 1 ? OFFER : BACK, Math.random()), this.company.stake)}` : ''}`);
         if (this.trial && !this.act && e.who === 1 && !this.fell) this.sfx.cheer();
         break;
       case 'tally': this.tally(e); break;

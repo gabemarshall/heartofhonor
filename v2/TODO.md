@@ -59,7 +59,7 @@ Ideas we like but have set aside. Nothing here is promised. Take something off w
   - *Dropped connections* are not cowardice, unless it happens every time someone is losing.
   - *In the story* there is now a first taste of this, with no accounts needed: `src/following.js`.
 - **Fame, which is not the same as favour.** Favour is how well they like you; fame is how many have heard of you. Someone can be famous and
-  hated. A perfect run at the crown, without the one mercy, ought to be worth a good deal of it (`Journey.perfect` remembers). Fame changes who turns up and what they say, and nothing about the fight.
+  hated. A perfect run at the crown, without losing a match, ought to be worth a good deal of it (`Journey.perfect` remembers). Fame changes who turns up and what they say, and nothing about the fight.
   - *Earned against people,* and more for beating someone well known. Beating the same person again and again soon counts for nothing.
     Fights on your own device never count: nobody can check them. Hard computer knights might count a little, if they can be checked.
   - *Checking:* the rules play out the same every time from the same buttons, so the server can replay a fight and see who really won.

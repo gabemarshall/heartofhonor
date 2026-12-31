@@ -40,7 +40,7 @@ test('the road is beaten one realm at a time, and is remembered', () => {
   for (const junk of ['{', '{"me":99,"step":-4}', 'null', '{"step":11}', '{"fight":{"wins":[9,"x"],"round":1}}', '{"fight":7}']) { const c = box(); c.setItem('heart-of-honor-story', junk); const j = new Journey(c); assert.equal(j.step, 0); assert.equal(j.fight, null); }
 });
 
-test('losing once is forgiven, losing twice ends the run, and the furthest is remembered', () => {
+test('losing once is forgiven, losing the same match twice ends the run, and the furthest is remembered', () => {
   const b = box(), j = new Journey(b);
   j.begin(0);
   for (let i = 0; i < 4; i++) j.won();
@@ -59,6 +59,44 @@ test('a crown taken after mercy is not a perfect one', () => {
   let end; for (let i = 0; i < LADDER.length; i++) end = j.won();
   assert.deepEqual(end, { perfect: false });
   assert.deepEqual([j.crowned, j.perfect, j.spared], [true, false, false]);
+});
+
+test('what was wagered is won back by the match after the one it was wagered on, and may be wagered again', () => {
+  const b = box(), j = new Journey(b), again = () => new Journey(b).pledge;
+  j.begin(0); j.won();
+  assert.equal(again(), null);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(j.lost(), null);
+    assert.equal(again(), 'again');
+    j.won();
+    assert.deepEqual([again(), j.spared], ['owing', true]);
+    j.won();
+    assert.deepEqual([again(), j.spared], ['freed', false]);
+  }
+  j.won();
+  assert.equal(again(), null, 'and it is old news a realm later');
+  j.lost(); j.won();
+  assert.ok(j.lost(), 'but losing before it is theirs again is the end');
+  assert.deepEqual([j.pledge, j.beaten, j.spared, j.freed], [null, false, false, 0]);
+});
+
+test('a crown is not perfect after a loss, even if what was wagered was won back', () => {
+  const b = box(), j = new Journey(b);
+  j.begin(0); j.lost();
+  for (let i = 0; i < 4; i++) j.won();
+  const k = new Journey(b);
+  assert.equal(k.spared, false);
+  let end; while (!end) end = k.won();
+  assert.deepEqual([end, k.perfect], [{ perfect: false }, false]);
+});
+
+test('a run kept from before it could be won back needs one win for it', () => {
+  const b = box();
+  b.setItem('heart-of-honor-story', JSON.stringify({ me: 1, step: 5, seed: 9, spared: true }));
+  const j = new Journey(b);
+  assert.deepEqual([j.pledge, j.beaten], ['owing', true]);
+  j.won();
+  assert.equal(j.spared, false);
 });
 
 test('the rounds of every match that is over are on their record, won or lost, until the run is', () => {

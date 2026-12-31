@@ -4,7 +4,7 @@
 import { dice } from './following.js';
 import { pick } from './banter.js';
 import { TUNE } from './combat.js';
-import { TERMS, put } from './wager.js';
+import { OWED, TERMS, put } from './wager.js';
 
 export const FIRST = 24, SECOND = 168, DONE = 304; // ticks at which he turns to one, then the other, and is off...
 export const MORE = 84;                             // ...and how much later the last two are when he has more to say of the first
@@ -47,12 +47,12 @@ export function bearing([x, y], [hx, hy]) {
   return { way: Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'west' : 'east') : dy < 0 ? 'north' : 'south', near: Math.hypot(dx, dy) < NEXT_DOOR };
 }
 
-/** Both lines for a fight of the story. `known`: { name, home, step, word, again, stake, crowned, tally, way, near }, `stake` being what they have wagered if it is to be fought `again`, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
-export function calls({ name, home, step, word, again, stake, crowned, tally = [0, 0], way, near }, lord, luck = Math.random) {
+/** Both lines for a fight of the story. `known`: { name, home, step, word, again, stake, crowned, tally, way, near }, `stake` being what they have wagered if it is to be fought `again`, or if they are still `owing` for it, the last two from `bearing`, and `lord`: { name, home, king }. Never the same twice running. */
+export function calls({ name, home, step, word, again, owing, stake, crowned, tally = [0, 0], way, near }, lord, luck = Math.random) {
   const kind = again ? 'again' : word <= HATED && step ? 'hated' : lord.king ? 'last' : !step ? (crowned ? 'met' : 'unknown') : step <= EARLY && way ? (near ? 'near' : 'away') : word >= LOVED && luck() < 0.6 ? 'loved' : step >= LATE ? 'far' : 'known';
   let line = said(pick(KNIGHT[kind], luck()), name, home, way);
-  if (again && stake) line += `\n${put(pick(TERMS, luck()), stake)}`;
-  if (step && !again && tally[0] && luck() < TOLD) {
+  if ((again || owing) && stake) line += `\n${put(pick(again ? TERMS : OWED, luck()), stake)}`;
+  if (step && !again && !owing && tally[0] && luck() < TOLD) {
     const plain = !/[.!?] |sends/.test(line), first = pick(RECORD[plain ? 0 : 1], luck()).replace('#', record(tally));
     line = `${first}\n${plain && !line.startsWith(home) ? line[0].toLowerCase() + line.slice(1) : line}`;
   }

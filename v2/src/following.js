@@ -5,7 +5,7 @@
 // front of them (DEEDS) and thinks a little better or worse of the knight for it, by their own lights, and remembers the one thing that struck them most.
 // Whoever is won over may come along to the next realm, tell the people there, and go home when they are tired or have seen enough.
 import { ORDER } from './realms/list.js';
-import { GREEDY, TALK, put } from './wager.js';
+import { FREED, GREEDY, OWING, TALK, put } from './wager.js';
 
 export const SPOTS = 33;       // as many as FOLK in village.js: the ones in the middle first, then down the street, then the row behind them
 const MIDDLE = 8, FRONT = 22;
@@ -244,8 +244,9 @@ export function speaks(p, company, name, luck = Math.random) {
     return line.replace('@', where ?? '');
   };
   const { saw, heard } = p, where = (k) => (k && k !== 'road' ? name(k) : null);
-  if (company.again && company.stake && luck() < 0.5) {
-    const line = any(wears(p) === 'lords' ? GREEDY : TALK);
+  const about = company.again ? TALK : { owing: OWING, freed: FREED }[company.pledge];
+  if (about && company.stake && luck() < (company.again ? 0.5 : 0.25)) {
+    const line = any(about !== FREED && wears(p) === 'lords' ? GREEDY : about);
     if (line) return put(line, company.stake);
   }
   if (company.again && p.regard > 0 && luck() < 0.6) return any(AGAIN);

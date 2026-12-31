@@ -8,7 +8,7 @@ import { Crier, DONE, EITHER, KINGS, KNIGHT, LORD, MORE, RECORD, bearing, calls,
 import { Rollback, encode, hashState, save } from '../src/online/rollback.js';
 import { Replay, makeFight } from '../src/saved.js';
 import { Company, speaks } from '../src/following.js';
-import { FORFEIT, GREEDY, OFFER, STAKES, TALK, TERMS, put, stakeOf } from '../src/wager.js';
+import { BACK, FORFEIT, FREED, GREEDY, OFFER, OWED, OWING, STAKES, TALK, TERMS, put, stakeOf } from '../src/wager.js';
 
 const called = () => new Duel({ wounds: true, heralded: true });
 const EVERYTHING = (i) => ({ left: i % 40 < 20, right: i % 40 >= 20, upHeld: i > 60, up: i === 50, dodge: i % 31 === 0, sprint: i % 37 === 0 ? 1 : 0, attack: i % 45 === 3 ? 1 : 0 });
@@ -120,6 +120,17 @@ test('whoever fights a match again has wagered something for it, and he says wha
   assert.ok(hear().includes('manor') && !hear().includes('$'));
 });
 
+test('until it is won back he says so, and the street talks of it, and once more when it is', () => {
+  const lines = Array.from({ length: 60 }, (_, i) => calls({ name: 'Black', home: 'Gravenmoor', step: 3, word: 0, owing: true, tally: [9, 4], stake: 'manor' }, { name: 'Blue', home: 'Lakemere' }, () => (i * 0.137) % 1)[0].split('\n'));
+  assert.ok(lines.every((l) => l.length === 2));
+  assert.deepEqual(new Set(lines.map((l) => l[1])), new Set(OWED.map((l) => put(l, 'manor'))));
+  for (const [pledge, said] of [['owing', OWING], ['freed', FREED]]) {
+    const c = Object.assign(new Company({ seed: 6, step: 4, key: 'pink' }), { stake: 'manor', pledge }), all = [];
+    for (let i = 0; i < 300; i++) all.push(speaks(c.here[i % c.here.length], c, (k) => k, () => (i * 0.377) % 1));
+    assert.ok(all.some((l) => said.map((s) => put(s, 'manor')).includes(l)), pledge);
+  }
+});
+
 test('he points the right way home, and calls only neighbours neighbours', () => {
   const at = (here, home) => bearing(PLACES[here], PLACES[home]);
   assert.deepEqual(at('gold', 'orange'), { way: 'west', near: true });
@@ -139,7 +150,7 @@ test('two people online are called the same way on both machines', () => {
 test('every line can be written in the game font, and fits across the screen', () => {
   const font = readFileSync(new URL('../public/assets/font.xml', import.meta.url), 'utf8');
   const wide = new Map([...font.matchAll(/char id="(\d+)"[^>]*xadvance="(\d+)"/g)].map((m) => [String.fromCharCode(m[1]), Number(m[2])])), size = Number(font.match(/size="-?(\d+)"/)[1]);
-  const wager = [...TERMS, ...TALK, ...GREEDY, ...OFFER, `At Harrowfield, 11 of 11, ${FORFEIT}`].map((l) => put(l, 'family sword'));
+  const wager = [...TERMS, ...TALK, ...OWED, ...OWING, ...BACK, ...FREED, ...GREEDY, ...OFFER, `At Harrowfield, 11 of 11, ${FORFEIT}`].map((l) => put(l, 'family sword'));
   const all = [...wager, ...Object.values(KNIGHT).flat(), ...LORD, ...KINGS].map((l) => l.replace('@', 'Orange').replace('~', 'Harrowfield').replace('^', 'north')).concat(RECORD.flat().map((l) => l.replace('#', record([33, 12]))), EITHER.flat().map((l) => l.replace('@', 'Sir Wwwwwwwwww').replace('~', 'Harrowfield')));
   for (const line of all) { assert.ok([...line].every((c) => wide.has(c)), line); const w = [...line].reduce((n, c) => n + wide.get(c), 0) * 8 / size; assert.ok(w < 312, `${line} ${w}`); }
 });
