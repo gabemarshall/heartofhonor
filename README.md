@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | The old master's last lesson is for everybody who has met him, and is called The Counter | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The old master is met once a run, and a tap anywhere skips what he has to say | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | Every knight may die any of the three GB deaths, besides their own | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-30 | The knight marches down the road to the old master, and the two of them talk before and after they fight | 12.1 | 18.5 | 25.8 | 1.80 | 46 |

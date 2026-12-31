@@ -1762,5 +1762,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "d0277d2fdd025bc3d950e68c4876ab48cdded004",
+  "date": "2026-12-30",
+  "title": "The old master's last lesson is for everybody who has met him, and is called The Counter",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.803811,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.746,
+   "plain": 1.13,
+   "street": 1.189,
+   "snow": 1.351,
+   "rain": 1.21,
+   "thunderstorm": 1.384,
+   "fog": 1.155,
+   "city": 1.328,
+   "throne": 1.195
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
