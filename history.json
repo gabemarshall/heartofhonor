@@ -1978,5 +1978,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "eec6f3bd747b77d35da25390099210943482f025",
+  "date": "2026-12-31",
+  "title": "The pink knight never cries out over a low thrust",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804242,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.765,
+   "plain": 1.093,
+   "street": 1.177,
+   "snow": 1.372,
+   "rain": 1.305,
+   "thunderstorm": 1.286,
+   "fog": 1.133,
+   "city": 1.344,
+   "throne": 1.171
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
