@@ -2050,5 +2050,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "88739501428a80a6498f87ecf9ffad486c1abfe5",
+  "date": "2027-01-01",
+  "title": "Bareheaded knights have a dark eye, where there was a spot of blood",
+  "art": 12.083719999999992,
+  "most": 18.47348,
+  "sound": 25.845856,
+  "download": 1.804453,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.509,
+   "plain": 0.802,
+   "street": 0.856,
+   "snow": 1.024,
+   "rain": 0.926,
+   "thunderstorm": 0.965,
+   "fog": 0.824,
+   "city": 0.988,
+   "throne": 0.889
+  },
+  "pictures": {
+   "title": 12.08,
+   "plain": 12.08,
+   "street": 18.47,
+   "snow": 13.34,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.44,
+   "city": 12.13,
+   "throne": 16.97
+  }
  }
 ]
