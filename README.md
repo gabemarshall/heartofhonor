@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2026-12-31 | A lesson learned is marked by a trumpet, not a chime, and nothing marks it when the old master is met on the road | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-31 | The pink knight never cries out over a low thrust | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-31 | The pink knight's longer cry begins as the spear is drawn back, and turns as it goes out | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2026-12-31 | The pink knight cries out over one thrust in three, of any kind, and the longer cry comes later | 12.1 | 18.5 | 25.8 | 1.80 | 46 |

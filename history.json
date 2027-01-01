@@ -2014,5 +2014,41 @@
    "city": 12.14,
    "throne": 16.98
   }
+ },
+ {
+  "sha": "3f4774838fc05c1d77cc5c1b9ea76dfb82799433",
+  "date": "2026-12-31",
+  "title": "A lesson learned is marked by a trumpet, not a chime, and nothing marks it when the old master is met on the road",
+  "art": 12.089863999999993,
+  "most": 18.479624,
+  "sound": 25.845856,
+  "download": 1.804393,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.536,
+   "plain": 0.814,
+   "street": 0.84,
+   "snow": 1,
+   "rain": 0.891,
+   "thunderstorm": 0.951,
+   "fog": 0.839,
+   "city": 0.941,
+   "throne": 0.871
+  },
+  "pictures": {
+   "title": 12.09,
+   "plain": 12.09,
+   "street": 18.48,
+   "snow": 13.35,
+   "rain": 12.41,
+   "thunderstorm": 12.63,
+   "fog": 12.45,
+   "city": 12.14,
+   "throne": 16.98
+  }
  }
 ]
