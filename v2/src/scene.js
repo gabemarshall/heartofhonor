@@ -1813,9 +1813,10 @@ export class DuelScene extends Phaser.Scene {
   /** Unless it is still on its way. */
   utter(voice) { if (voice && this.cache.audio.exists(voice.key)) this.play(voice.key, voice.volume, voice.rate); }
 
-  /** The cry that goes with some thrusts, for those who have one: the spear is drawn back. It ends with the next one, or when they are hurt. */
+  /** The cry that goes with some thrusts, for those who have one, but never a low one: the spear is drawn back. It ends with the next one, or when they are hurt. */
   inhale(who) {
     if (this.heaves?.[who]?.out === false) return; // online, the same one may be told of twice
+    if (this.duel.fighters[who].guard === 0) return;
     const voice = this.pain.thrust(who);
     if (!voice || this.sfx.hushed || !this.cache.audio.exists(voice.key)) return;
     this.breathless(who);
@@ -1829,6 +1830,7 @@ export class DuelScene extends Phaser.Scene {
   heave(who) {
     const heave = this.heaves?.[who];
     if (!heave || heave.out) return;
+    if (this.duel.fighters[who].guard === 0) { this.breathless(who); return; } // it was lowered on the way
     heave.out = true;
     if (!heave.turn) heave.cry.play();
     else if (heave.cry.seek < heave.turn) heave.cry.seek = heave.turn;
