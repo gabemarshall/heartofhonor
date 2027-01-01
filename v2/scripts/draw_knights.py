@@ -22,13 +22,13 @@ BLUE = {**RED, "a": "5f87fa", "b": "b3c6fc", "d": "b2c5fc", "g": "3b6dfa", "h": 
 # Rows of the original sprite, columns 14-17 (the tunic) and the head.
 HEAD = {8: "cccc", 9: "cded", 10: "ccec", 11: "ccec", 12: ".ff."}
 PLUME = {4: ".a..", 5: "aba.", 6: "b.a.", 7: "..a."}
-BARE_HEAD = {8: ".jj.", 9: "jjje", 10: "jees", 11: ".ese", 12: ".ss."}   # helmet gone, and the worse for it
+BARE_HEAD = {8: ".jj.", 9: "jjje", 10: "jeej", 11: ".ese", 12: ".ss."}   # helmet gone, and the worse for it
 HELMET = {8: "cccc", 9: "cccc", 10: "ccff", 11: "ccff"}
 GUSH = [(15, 13), (16, 13), (16, 14), (15, 14), (16, 15), (15, 15), (16, 16), (14, 14), (15, 16), (16, 17), (15, 17), (16, 18), (16, 19)]
 TORSO = {13: "gggg", 14: "gghg", 15: "ghhh", 16: "gghg", 17: "gghg", 18: "gghg", 19: "gghg", 20: "jjkj"}
 SKIRT = {21: "gghg", 22: "gghg", 23: ".ghg", 24: ".ghg", 25: ".ggg", 26: ".ggg", 27: ".ggg", 28: "..gg", 29: "..gg"}
 # What is under each helmet: hair H, darker hair D, skin F; columns 12-18, with the face at the right. Who has which, and in what
-# colours, is up to src/heads.js. Blood is added by `head_of`.
+# colours, is up to src/heads.js. The eye, and any blood, are added by `head_of`.
 HEADS = dict(
     short={8: "...HH..", 9: "..HHHF.", 10: "..HFFF.", 11: "...FFF.", 12: "...FF.."},
     bald={8: "...FF..", 9: "..FFFF.", 10: "..DFFF.", 11: "...FFF.", 12: "...FF.."},
@@ -39,14 +39,15 @@ HEADS = dict(
     curls={6: "..HHH..", 7: ".HHDHH.", 8: "HHHHHHH", 9: "HDHHHF.", 10: "HHHFFF.", 11: ".DHFFF.", 12: "...FF.."},
     crest={5: "...H...", 6: "..HHH..", 7: ".HHHH..", 8: ".DHHF..", 9: ".HFFFF.", 10: ".DFFFF.", 11: "...FFF.", 12: "...FF.."},
 )
-MARKS = dict(H="ff00ff", D="cc00cc", F="00ff00", S="c41f1f")   # in heads.png, for src/heads.js to change; the last is blood
+MARKS = dict(H="ff00ff", D="cc00cc", F="00ff00", E="2b1a1c", S="c41f1f")   # in heads.png, the first three for src/heads.js to change; then the eye, and blood
 TILE, HEADS_ACROSS = 16, 16
 
 
 def head_of(style, dead):
-    """A head just out of its helmet, and the worse for it."""
+    """A head just out of its helmet, and the worse for it if they are dead."""
     rows = {row: list(text) for row, text in HEADS[style].items()}
-    for row, i in [(10, 5), (11, 4), (12, 3), (12, 4)] if dead else [(10, 5)]:
+    rows[10][5] = "E"
+    for row, i in [(11, 4), (12, 3), (12, 4)] if dead else []:
         rows[row][i] = "S"
     return rows
 
