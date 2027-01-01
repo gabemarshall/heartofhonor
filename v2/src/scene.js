@@ -626,7 +626,7 @@ export class DuelScene extends Phaser.Scene {
     this.music?.stop();
     this.mode = 'play';
     this.bot = this.tape = null;
-    this.dress([0, MASTER]);
+    this.dress([this.visiting ? this.journey.me : 0, MASTER]); // in the story they come as whoever they are
     this.ground.clear();
     this.knights.forEach((k) => { k.reset(); k.spear.setTexture('stick'); });
     this.sfx.start();
