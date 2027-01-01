@@ -2030,7 +2030,7 @@ export class DuelScene extends Phaser.Scene {
         break;
       case 'parry':
         this.knights[e.who].show('parry');
-        if (lesson) { if (lesson === 'parry' && e.who === 0) this.sfx.chime(); else this.sfx.knock(); this.strike(26, e.x, spotY); cam.shake(60, 0.003); break; }
+        if (lesson) { if (lesson === 'parry' && e.who === 0) this.sfx.fanfare(); else this.sfx.knock(); this.strike(26, e.x, spotY); cam.shake(60, 0.003); break; }
         this.play('hit', 0.9);
         this.sfx.parry();
         this.strike(26, e.x, spotY);
@@ -2038,7 +2038,7 @@ export class DuelScene extends Phaser.Scene {
         this.callout(e.who, 'Parry!');
         break;
       case 'foil': // no word of what it was: only the ring of it
-        if (lesson) { if (e.who === 0) this.sfx.chime(); else this.sfx.knock(1.3); } // only the pupil's sings: it is what they came to learn
+        if (lesson) { if (e.who === 0 && lesson !== 'meeting') this.sfx.fanfare(); else this.sfx.knock(1.3); } // only the pupil's has a trumpet: it is what they came to learn
         else { this.play('hit', 0.9); this.sfx.foil(); }
         this.strike(34, e.x, spotY);
         cam.shake(130, lesson ? 0.005 : 0.008);

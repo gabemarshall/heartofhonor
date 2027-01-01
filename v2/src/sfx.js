@@ -30,6 +30,33 @@ export class Sfx {
     osc.stop(at + dur);
   }
 
+  /** One note of a trumpet: it speaks a moment after it is blown, opens up, and is let go of. */
+  brass(freq, dur, vol, delay = 0) {
+    const c = this.ctx;
+    if (!c) return;
+    const at = c.currentTime + delay, end = at + dur;
+    const gain = c.createGain(), bell = c.createBiquadFilter();
+    bell.type = 'lowpass';
+    bell.Q.value = 1.5;
+    bell.frequency.setValueAtTime(freq * 1.5, at);
+    bell.frequency.linearRampToValueAtTime(freq * 7, at + 0.035);
+    bell.frequency.linearRampToValueAtTime(freq * 4, end);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(vol, at + 0.018);
+    gain.gain.linearRampToValueAtTime(vol * 0.7, end);
+    gain.gain.linearRampToValueAtTime(0, end + 0.05);
+    for (const off of [0.998, 1.002]) { // two that are not quite in tune sound like one that is real
+      const osc = c.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq * off * 0.97, at);
+      osc.frequency.linearRampToValueAtTime(freq * off, at + 0.025);
+      osc.connect(bell);
+      osc.start(at);
+      osc.stop(end + 0.06);
+    }
+    bell.connect(gain).connect(this.bus);
+  }
+
   noise(freq, dur, vol) {
     const c = this.ctx;
     if (!c) return;
@@ -113,7 +140,7 @@ export class Sfx {
   parry() { this.tone('square', 1320, 1300, 0.25, 0.08); this.tone('square', 1980, 1960, 0.35, 0.06, 0.04); }
   foil() { this.tone('triangle', 740, 733, 0.6, 0.14); this.tone('triangle', 1109, 1100, 0.7, 0.1, 0.05); this.noise(3800, 0.22, 0.3); } // two spears ringing: only ever heard when a counter is turned aside
   knock(hard = 1) { this.tone('triangle', 520, 300, 0.07, 0.3 * hard); this.tone('triangle', 910, 640, 0.05, 0.14 * hard, 0.005); this.noise(1300, 0.05, 0.4 * hard); } // wood on wood
-  chime() { this.knock(1.3); for (const [f, at] of [[784, 0], [1175, 0.06], [1568, 0.12]]) { this.tone('sine', f, f * 0.997, 0.5, 0.2, at); this.tone('triangle', f * 4, f * 3.9, 0.06, 0.05, at); } } // struck wood that sings, like a xylophone
+  fanfare() { this.knock(1.3); for (const [f, d, at] of [[392, 0.07, 0.03], [392, 0.07, 0.12], [587, 0.34, 0.21]]) this.brass(f, d, 0.11, at); } // a trumpet, for a lesson learned: ta-ta-taa
   chirp() { // a sparrow
     const at = 2900 + Math.random() * 900, n = 2 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) this.tone('sine', at * (1 + Math.random() * 0.12), at * (1.25 + Math.random() * 0.2), 0.05 + Math.random() * 0.04, 0.035, i * (0.09 + Math.random() * 0.03));
