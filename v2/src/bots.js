@@ -72,11 +72,12 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
   const luck = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const between = ([a, b]) => a + luck() * (b - a);
   luck(); luck();
-  let v = (seed * 6271 + side * 7907 + 5) % 2147483647; // their mouths have a mind of their own
+  let v = (seed * 6271 + side * 7907 + 5) % 2147483647; // their mouths have a mind of their own, and so have their feet
   const vain = () => (v = (v * 16807) % 2147483647) / 2147483647;
   let near = between(taste.range);
   let plan = null;     // answer to the thrust coming in
   let bind = null;     // plan for the current bind
+  let poised = null;   // whether a dodge is well timed
   let punish = false;
   let chase = null;                    // whether to run this opening down
   let react = between(taste.react);
@@ -280,7 +281,15 @@ export function makeBot(side, seed, style = 'balanced', extra = {}) {
       return out;
     }
     if (plan === 'match' || (plan === 'late' && foe.len - foe.t <= 9)) aim(foe.guard);
-    if (plan === 'dodge') { out.dodge = true; plan = 'miss'; }
+    if (plan === 'dodge') { // the better ones wait for the last moment, and then have an answer to it
+      poised ??= vain() < (taste.timing ?? 0); // not `luck`, or every fight that was picked for what happens in it would go another way
+      if (!poised || foe.state === 'strike' || foe.len - foe.t <= 5) { out.dodge = true; plan = 'miss'; }
+    } else if (me.state !== 'dodge' && !me.missed) poised = null;
+    if (me.missed && poised && !spentMe) {
+      if (me.guard === foe.guard) aim(foe.guard === 1 ? (duel.wounds && !finish ? 0 : 2) : 1);
+      else out.attack = 1;
+      return out;
+    }
     if (plan === 'back') { out.sprint = -me.dir; plan = 'miss'; }
 
     // Openings: they are off balance for long enough to matter.

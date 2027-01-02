@@ -1893,6 +1893,9 @@ export class DuelScene extends Phaser.Scene {
         this.sfx.surge();
         this.dust.explode(14, this.duel.fighters[e.who].x, GROUND - 1);
         break;
+      case 'answer':
+        this.dust.explode(5, this.duel.fighters[e.who].x, GROUND - 1);
+        break;
       case 'smash':
         clash(1);
         this.sfx.smash();

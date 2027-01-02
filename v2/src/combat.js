@@ -46,6 +46,14 @@ export const TUNE = {
   dodgeSafe: 13,
   dodgeCooldown: 40,
 
+  // The answer: thrust straight after a dodge that made theirs miss, and it comes a little sooner, with a step to make up the ground.
+  // Only if it would have reached them, or hopping back and stabbing would be a way to attack. Nobody is told.
+  answerWithin: 24,    // ticks from when it goes past
+  answerSooner: 4,
+  answerTicks: 7,      // the step lasts this long...
+  answerSpeed: 2,      // ...at this speed
+  answerFrom: 17,      // as much further off as the dodge itself can have taken them
+
   // The sprint: double-tap a direction for a short run in armour. It buys distance, never safety.
   sprintTicks: 20,
   sprintCost: 28,      // backing off: three from fresh leave you nearly winded
@@ -310,6 +318,8 @@ function freshState(side) {
     parryAge: 999,      // ticks since the current parry window opened
     foil: null,         // once parried: ticks since they thrust to turn the counter aside
     dodgeCd: 0,
+    missed: 0,          // ticks left in which a thrust is an answer to the one they dodged
+    answer: false,      // and whether this thrust is one
     bufAttack: 0,
     bufDodge: 0,
     bufSprint: 0,
@@ -477,6 +487,7 @@ export class Duel {
     if (f.foil !== null) f.foil++;
     f.ran++;
     if (f.dodgeCd > 0) f.dodgeCd--;
+    if (f.missed > 0) f.missed--;
     if (f.mute > 0) f.mute--;
     if (f.cryCd > 0) f.cryCd--;
     if (f.wiped > 0) f.wiped--;
@@ -577,6 +588,7 @@ export class Duel {
     if (f.state === 'charge') move = f.dir * TUNE.chargeSpeed * (f.legs ? TUNE.limp : 1);
     if (f.state === 'retreat') move = -f.dir * TUNE.retreatSpeed * (f.legs ? TUNE.limp : 1);
     if (f.state === 'windup' && f.rush && f.t < (f.surge ? TUNE.surgeTicks : TUNE.flubTicks)) move = f.dir * (f.surge ? TUNE.surgeSpeed : TUNE.rushSpeed) * (f.legs ? TUNE.limp : 1);
+    if (f.state === 'windup' && f.answer && f.t < TUNE.answerTicks) move = f.dir * TUNE.answerSpeed * (f.legs ? TUNE.limp : 1);
     f.advancing ||= f.state === 'charge';
     if (f.state === 'recoil' && f.t < 6) move = -f.dir;
     if (f.state === 'shoved' && f.t < 8) move = -f.dir * 2;
@@ -810,7 +822,7 @@ export class Duel {
   }
 
   windupFor(f) {
-    return (this.wounds ? TUNE.woundWindup[f.guard] : TUNE.windup) + (f.winded ? TUNE.windedWindup : 0);
+    return (this.wounds ? TUNE.woundWindup[f.guard] : TUNE.windup) + (f.winded ? TUNE.windedWindup : 0) - (f.answer ? TUNE.answerSooner : 0);
   }
 
   windUp(f, rush) {
@@ -818,10 +830,13 @@ export class Duel {
     f.rush = rush;
     f.surge = rush && !f.winded && (f.state !== 'charge' || f.t >= TUNE.surgeFrom);
     f.ran = 999;
+    f.answer = f.missed > 0 && !rush;
+    f.missed = 0;
     this.enter(f, 'windup', this.windupFor(f));
     this.strain(f, TUNE.costThrust);
     this.emit('windup', { who: f.side });
     if (rush) this.emit(f.surge ? 'surge' : 'flub', { who: f.side });
+    if (f.answer) this.emit('answer', { who: f.side });
     if (this.gap <= TUNE.triedWithin) this.tried(f);
   }
 
@@ -1146,6 +1161,10 @@ export class Duel {
       this.freeze = 5;
       this.emit('clash', { x: (a.x + b.x) / 2, height: a.guard });
       return;
+    }
+
+    for (const [atk, def] of [[a, b], [b, a]]) {
+      if (striking(atk) && def.state === 'dodge' && def.t <= dodgeSafe(def) && this.gap <= TUNE.spearReach + TUNE.strikeReach + TUNE.answerFrom) def.missed = TUNE.answerWithin;
     }
 
     // Decide both outcomes before applying either, so neither side has priority.

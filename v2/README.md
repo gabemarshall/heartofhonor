@@ -169,6 +169,8 @@ run, and in plate armour it costs more breath than a thrust: three back, or two 
 - **Give ground:** back off fast to get out of reach. It is slower than a charge, so you cannot run for ever.
 
 **The dodge** is a sway: briefly untouchable, but it gives little ground, so there is a chance to strike back at a thrust that misses.
+Thrust straight after making one miss and yours comes a little sooner, with a step that makes up the ground (`answer` in `src/combat.js`). It has to be a thrust
+that would have got there: hopping back at nothing earns nothing. Blocking is still cheaper and surer, on purpose, or nobody would read a spear's height again. The game never says so.
 
 **The field** is three screens wide, with a castle wall at either end. You can drive someone the whole way, but nobody can back
 further than one screen from the other knight.

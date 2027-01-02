@@ -1377,6 +1377,35 @@ test('dodging too early is still safe, unless you are nose to nose', () => {
   }
 });
 
+/** Red thrusts from `gap` away, or does not; Blue dodges, and thrusts as soon as he can, low. */
+function answered(gap, { thrust = true, at = 12, wait = 0 } = {}) {
+  const d = duel(gap, W), [r, b] = d.fighters;
+  let free = 0;
+  const ev = [];
+  for (let t = 0; t < 110; t++) {
+    if (t > at && b.state === 'guard') free++;
+    for (const e of d.step(t === 0 && thrust ? A : {}, t === at ? { dodge: true } : t === at + 1 ? { down: true } : free === 1 + wait ? A : {})) ev.push({ ...e, t, len: b.len, red: r.state, gap: d.gap });
+  }
+  return ev;
+}
+
+test('a thrust straight after a dodge that made theirs miss comes sooner, and makes up the ground', () => {
+  const ev = answered(62), wind = ev.find((e) => e.type === 'windup' && e.who === 1), hit = ev.find((e) => e.type === 'wound');
+  assert.ok(has(ev, 'answer') && !ev.some((e) => e.type === 'wound' && e.who === 1));
+  assert.equal(wind.len, TUNE.woundWindup[0] - TUNE.answerSooner);
+  assert.ok(hit && hit.who === 0, 'it gets there');
+  assert.ok(wind.gap > TUNE.spearReach + TUNE.strikeReach + 6, 'from where an ordinary one would not');
+});
+
+test('there is no answer without something to answer, nor long after it', () => {
+  for (const how of [{ thrust: false }, { wait: TUNE.answerWithin }]) {
+    const ev = answered(62, how), wind = ev.find((e) => e.type === 'windup' && e.who === 1);
+    assert.ok(has(ev, 'dodge') && !has(ev, 'answer'));
+    assert.equal(wind.len, TUNE.woundWindup[0]);
+  }
+  assert.ok(!has(answered(110), 'answer'), 'it was never going to reach them');
+});
+
 test('the dodge gives up less ground than backing off', () => {
   const moved = (input) => { const d = duel(200); run(d, 22, { 0: [input, {}] }); return 60 - d.fighters[0].x; };
   assert.ok(moved({ dodge: true }) < 0.65 * moved(BACK));
