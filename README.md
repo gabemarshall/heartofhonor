@@ -4,6 +4,7 @@ Written by `.github/workflows/report.yml` after each push. All but the draw call
 
 | Date | Change | Art, two knights | Art, at most | Sound | Download | Draw calls |
 |---|---|---|---|---|---|---|
+| 2027-01-01 | A thrust straight after a dodge that made theirs miss comes a little sooner, with a step that makes up the ground | 12.1 | 18.5 | 25.8 | 1.81 | 46 |
 | 2027-01-01 | While your manor is wagered the story has Battlefight 2 for its song, and level matches in it no longer do | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2027-01-01 | Visiting the old master in the story, you wear your own colour and not Red's | 12.1 | 18.5 | 25.8 | 1.80 | 46 |
 | 2027-01-01 | Bareheaded knights have a dark eye, where there was a spot of blood | 12.1 | 18.5 | 25.8 | 1.80 | 46 |

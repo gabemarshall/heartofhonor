@@ -2158,5 +2158,41 @@
    "city": 12.13,
    "throne": 16.97
   }
+ },
+ {
+  "sha": "05c136db33de5f1e1d76c4c2e2685c1098b97d20",
+  "date": "2027-01-01",
+  "title": "A thrust straight after a dodge that made theirs miss comes a little sooner, with a step that makes up the ground",
+  "art": 12.083719999999992,
+  "most": 18.47348,
+  "sound": 25.845856,
+  "download": 1.805165,
+  "draws": 46,
+  "heavy": [
+   "the \"battle\" sound",
+   15.8
+  ],
+  "work": {
+   "title": 0.752,
+   "plain": 1.141,
+   "street": 1.16,
+   "snow": 1.312,
+   "rain": 1.226,
+   "thunderstorm": 1.313,
+   "fog": 1.129,
+   "city": 1.361,
+   "throne": 1.176
+  },
+  "pictures": {
+   "title": 12.08,
+   "plain": 12.08,
+   "street": 18.47,
+   "snow": 13.34,
+   "rain": 12.4,
+   "thunderstorm": 12.63,
+   "fog": 12.44,
+   "city": 12.13,
+   "throne": 16.97
+  }
  }
 ]
