@@ -504,7 +504,7 @@ export class DuelScene extends Phaser.Scene {
     const lines = this.lines = this.told();
     this.takeField(trial.weather, lasting(lines));
     this.newBot();
-    this.playMusic('battle');
+    this.playStory();
     if (journey.fight && held) { // as it was, to the instant, and not until they are ready
       Object.assign(this, held);
       this.show();
@@ -728,7 +728,7 @@ export class DuelScene extends Phaser.Scene {
     this.gossip.meet(this.gather('road'), true);
     this.wagon = new Wagon(this, this.duel, GROUND, REALMS[from].name);
     this.shown = null;
-    this.playMusic('battle');
+    this.playStory();
     this.sfx.start();
     this.show();
     this.big.setText("The King's tax cart").setTint(0xffffff);
@@ -756,7 +756,7 @@ export class DuelScene extends Phaser.Scene {
   meetOn(from, who) {
     const { me, step, trial } = this.journey;
     if (who === 'cart') this.fetchCart(); // so that it is here by the time they are
-    this.toTitle('main', 'road', this.glorious); // the map hides it
+    this.toTitle('main', 'road', this.carried); // the map hides it
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, walkers: this.journey.folk.filter((p) => !p.away).length, who, floor: LIFT ? 155 : 177, meet: () => {
       this.mapText[1].setText(who === 'cart' ? "The King's tax cart!" : 'Somebody is in the way!');
       this.time.delayedCall(700, () => this.page === 'meeting' && (who === 'cart' ? this.startCart(from) : this.startMeeting(from)));
@@ -1280,8 +1280,9 @@ export class DuelScene extends Phaser.Scene {
   /** `from`: the realm they have just won, if they are on their way from it, and `half` if they are half way already. */
   openMap(from = null, half = false) {
     const { me, step, trial } = this.journey, realm = REALMS[trial.key];
-    this.toTitle('main', trial.key, this.glorious); // the map hides it, and then the fight can start at once
+    this.toTitle('main', trial.key, this.carried); // the map hides it, and then the fight can start at once
     this.trial = trial;
+    if (this.journey.spared) this.playStory();
     this.dress([me, trial.foe]);
     this.mapY = this.map.open({ me, done: road(me).slice(0, step), at: trial.key, from, half, walkers: this.journey.folk.filter((p) => !p.away).length, floor: LIFT ? 155 : 177, tall: this.touching ? 26 + this.mapRow * (this.visitable ? 3 : 2) : this.visitable ? 64 : 52 });
     this.openMenu('map');
@@ -1419,16 +1420,38 @@ export class DuelScene extends Phaser.Scene {
   /** `from`: seconds into it to begin. It still comes round to the very beginning. */
   playMusic(key, from = 0) {
     if (this.sfx.hushed) return;
+    this.glory = false; // see the end of a match
     if (this.music?.key === key && this.music.isPlaying && !this.sunk) return;
-    this.sunk = this.glory = false; // see suspense, and the end of a match
+    this.sunk = false; // see suspense
     if (this.music) this.tweens.killTweensOf(this.music); // it may have been coming back up: see stun
     this.music?.destroy();
     this.music = this.sound.add(key, { loop: true, volume: 0.35 });
     this.music.play({ seek: from });
   }
 
-  /** Whether the song of a deciding round is still playing for whoever won it. */
+  /** The story has the battle song, but for as long as their manor is wagered and not won back it has `decider`, from the beginning, on the map too. */
+  playStory() {
+    if (!this.journey.spared) { this.playMusic('battle'); return; }
+    if (this.cache.audio.exists('decider')) { this.playMusic('decider'); return; }
+    this.music?.stop(); // better a little quiet than one song cut off by the other
+    this.fetchStakes();
+    this.load.once('complete', () => {
+      if ((this.trial || this.wagon) && !this.online && !this.music?.isPlaying) this.playMusic(this.cache.audio.exists('decider') ? 'decider' : 'battle');
+    });
+  }
+
+  /** So that it is here when that fight begins. */
+  fetchStakes() {
+    if (this.cache.audio.exists('decider')) return;
+    this.loadSounds('decider');
+    this.load.start();
+  }
+
+  /** Whether `decider` is still playing for whoever won to it. */
   get glorious() { return !!this.glory && this.music?.key === 'decider' && this.music.isPlaying; }
+
+  /** Whether it is to go on over the map: for that, or because their manor is still wagered. */
+  get carried() { return this.glorious || (!!this.journey.spared && !!(this.trial || this.outing) && this.music?.key === 'decider' && this.music.isPlaying); }
 
   /** To another volume, in so many seconds. */
   fadeMusic(volume, secs) {
@@ -1436,11 +1459,11 @@ export class DuelScene extends Phaser.Scene {
     this.tweens.add({ targets: this.music, volume, duration: secs * 1000, ease: 'Sine.easeInOut' });
   }
 
-  /** A song of its own for a round that decides a level match, fetched once it looks as if there could be one. Asked every frame, since anybody may start
+  /** A song of its own for a round that decides a level match, except in the story, where it means something else (see playStory). It is fetched once it looks as if there could be one. Asked every frame, since anybody may start
    *  watching, or come back to the story, half way through. */
   suspense() {
     const { duel } = this, left = duel.winsNeeded - Math.min(...duel.fighters.map((f) => f.wins)); // rounds the one who is behind still has to win
-    if (left > 2 || this.act || this.sfx.hushed) return;
+    if (left > 2 || this.act || this.sfx.hushed || (this.trial && !this.online)) return;
     if (!this.cache.audio.exists('decider')) {
       if (this.wanted === duel) return; // it is on its way, or there is no internet
       this.wanted = duel;
@@ -2174,10 +2197,13 @@ export class DuelScene extends Phaser.Scene {
             this.beaten.back = !this.beaten.end && this.journey.pledge === 'freed';
             if (this.journey.outing === 'cart') this.fetchCart(); // the tax cart is on the road ahead
           }
-          else this.fell = this.journey.lost();
+          else {
+            this.fell = this.journey.lost();
+            if (!this.fell) this.fetchStakes();
+          }
         }
         this.mode = 'match';
-        // Whoever has just won the round that decided it keeps its song, on over the map as well, until the next fight has one of its own.
+        // Whoever has just won with `decider` playing keeps it, on over the map as well, until the next fight has one of its own.
         this.glory = this.music?.key === 'decider' && this.music.isPlaying && (this.hears(e.who) || this.online?.seat === null);
         if (this.beaten?.end && this.cache.audio.exists('crowned')) this.playMusic('crowned');
         else if (!this.glory) this.playMusic('death');

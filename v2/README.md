@@ -307,7 +307,8 @@ and no `Math.sin`, `cos` or `atan2` (browsers differ; use `trig.js`). A new kind
 - `scripts/make_assets.py`: rebuilds `public/assets` from the original art.
 - `scripts/crush.py`: makes any recording sound like the death cry of 2013. `python3 v2/scripts/crush.py scream.m4a`; `--help` says what can be changed.
 - `scripts/make_music.py`: writes and plays the newer songs. `crowned` is for beating the King. Whoever wins a round with `decider` playing keeps it until their next fight (`glory` in `src/scene.js`). `decider` is Stephen Baker's *Battlefight 2* on the instruments of
-  2013, for the round that decides a level match (`suspense` in `src/scene.js`). The battle song dies away with whoever just fell, and after a hush
+  2013. In the story it is the song of every fight, and of the map, from its beginning, for as long as the manor is wagered and not won back (`playStory` in `src/scene.js`), and is never
+  heard otherwise. Everywhere else it is for the round that decides a level match (`suspense`). There the battle song dies away with whoever just fell, and after a hush
   this one comes in a bar early, so that its trumpets land on *Fight!*: few rounds last long enough to build up to them. Each is fetched when it may soon be needed, and forgotten afterwards. Change a note,
   rerun it. They are as plain as the battle song on purpose.
 - `src/online/`: `rollback.js` hides the lag by guessing and replaying, `fight.js` is a duel, `table.js` lets others watch one, `ring.js` is
